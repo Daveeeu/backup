@@ -1,10 +1,35 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CurrentWorkspaceController;
+use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MetaController;
+use App\Http\Controllers\Api\V1\WorkspaceController;
+use App\Http\Controllers\Api\V1\WorkspaceMemberController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', HealthController::class);
     Route::get('/meta', MetaController::class);
+
+    Route::prefix('auth')->group(function () {
+        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+        Route::get('/email/verify/{id}/{hash}', EmailVerificationController::class)
+            ->middleware(['signed', 'throttle:6,1'])
+            ->name('verification.verify');
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::get('/me', [AuthController::class, 'me']);
+            Route::post('/logout', [AuthController::class, 'logout']);
+        });
+    });
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/workspaces', [WorkspaceController::class, 'store']);
+        Route::get('/workspaces/current', [CurrentWorkspaceController::class, 'show']);
+        Route::put('/workspaces/current', [CurrentWorkspaceController::class, 'update']);
+        Route::get('/workspaces/current/members', [WorkspaceMemberController::class, 'index']);
+    });
 });

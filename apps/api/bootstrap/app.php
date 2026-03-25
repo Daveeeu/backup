@@ -1,8 +1,15 @@
 <?php
 
+use App\Support\Http\ApiResponse;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -15,5 +22,54 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request, Throwable $exception) => $request->is('api/*') || $request->expectsJson()
+        );
+
+        $exceptions->render(function (ValidationException $exception, Request $request) {
+            return ApiResponse::error(
+                message: 'The given data was invalid.',
+                status: Response::HTTP_UNPROCESSABLE_ENTITY,
+                errors: $exception->errors(),
+            );
+        });
+
+        $exceptions->render(function (AuthenticationException $exception, Request $request) {
+            return ApiResponse::error(
+                message: $exception->getMessage() !== '' ? $exception->getMessage() : 'Unauthenticated.',
+                status: Response::HTTP_UNAUTHORIZED,
+            );
+        });
+
+        $exceptions->render(function (AuthorizationException $exception, Request $request) {
+            return ApiResponse::error(
+                message: $exception->getMessage() !== '' ? $exception->getMessage() : 'This action is unauthorized.',
+                status: Response::HTTP_FORBIDDEN,
+            );
+        });
+
+        $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
+            $message = $exception->getMessage() !== ''
+                ? $exception->getMessage()
+                : Response::$statusTexts[$exception->getStatusCode()];
+
+            return ApiResponse::error(
+                message: $message,
+                status: $exception->getStatusCode(),
+            );
+        });
+
+        $exceptions->render(function (Throwable $exception, Request $request) {
+            report($exception);
+
+            return ApiResponse::error(
+                message: 'The server was unable to process the request.',
+                status: Response::HTTP_INTERNAL_SERVER_ERROR,
+                meta: config('app.debug')
+                    ? [
+                        'exception' => $exception::class,
+                    ]
+                    : [],
+            );
+        });
     })->create();

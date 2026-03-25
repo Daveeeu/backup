@@ -2,6 +2,13 @@
 
 namespace App\Providers;
 
+use App\Models\Workspace;
+use App\Policies\WorkspacePolicy;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +26,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Gate::policy(Workspace::class, WorkspacePolicy::class);
+
+        JsonResource::withoutWrapping();
+
+        RateLimiter::for('login', function (Request $request) {
+            $key = sprintf('%s|%s', $request->ip(), (string) $request->input('email'));
+
+            return Limit::perMinute(5)->by($key);
+        });
+
+        RateLimiter::for('register', function (Request $request) {
+            return Limit::perMinute(5)->by((string) $request->ip());
+        });
     }
 }
