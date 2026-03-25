@@ -1,0 +1,498 @@
+<div class="operations-page">
+  <section class="hero-grid">
+    <app-ui-panel variant="strong" padding="lg">
+      <div class="hero-copy">
+        <p class="eyebrow">Backup orchestration</p>
+        <h2>Design agent-bound backup rules with clean tenant isolation.</h2>
+        <p class="hero-text">
+          Policies stay workspace-scoped, dispatch only whitelistelt job types,
+          and feed outbound agents without exposing a generic remote execution
+          surface.
+        </p>
+      </div>
+
+      <div class="metric-row">
+        <div class="metric-card">
+          <span class="metric-label">Active policies</span>
+          <strong>{{ activePolicyCount() }}</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Queued or running jobs</span>
+          <strong>{{ runningJobCount() }}</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Protected sources</span>
+          <strong>{{ protectedSourceCount() }}</strong>
+        </div>
+      </div>
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg">
+      <p class="eyebrow">Foundation scope</p>
+      <div class="capability-list">
+        <div class="capability-item">
+          <span class="capability-dot"></span>
+          <p>Manual and cron-triggered policy orchestration</p>
+        </div>
+        <div class="capability-item">
+          <span class="capability-dot"></span>
+          <p>Agent polling with explicit job type whitelisting</p>
+        </div>
+        <div class="capability-item">
+          <span class="capability-dot"></span>
+          <p>Structured history for dispatch, progress, success and failure</p>
+        </div>
+      </div>
+    </app-ui-panel>
+  </section>
+
+  @if (loading()) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block">
+        <app-ui-spinner size="lg" />
+        <p>Loading backup policies, agents and recent job history.</p>
+      </div>
+    </app-ui-panel>
+  } @else if (pageError(); as error) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block error">
+        <p>{{ error }}</p>
+        <app-ui-button variant="secondary" (click)="reload()">
+          Retry
+        </app-ui-button>
+      </div>
+    </app-ui-panel>
+  } @else {
+    <section class="operations-grid">
+      <div class="policy-column">
+        <app-ui-panel variant="soft" padding="lg">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Policies</p>
+              <h3>Backup rules</h3>
+            </div>
+
+            <app-ui-button variant="secondary" (click)="openCreate()">
+              New policy
+            </app-ui-button>
+          </div>
+
+          @if (!canCreatePolicies()) {
+            <div class="empty-card accent">
+              <p class="eyebrow">Dependencies</p>
+              <h4>One more step before policy creation.</h4>
+              <p>
+                Policies need at least one registered agent, one database
+                connection and one storage target in the active workspace.
+              </p>
+
+              <div class="dependency-list">
+                <div class="dependency-item">
+                  <span class="dependency-state" [class.ready]="agents().length > 0"></span>
+                  <span>{{ agents().length > 0 ? agents().length + ' agent ready' : 'Register an agent first' }}</span>
+                </div>
+                <div class="dependency-item">
+                  <span class="dependency-state" [class.ready]="databaseConnections().length > 0"></span>
+                  <span>
+                    {{
+                      databaseConnections().length > 0
+                        ? databaseConnections().length + ' database source ready'
+                        : 'Create a database connection'
+                    }}
+                  </span>
+                </div>
+                <div class="dependency-item">
+                  <span class="dependency-state" [class.ready]="storageTargets().length > 0"></span>
+                  <span>
+                    {{
+                      storageTargets().length > 0
+                        ? storageTargets().length + ' storage target ready'
+                        : 'Create a storage target'
+                    }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="inline-actions">
+                <a class="inline-link" routerLink="/app/database-connections">
+                  Database sources
+                </a>
+                <a class="inline-link" routerLink="/app/storage-targets">
+                  Storage targets
+                </a>
+              </div>
+            </div>
+          }
+
+          @if (policies().length === 0) {
+            <div class="empty-card">
+              <p class="eyebrow">Empty state</p>
+              <h4>No backup policies yet.</h4>
+              <p>
+                Create the first workspace-scoped rule to connect an agent, a
+                source database and a user-owned storage destination.
+              </p>
+              <app-ui-button [disabled]="!canCreatePolicies()" (click)="openCreate()">
+                Create first policy
+              </app-ui-button>
+            </div>
+          } @else {
+            <div class="policy-stack">
+              @for (policy of policies(); track policy.id) {
+                <article class="policy-card" [class.active]="editingId() === policy.id">
+                  <div class="card-head">
+                    <div class="card-title">
+                      <div class="title-row">
+                        <h4>{{ policy.name }}</h4>
+                        <app-ui-status-badge
+                          [label]="policy.is_active ? 'Active' : 'Paused'"
+                          [tone]="policyStateTone(policy)"
+                          size="sm"
+                        />
+                      </div>
+
+                      <p class="card-subtitle">
+                        {{ policy.database_connection?.name }} → {{ policy.storage_target?.name }}
+                      </p>
+                    </div>
+
+                    <app-ui-status-badge
+                      [label]="policy.schedule_type === 'cron' ? 'Cron' : 'Manual'"
+                      [tone]="scheduleTone(policy.schedule_type)"
+                      size="sm"
+                    />
+                  </div>
+
+                  <div class="meta-grid">
+                    <div>
+                      <span class="meta-label">Assigned agent</span>
+                      <div class="meta-inline">
+                        <span class="meta-value">{{ policy.agent?.name }}</span>
+                        <app-ui-status-badge
+                          [label]="policy.agent?.status ?? 'unknown'"
+                          [tone]="agentTone(policy.agent?.status ?? 'pending')"
+                          size="sm"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <span class="meta-label">Retention</span>
+                      <span class="meta-value">{{ policy.retention_days }} days</span>
+                    </div>
+                    <div>
+                      <span class="meta-label">Compression</span>
+                      <span class="meta-value">
+                        {{ policy.compression_enabled ? 'Enabled' : 'Disabled' }}
+                      </span>
+                    </div>
+                    <div>
+                      <span class="meta-label">Encryption</span>
+                      <span class="meta-value">
+                        {{ policy.encryption_enabled ? 'Enabled' : 'Disabled' }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="card-foot">
+                    <div class="dispatch-copy">
+                      <span class="meta-label">Last dispatch</span>
+                      <span class="meta-value">
+                        {{ formatTimestamp(policy.last_dispatched_at) }}
+                      </span>
+                    </div>
+
+                    <div class="inline-actions">
+                      <app-ui-button
+                        variant="ghost"
+                        [loading]="isRunning(policy.id)"
+                        (click)="runPolicy(policy)"
+                      >
+                        Run now
+                      </app-ui-button>
+                      <app-ui-button variant="secondary" (click)="openEdit(policy)">
+                        Edit
+                      </app-ui-button>
+                      <app-ui-button
+                        variant="danger"
+                        [loading]="isDeleting(policy.id)"
+                        (click)="deletePolicy(policy)"
+                      >
+                        Delete
+                      </app-ui-button>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        </app-ui-panel>
+      </div>
+
+      <div class="side-column">
+        @if (panelOpen()) {
+          <app-ui-panel variant="strong" padding="lg">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">{{ isEditing() ? 'Edit policy' : 'Create policy' }}</p>
+                <h3>
+                  {{
+                    isEditing()
+                      ? selectedPolicy()?.name || 'Update backup policy'
+                      : 'New backup policy'
+                  }}
+                </h3>
+              </div>
+
+              @if (isEditing()) {
+                <app-ui-button variant="ghost" (click)="closePanel()">
+                  Close
+                </app-ui-button>
+              }
+            </div>
+
+            <form class="policy-form" [formGroup]="form" (ngSubmit)="submit()">
+              <label class="field">
+                <span class="field-label">Policy name</span>
+                <input
+                  class="glass-input"
+                  type="text"
+                  formControlName="name"
+                  placeholder="Nightly production PostgreSQL"
+                />
+                @if (fieldError('name'); as error) {
+                  <span class="field-error">{{ error }}</span>
+                }
+              </label>
+
+              <div class="field-grid">
+                <label class="field">
+                  <span class="field-label">Agent</span>
+                  <select class="glass-input" formControlName="agent_id">
+                    <option [value]="0" disabled>Select agent</option>
+                    @for (agent of agents(); track agent.id) {
+                      <option [value]="agent.internal_id">
+                        {{ agent.name }} · {{ agent.status }}
+                      </option>
+                    }
+                  </select>
+                  @if (fieldError('agent_id'); as error) {
+                    <span class="field-error">{{ error }}</span>
+                  }
+                </label>
+
+                <label class="field">
+                  <span class="field-label">Schedule</span>
+                  <select class="glass-input" formControlName="schedule_type">
+                    @for (option of scheduleOptions; track option.value) {
+                      <option [value]="option.value">
+                        {{ option.label }} · {{ option.summary }}
+                      </option>
+                    }
+                  </select>
+                </label>
+              </div>
+
+              <div class="field-grid">
+                <label class="field">
+                  <span class="field-label">Database connection</span>
+                  <select class="glass-input" formControlName="database_connection_id">
+                    <option [value]="0" disabled>Select database source</option>
+                    @for (connection of databaseConnections(); track connection.id) {
+                      <option [value]="connection.id">
+                        {{ connection.name }} · {{ connection.driver }}
+                      </option>
+                    }
+                  </select>
+                  @if (fieldError('database_connection_id'); as error) {
+                    <span class="field-error">{{ error }}</span>
+                  }
+                </label>
+
+                <label class="field">
+                  <span class="field-label">Storage target</span>
+                  <select class="glass-input" formControlName="storage_target_id">
+                    <option [value]="0" disabled>Select storage target</option>
+                    @for (target of storageTargets(); track target.id) {
+                      <option [value]="target.id">
+                        {{ target.name }} · {{ target.provider }}
+                      </option>
+                    }
+                  </select>
+                  @if (fieldError('storage_target_id'); as error) {
+                    <span class="field-error">{{ error }}</span>
+                  }
+                </label>
+              </div>
+
+              @if (requiresCron()) {
+                <label class="field">
+                  <span class="field-label">Cron expression</span>
+                  <input
+                    class="glass-input"
+                    type="text"
+                    formControlName="cron_expression"
+                    placeholder="0 2 * * *"
+                  />
+                  @if (fieldError('cron_expression'); as error) {
+                    <span class="field-error">{{ error }}</span>
+                  }
+                </label>
+              }
+
+              <div class="field-grid">
+                <label class="field">
+                  <span class="field-label">Retention days</span>
+                  <input
+                    class="glass-input"
+                    type="number"
+                    min="1"
+                    max="3650"
+                    formControlName="retention_days"
+                  />
+                  @if (fieldError('retention_days'); as error) {
+                    <span class="field-error">{{ error }}</span>
+                  }
+                </label>
+
+                <label class="field">
+                  <span class="field-label">Backup type</span>
+                  <input class="glass-input readonly" type="text" value="Full" readonly />
+                </label>
+              </div>
+
+              <div class="toggle-grid">
+                <label class="toggle-card">
+                  <input type="checkbox" formControlName="compression_enabled" />
+                  <span>
+                    <strong>Compression</strong>
+                    <small>Prepare the rule for compressed artifacts.</small>
+                  </span>
+                </label>
+
+                <label class="toggle-card">
+                  <input type="checkbox" formControlName="encryption_enabled" />
+                  <span>
+                    <strong>Encryption</strong>
+                    <small>Flag the workflow for later encrypted storage paths.</small>
+                  </span>
+                </label>
+
+                <label class="toggle-card">
+                  <input type="checkbox" formControlName="is_active" />
+                  <span>
+                    <strong>Active rule</strong>
+                    <small>Allow manual and scheduled dispatching for this policy.</small>
+                  </span>
+                </label>
+              </div>
+
+              <div class="summary-strip">
+                <div>
+                  <span class="meta-label">Agent</span>
+                  <span class="meta-value">{{ selectedAgentName(form.controls.agent_id.getRawValue()) }}</span>
+                </div>
+                <div>
+                  <span class="meta-label">Database</span>
+                  <span class="meta-value">
+                    {{ selectedDatabaseName(form.controls.database_connection_id.getRawValue()) }}
+                  </span>
+                </div>
+                <div>
+                  <span class="meta-label">Storage</span>
+                  <span class="meta-value">
+                    {{ selectedStorageName(form.controls.storage_target_id.getRawValue()) }}
+                  </span>
+                </div>
+              </div>
+
+              @if (formError(); as error) {
+                <p class="form-error">{{ error }}</p>
+              }
+
+              <div class="form-actions">
+                @if (isEditing()) {
+                  <app-ui-button variant="ghost" type="button" (click)="openCreate()">
+                    New policy
+                  </app-ui-button>
+                }
+
+                <app-ui-button
+                  type="submit"
+                  [disabled]="!canCreatePolicies()"
+                  [loading]="saving()"
+                >
+                  {{ isEditing() ? 'Save changes' : 'Create policy' }}
+                </app-ui-button>
+              </div>
+            </form>
+          </app-ui-panel>
+        }
+
+        <app-ui-panel variant="soft" padding="lg">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Job history</p>
+              <h3>Recent orchestration events</h3>
+            </div>
+          </div>
+
+          @if (jobs().length === 0) {
+            <div class="empty-card">
+              <p class="eyebrow">No runs yet</p>
+              <h4>The workspace has no backup job history.</h4>
+              <p>
+                Trigger a manual run from any policy card to populate this
+                timeline with dispatch and execution feedback.
+              </p>
+            </div>
+          } @else {
+            <div class="job-stack">
+              @for (job of jobs(); track job.id) {
+                <article class="job-card">
+                  <div class="card-head">
+                    <div class="card-title">
+                      <div class="title-row">
+                        <h4>{{ job.policy?.name ?? 'Unbound job' }}</h4>
+                        <app-ui-status-badge
+                          [label]="job.status"
+                          [tone]="jobTone(job.status)"
+                          size="sm"
+                        />
+                      </div>
+                      <p class="card-subtitle">{{ job.job_type }}</p>
+                    </div>
+
+                    <span class="progress-chip">{{ job.progress_percentage }}%</span>
+                  </div>
+
+                  <p class="job-summary">{{ jobSummary(job) }}</p>
+
+                  <div class="meta-grid compact">
+                    <div>
+                      <span class="meta-label">Agent</span>
+                      <span class="meta-value">{{ job.agent?.name ?? 'Pending assignment' }}</span>
+                    </div>
+                    <div>
+                      <span class="meta-label">Queued</span>
+                      <span class="meta-value">{{ formatTimestamp(job.queued_at) }}</span>
+                    </div>
+                    <div>
+                      <span class="meta-label">Updated</span>
+                      <span class="meta-value">
+                        {{ formatTimestamp(job.last_heartbeat_at || job.completed_at || job.failed_at || job.updated_at) }}
+                      </span>
+                    </div>
+                    <div>
+                      <span class="meta-label">Attempts</span>
+                      <span class="meta-value">{{ job.attempts?.length ?? 0 }}</span>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        </app-ui-panel>
+      </div>
+    </section>
+  }
+</div>

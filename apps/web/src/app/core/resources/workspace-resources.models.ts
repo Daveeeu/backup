@@ -1,5 +1,19 @@
 export type StorageTargetProvider = 's3' | 'minio';
 export type DatabaseConnectionDriver = 'postgres' | 'mysql';
+export type AgentStatus = 'pending' | 'active' | 'revoked' | 'offline';
+export type BackupScheduleType = 'manual' | 'cron';
+export type BackupJobStatus =
+  | 'pending'
+  | 'dispatched'
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled';
+export type BackupJobType =
+  | 'backup_database'
+  | 'test_connection'
+  | 'verify_backup'
+  | 'restore_database';
 
 export interface StorageTarget {
   id: number;
@@ -30,6 +44,93 @@ export interface DatabaseConnectionItem {
   updated_at: string;
 }
 
+export interface AgentItem {
+  id: string;
+  internal_id: number;
+  name: string;
+  status: AgentStatus;
+  hostname: string | null;
+  platform: string | null;
+  version: string | null;
+  last_seen_at: string | null;
+}
+
+export interface BackupPolicy {
+  id: number;
+  name: string;
+  backup_type: 'full';
+  schedule_type: BackupScheduleType;
+  cron_expression: string | null;
+  retention_days: number;
+  compression_enabled: boolean;
+  encryption_enabled: boolean;
+  is_active: boolean;
+  last_dispatched_at: string | null;
+  agent?: {
+    id: number;
+    public_id: string;
+    name: string;
+    status: AgentStatus;
+  };
+  database_connection?: {
+    id: number;
+    name: string;
+    driver: DatabaseConnectionDriver;
+    host: string;
+    database: string;
+  };
+  storage_target?: {
+    id: number;
+    name: string;
+    provider: StorageTargetProvider;
+    bucket: string;
+    prefix: string | null;
+  };
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackupJobAttempt {
+  id: number;
+  attempt_number: number;
+  status: BackupJobStatus;
+  progress_percentage: number;
+  status_message: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  failed_at: string | null;
+}
+
+export interface BackupJobItem {
+  id: string;
+  status: BackupJobStatus;
+  job_type: BackupJobType;
+  progress_percentage: number;
+  status_message: string | null;
+  error_message: string | null;
+  result: Record<string, unknown>;
+  policy?: {
+    id: number;
+    name: string;
+    backup_type: 'full';
+  } | null;
+  agent?: {
+    id: string;
+    name: string;
+    status: AgentStatus;
+  };
+  attempts?: BackupJobAttempt[];
+  queued_at: string | null;
+  dispatched_at: string | null;
+  started_at: string | null;
+  last_heartbeat_at: string | null;
+  completed_at: string | null;
+  failed_at: string | null;
+  cancelled_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface StorageTargetPayload {
   name: string;
   provider: StorageTargetProvider;
@@ -51,6 +152,20 @@ export interface DatabaseConnectionPayload {
   username: string;
   password?: string;
   ssl_mode: string | null;
+}
+
+export interface BackupPolicyPayload {
+  name: string;
+  agent_id: number;
+  database_connection_id: number;
+  storage_target_id: number;
+  backup_type: 'full';
+  schedule_type: BackupScheduleType;
+  cron_expression: string | null;
+  retention_days: number;
+  compression_enabled: boolean;
+  encryption_enabled: boolean;
+  is_active: boolean;
 }
 
 export interface ConnectionTestResult {

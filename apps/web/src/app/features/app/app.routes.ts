@@ -30,4 +30,12 @@ export const APP_ROUTES: Routes = [
         (module) => module.DatabaseConnectionsPageComponent,
       ),
   },
+  {
+    path: 'backup-policies',
+    title: 'Backup Policies | Backup Platform Console',
+    loadComponent: () =>
+      import('./backup-policies/backup-policies.page').then(
+        (module) => module.BackupPoliciesPageComponent,
+      ),
+  },
 ];

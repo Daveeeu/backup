@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -13,7 +12,10 @@ import (
 
 	"backup-agent/internal/config"
 	"backup-agent/internal/identity"
+	"backup-agent/internal/jobs"
 )
+
+const requestRetryAttempts = 3
 
 type Client struct {
 	baseURL    string
@@ -89,6 +91,32 @@ type checkInResponseData struct {
 	CheckedInAt string `json:"checked_in_at"`
 }
 
+type pollJobsRequest struct {
+	Limit int `json:"limit"`
+}
+
+type pollJobsResponseData struct {
+	Jobs []jobs.Job `json:"jobs"`
+}
+
+type jobProgressRequest struct {
+	ProgressPercentage int            `json:"progress_percentage"`
+	StatusMessage      string         `json:"status_message,omitempty"`
+	Result             map[string]any `json:"result,omitempty"`
+}
+
+type completeJobRequest struct {
+	StatusMessage string         `json:"status_message,omitempty"`
+	Result        map[string]any `json:"result,omitempty"`
+}
+
+type failJobRequest struct {
+	ErrorMessage  string         `json:"error_message"`
+	StatusMessage string         `json:"status_message,omitempty"`
+	Retryable     bool           `json:"retryable"`
+	Result        map[string]any `json:"result,omitempty"`
+}
+
 func New(cfg config.Config, logger *slog.Logger) *Client {
 	return &Client{
 		baseURL: strings.TrimRight(cfg.ServerURL, "/"),
@@ -146,19 +174,13 @@ func (client *Client) CheckIn(
 	state identity.State,
 	descriptor Descriptor,
 ) error {
-	headers := map[string]string{
-		"Authorization":         "Bearer " + state.Credential.Secret,
-		"X-Agent-Id":            state.AgentID,
-		"X-Agent-Credential-Id": state.Credential.ID,
-	}
-
 	var response checkInResponseData
 	if err := client.postJSON(ctx, "/api/v1/agents/check-in", checkInRequest{
 		Hostname: descriptor.Hostname,
 		Platform: descriptor.Platform,
 		Version:  descriptor.Version,
 		Labels:   descriptor.Labels,
-	}, headers, &response); err != nil {
+	}, client.agentHeaders(state), &response); err != nil {
 		return err
 	}
 
@@ -172,34 +194,71 @@ func (client *Client) CheckIn(
 	return nil
 }
 
-func (client *Client) RunHeartbeatLoop(
-	ctx context.Context,
-	state identity.State,
-	descriptor Descriptor,
-	interval time.Duration,
-) error {
-	if err := client.CheckIn(ctx, state, descriptor); err != nil {
-		return err
+func (client *Client) PollJobs(ctx context.Context, state identity.State, limit int) ([]jobs.Job, error) {
+	var response pollJobsResponseData
+	if err := client.postJSON(ctx, "/api/v1/agents/jobs/poll", pollJobsRequest{
+		Limit: limit,
+	}, client.agentHeaders(state), &response); err != nil {
+		return nil, err
 	}
 
-	client.logger.Info(
-		"heartbeat loop started",
-		slog.String("agent_id", state.AgentID),
-		slog.Duration("interval", interval),
-	)
+	return response.Jobs, nil
+}
 
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
+func (client *Client) StartJob(ctx context.Context, state identity.State, jobID string) error {
+	return client.postJSON(ctx, "/api/v1/agents/jobs/"+jobID+"/start", map[string]any{}, client.agentHeaders(state), nil)
+}
 
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-			if err := client.CheckIn(ctx, state, descriptor); err != nil {
-				return err
-			}
-		}
+func (client *Client) ReportJobProgress(
+	ctx context.Context,
+	state identity.State,
+	jobID string,
+	progress int,
+	statusMessage string,
+	result map[string]any,
+) error {
+	return client.postJSON(ctx, "/api/v1/agents/jobs/"+jobID+"/progress", jobProgressRequest{
+		ProgressPercentage: progress,
+		StatusMessage:      statusMessage,
+		Result:             result,
+	}, client.agentHeaders(state), nil)
+}
+
+func (client *Client) CompleteJob(
+	ctx context.Context,
+	state identity.State,
+	jobID string,
+	statusMessage string,
+	result map[string]any,
+) error {
+	return client.postJSON(ctx, "/api/v1/agents/jobs/"+jobID+"/complete", completeJobRequest{
+		StatusMessage: statusMessage,
+		Result:        result,
+	}, client.agentHeaders(state), nil)
+}
+
+func (client *Client) FailJob(
+	ctx context.Context,
+	state identity.State,
+	jobID string,
+	errorMessage string,
+	statusMessage string,
+	retryable bool,
+	result map[string]any,
+) error {
+	return client.postJSON(ctx, "/api/v1/agents/jobs/"+jobID+"/fail", failJobRequest{
+		ErrorMessage:  errorMessage,
+		StatusMessage: statusMessage,
+		Retryable:     retryable,
+		Result:        result,
+	}, client.agentHeaders(state), nil)
+}
+
+func (client *Client) agentHeaders(state identity.State) map[string]string {
+	return map[string]string{
+		"Authorization":         "Bearer " + state.Credential.Secret,
+		"X-Agent-Id":            state.AgentID,
+		"X-Agent-Credential-Id": state.Credential.ID,
 	}
 }
 
@@ -210,12 +269,52 @@ func (client *Client) postJSON(
 	headers map[string]string,
 	target any,
 ) error {
-
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
 
+	var lastErr error
+
+	for attempt := 1; attempt <= requestRetryAttempts; attempt++ {
+		if attempt > 1 {
+			delay := time.Duration(attempt-1) * 500 * time.Millisecond
+
+			client.logger.Warn(
+				"retrying control plane request",
+				slog.String("path", path),
+				slog.Int("attempt", attempt),
+				slog.Duration("delay", delay),
+				slog.Any("error", lastErr),
+			)
+
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(delay):
+			}
+		}
+
+		lastErr = client.postJSONOnce(ctx, path, body, headers, target)
+		if lastErr == nil {
+			return nil
+		}
+
+		if !IsRetryable(lastErr) {
+			return lastErr
+		}
+	}
+
+	return lastErr
+}
+
+func (client *Client) postJSONOnce(
+	ctx context.Context,
+	path string,
+	body []byte,
+	headers map[string]string,
+	target any,
+) error {
 	request, err := http.NewRequestWithContext(
 		ctx,
 		http.MethodPost,
@@ -235,32 +334,65 @@ func (client *Client) postJSON(
 
 	response, err := client.httpClient.Do(request)
 	if err != nil {
-		return err
+		return &RequestError{
+			Path:      path,
+			Retryable: true,
+			Err:       err,
+		}
 	}
 	defer response.Body.Close()
 
 	responseBody, err := io.ReadAll(response.Body)
 	if err != nil {
-		return err
+		return &RequestError{
+			Path:      path,
+			Retryable: true,
+			Err:       err,
+		}
 	}
 
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		var apiError apiErrorResponse
 		if err := json.Unmarshal(responseBody, &apiError); err == nil && apiError.Message != "" {
-			return fmt.Errorf("control plane request failed: %s (status %d)", apiError.Message, response.StatusCode)
+			return &RequestError{
+				Path:      path,
+				Status:    response.StatusCode,
+				Message:   apiError.Message,
+				Retryable: response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= http.StatusInternalServerError,
+			}
 		}
 
-		return fmt.Errorf("control plane request failed with status %d", response.StatusCode)
+		return &RequestError{
+			Path:      path,
+			Status:    response.StatusCode,
+			Retryable: response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= http.StatusInternalServerError,
+		}
 	}
 
 	var wrapper apiResponse[json.RawMessage]
 	if err := json.Unmarshal(responseBody, &wrapper); err != nil {
-		return err
+		return &RequestError{
+			Path:      path,
+			Retryable: false,
+			Err:       err,
+		}
 	}
 
 	if target == nil {
 		return nil
 	}
 
-	return json.Unmarshal(wrapper.Data, target)
+	if len(wrapper.Data) == 0 {
+		return nil
+	}
+
+	if err := json.Unmarshal(wrapper.Data, target); err != nil {
+		return &RequestError{
+			Path:      path,
+			Retryable: false,
+			Err:       err,
+		}
+	}
+
+	return nil
 }

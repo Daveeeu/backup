@@ -24,6 +24,14 @@ func TestLoadUsesDefaults(t *testing.T) {
 		t.Fatalf("expected default heartbeat interval, got %s", cfg.HeartbeatInterval)
 	}
 
+	if cfg.JobPollInterval != 10*time.Second {
+		t.Fatalf("expected default job poll interval, got %s", cfg.JobPollInterval)
+	}
+
+	if cfg.JobPollLimit != 3 {
+		t.Fatalf("expected default job poll limit, got %d", cfg.JobPollLimit)
+	}
+
 	if cfg.HTTPTimeout != 10*time.Second {
 		t.Fatalf("expected default http timeout, got %s", cfg.HTTPTimeout)
 	}

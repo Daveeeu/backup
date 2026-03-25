@@ -3,8 +3,12 @@
 namespace App\Providers;
 
 use App\Models\DatabaseConnection;
+use App\Models\BackupJob;
+use App\Models\BackupPolicy;
 use App\Models\StorageTarget;
 use App\Models\Workspace;
+use App\Policies\BackupJobPolicy;
+use App\Policies\BackupPolicyPolicy;
 use App\Policies\DatabaseConnectionPolicy;
 use App\Policies\StorageTargetPolicy;
 use App\Policies\WorkspacePolicy;
@@ -33,6 +37,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Workspace::class, WorkspacePolicy::class);
         Gate::policy(StorageTarget::class, StorageTargetPolicy::class);
         Gate::policy(DatabaseConnection::class, DatabaseConnectionPolicy::class);
+        Gate::policy(BackupPolicy::class, BackupPolicyPolicy::class);
+        Gate::policy(BackupJob::class, BackupJobPolicy::class);
 
         JsonResource::withoutWrapping();
 
@@ -56,6 +62,18 @@ class AppServiceProvider extends ServiceProvider
             $credentialId = (string) $request->header('X-Agent-Credential-Id');
 
             return Limit::perMinute(120)->by($credentialId !== '' ? $credentialId : (string) $request->ip());
+        });
+
+        RateLimiter::for('agent-job-poll', function (Request $request) {
+            $credentialId = (string) $request->header('X-Agent-Credential-Id');
+
+            return Limit::perMinute(120)->by($credentialId !== '' ? $credentialId : (string) $request->ip());
+        });
+
+        RateLimiter::for('agent-job-report', function (Request $request) {
+            $credentialId = (string) $request->header('X-Agent-Credential-Id');
+
+            return Limit::perMinute(240)->by($credentialId !== '' ? $credentialId : (string) $request->ip());
         });
 
         RateLimiter::for('resource-connection-test', function (Request $request) {

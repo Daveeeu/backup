@@ -12,6 +12,7 @@ import (
 	"backup-agent/internal/config"
 	"backup-agent/internal/controlplane"
 	"backup-agent/internal/identity"
+	"backup-agent/internal/jobs"
 	"backup-agent/pkg/version"
 )
 
@@ -20,6 +21,7 @@ type App struct {
 	logger       *slog.Logger
 	controlPlane *controlplane.Client
 	stateStore   *identity.Store
+	jobRunner    *jobs.Runner
 }
 
 func New(cfg config.Config, logger *slog.Logger) *App {
@@ -28,6 +30,7 @@ func New(cfg config.Config, logger *slog.Logger) *App {
 		logger:       logger,
 		controlPlane: controlplane.New(cfg, logger),
 		stateStore:   identity.NewStore(cfg.StateDir),
+		jobRunner:    jobs.NewRunner(cfg.BufferDir, logger),
 	}
 }
 
@@ -53,11 +56,11 @@ func (app *App) Run(ctx context.Context) error {
 		slog.String("state_path", app.stateStore.Path()),
 	)
 
-	return app.controlPlane.RunHeartbeatLoop(ctx, state, descriptor, app.config.HeartbeatInterval)
+	return app.runControlLoop(ctx, state, descriptor)
 }
 
 func (app *App) prepareFilesystem() error {
-	if err := os.MkdirAll(app.config.BufferDir, 0o750); err != nil {
+	if err := os.MkdirAll(app.config.BufferDir, 0o700); err != nil {
 		return err
 	}
 
@@ -72,6 +75,177 @@ func (app *App) prepareFilesystem() error {
 	)
 
 	return nil
+}
+
+func (app *App) runControlLoop(
+	ctx context.Context,
+	state identity.State,
+	descriptor controlplane.Descriptor,
+) error {
+	if err := app.controlPlane.CheckIn(ctx, state, descriptor); err != nil {
+		if !app.handleRetryable("initial heartbeat", err) {
+			return err
+		}
+	}
+
+	if err := app.pollAndProcessJobs(ctx, state); err != nil {
+		if !app.handleRetryable("initial job poll", err) {
+			return err
+		}
+	}
+
+	app.logger.Info(
+		"control loop started",
+		slog.String("agent_id", state.AgentID),
+		slog.Duration("heartbeat_interval", app.config.HeartbeatInterval),
+		slog.Duration("job_poll_interval", app.config.JobPollInterval),
+		slog.Int("job_poll_limit", app.config.JobPollLimit),
+	)
+
+	heartbeatTicker := time.NewTicker(app.config.HeartbeatInterval)
+	defer heartbeatTicker.Stop()
+
+	jobPollTicker := time.NewTicker(app.config.JobPollInterval)
+	defer jobPollTicker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-heartbeatTicker.C:
+			if err := app.controlPlane.CheckIn(ctx, state, descriptor); err != nil {
+				if !app.handleRetryable("heartbeat", err) {
+					return err
+				}
+			}
+		case <-jobPollTicker.C:
+			if err := app.pollAndProcessJobs(ctx, state); err != nil {
+				if !app.handleRetryable("job poll", err) {
+					return err
+				}
+			}
+		}
+	}
+}
+
+func (app *App) pollAndProcessJobs(ctx context.Context, state identity.State) error {
+	queuedJobs, err := app.controlPlane.PollJobs(ctx, state, app.config.JobPollLimit)
+	if err != nil {
+		return err
+	}
+
+	if len(queuedJobs) == 0 {
+		app.logger.Debug(
+			"no queued jobs available",
+			slog.String("agent_id", state.AgentID),
+		)
+
+		return nil
+	}
+
+	app.logger.Info(
+		"received jobs from control plane",
+		slog.String("agent_id", state.AgentID),
+		slog.Int("job_count", len(queuedJobs)),
+	)
+
+	for _, job := range queuedJobs {
+		if err := app.processJob(ctx, state, job); err != nil {
+			if app.handleRetryable("job execution", err) {
+				continue
+			}
+
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (app *App) processJob(ctx context.Context, state identity.State, job jobs.Job) error {
+	app.logger.Info(
+		"starting job execution",
+		slog.String("job_id", job.ID),
+		slog.String("job_type", string(job.Type)),
+		slog.String("status", job.Status),
+	)
+
+	if err := app.controlPlane.StartJob(ctx, state, job.ID); err != nil {
+		return err
+	}
+
+	result, err := app.jobRunner.Execute(ctx, job, jobs.ProgressReporterFunc(func(
+		ctx context.Context,
+		job jobs.Job,
+		progress int,
+		statusMessage string,
+		result map[string]any,
+	) error {
+		return app.controlPlane.ReportJobProgress(ctx, state, job.ID, progress, statusMessage, result)
+	}))
+	if err != nil {
+		if controlplane.IsRetryable(err) {
+			return err
+		}
+
+		retryable := jobs.IsRetryable(err)
+		failResult := map[string]any{
+			"mode":     "foundation_placeholder",
+			"job_type": string(job.Type),
+		}
+
+		if failErr := app.controlPlane.FailJob(
+			ctx,
+			state,
+			job.ID,
+			err.Error(),
+			"Job execution failed on the agent.",
+			retryable,
+			failResult,
+		); failErr != nil {
+			if controlplane.IsRetryable(failErr) {
+				return failErr
+			}
+
+			return fmt.Errorf("job %s failed locally (%v) and could not be reported: %w", job.ID, err, failErr)
+		}
+
+		app.logger.Warn(
+			"job failed",
+			slog.String("job_id", job.ID),
+			slog.String("job_type", string(job.Type)),
+			slog.Any("error", err),
+			slog.Bool("retryable", retryable),
+		)
+
+		return nil
+	}
+
+	if err := app.controlPlane.CompleteJob(ctx, state, job.ID, result.StatusMessage, result.Result); err != nil {
+		return err
+	}
+
+	app.logger.Info(
+		"job completed",
+		slog.String("job_id", job.ID),
+		slog.String("job_type", string(job.Type)),
+	)
+
+	return nil
+}
+
+func (app *App) handleRetryable(operation string, err error) bool {
+	if controlplane.IsRetryable(err) || errors.Is(err, context.DeadlineExceeded) {
+		app.logger.Warn(
+			"transient control plane error",
+			slog.String("operation", operation),
+			slog.Any("error", err),
+		)
+
+		return true
+	}
+
+	return false
 }
 
 func (app *App) ensureRegistration(

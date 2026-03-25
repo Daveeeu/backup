@@ -57,6 +57,21 @@ class Agent extends Model
         return $this->hasMany(AgentIdentity::class);
     }
 
+    public function backupPolicies(): HasMany
+    {
+        return $this->hasMany(BackupPolicy::class);
+    }
+
+    public function backupJobs(): HasMany
+    {
+        return $this->hasMany(BackupJob::class);
+    }
+
+    public function backupJobAttempts(): HasMany
+    {
+        return $this->hasMany(BackupJobAttempt::class);
+    }
+
     public function latestIdentity(): HasOne
     {
         return $this->hasOne(AgentIdentity::class)->latestOfMany('issued_at');

@@ -74,6 +74,16 @@ class Workspace extends Model
         return $this->hasMany(DatabaseConnection::class);
     }
 
+    public function backupPolicies(): HasMany
+    {
+        return $this->hasMany(BackupPolicy::class);
+    }
+
+    public function backupJobs(): HasMany
+    {
+        return $this->hasMany(BackupJob::class);
+    }
+
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class);

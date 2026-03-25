@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -13,6 +14,8 @@ type Config struct {
 	ServerURL         string
 	RegistrationToken string
 	HeartbeatInterval time.Duration
+	JobPollInterval   time.Duration
+	JobPollLimit      int
 	HTTPTimeout       time.Duration
 	LogLevel          string
 	BufferDir         string
@@ -22,6 +25,11 @@ type Config struct {
 
 func Load() (Config, error) {
 	heartbeatInterval, err := durationFromEnv("AGENT_HEARTBEAT_INTERVAL", 15*time.Second)
+	if err != nil {
+		return Config{}, err
+	}
+
+	jobPollInterval, err := durationFromEnv("AGENT_JOB_POLL_INTERVAL", 10*time.Second)
 	if err != nil {
 		return Config{}, err
 	}
@@ -36,6 +44,8 @@ func Load() (Config, error) {
 		ServerURL:         stringFromEnv("AGENT_SERVER_URL", "http://localhost:8000"),
 		RegistrationToken: strings.TrimSpace(os.Getenv("AGENT_REGISTRATION_TOKEN")),
 		HeartbeatInterval: heartbeatInterval,
+		JobPollInterval:   jobPollInterval,
+		JobPollLimit:      intFromEnv("AGENT_JOB_POLL_LIMIT", 3),
 		HTTPTimeout:       httpTimeout,
 		LogLevel:          stringFromEnv("AGENT_LOG_LEVEL", "info"),
 		BufferDir:         stringFromEnv("AGENT_BUFFER_DIR", filepath.Join(os.TempDir(), "backup-agent", "buffer")),
@@ -67,6 +77,20 @@ func durationFromEnv(key string, fallback time.Duration) (time.Duration, error) 
 	}
 
 	return parsed, nil
+}
+
+func intFromEnv(key string, fallback int) int {
+	value := strings.TrimSpace(os.Getenv(key))
+	if value == "" {
+		return fallback
+	}
+
+	parsed, err := strconv.Atoi(value)
+	if err != nil || parsed <= 0 {
+		return fallback
+	}
+
+	return parsed
 }
 
 func labelsFromEnv(key string) map[string]string {

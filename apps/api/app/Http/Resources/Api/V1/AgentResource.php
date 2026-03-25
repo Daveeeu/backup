@@ -18,6 +18,7 @@ class AgentResource extends JsonResource
 
         return [
             'id' => $agent->public_id,
+            'internal_id' => $agent->getKey(),
             'name' => $agent->name,
             'status' => $agent->effectiveStatus()->value,
             'fingerprint' => $agent->fingerprint,

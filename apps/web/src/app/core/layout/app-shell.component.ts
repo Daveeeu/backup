@@ -63,12 +63,14 @@ export class AppShellComponent {
       badge: 'Ready',
       summary: 'Workspace-scoped PostgreSQL and MySQL source definitions',
     },
+    {
+      label: 'Backup policies',
+      route: '/app/backup-policies',
+      badge: 'New',
+      summary: 'Agent-bound schedules, manual dispatch and job history',
+    },
   ];
   protected readonly upcoming: ComingSoonItem[] = [
-    {
-      label: 'Backup runs',
-      summary: 'Job list, retention posture, restore checkpoints',
-    },
     {
       label: 'Agents',
       summary: 'Outbound relay sessions, heartbeat, assignment queues',

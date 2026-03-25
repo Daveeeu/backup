@@ -1,0 +1,478 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom, startWith } from 'rxjs';
+import {
+  getApiErrorMessage,
+  getValidationErrors,
+} from '../../../core/http/api-error.utils';
+import { NotificationService } from '../../../core/notifications/notification.service';
+import { WorkspaceResourcesApiService } from '../../../core/resources/workspace-resources.api';
+import {
+  AgentItem,
+  AgentStatus,
+  BackupJobItem,
+  BackupJobStatus,
+  BackupPolicy,
+  BackupPolicyPayload,
+  BackupScheduleType,
+  DatabaseConnectionItem,
+  StorageTarget,
+} from '../../../core/resources/workspace-resources.models';
+import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
+import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
+import { UiSpinnerComponent } from '../../../shared/ui/spinner/ui-spinner.component';
+import { UiStatusBadgeComponent } from '../../../shared/ui/status-badge/ui-status-badge.component';
+
+@Component({
+  selector: 'app-backup-policies-page',
+  standalone: true,
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    UiButtonComponent,
+    UiPanelComponent,
+    UiSpinnerComponent,
+    UiStatusBadgeComponent,
+  ],
+  templateUrl: './backup-policies.page.html',
+  styleUrl: './backup-policies.page.scss',
+})
+export class BackupPoliciesPageComponent implements OnInit {
+  private readonly formBuilder = inject(FormBuilder);
+  private readonly api = inject(WorkspaceResourcesApiService);
+  private readonly notifications = inject(NotificationService);
+
+  protected readonly loading = signal(true);
+  protected readonly saving = signal(false);
+  protected readonly deletingId = signal<number | null>(null);
+  protected readonly runningPolicyId = signal<number | null>(null);
+  protected readonly pageError = signal<string | null>(null);
+  protected readonly formError = signal<string | null>(null);
+  protected readonly validationErrors = signal<Record<string, string[]>>({});
+  protected readonly policies = signal<BackupPolicy[]>([]);
+  protected readonly jobs = signal<BackupJobItem[]>([]);
+  protected readonly agents = signal<AgentItem[]>([]);
+  protected readonly databaseConnections = signal<DatabaseConnectionItem[]>([]);
+  protected readonly storageTargets = signal<StorageTarget[]>([]);
+  protected readonly editingId = signal<number | null>(null);
+  protected readonly panelOpen = signal(true);
+
+  protected readonly scheduleOptions: Array<{
+    value: BackupScheduleType;
+    label: string;
+    summary: string;
+  }> = [
+    {
+      value: 'manual',
+      label: 'Manual',
+      summary: 'Operator-triggered runs only',
+    },
+    {
+      value: 'cron',
+      label: 'Cron',
+      summary: 'Queued automatically from the scheduler',
+    },
+  ];
+
+  protected readonly form = this.formBuilder.nonNullable.group({
+    name: ['', [Validators.required, Validators.minLength(2)]],
+    agent_id: [0, [Validators.required, Validators.min(1)]],
+    database_connection_id: [0, [Validators.required, Validators.min(1)]],
+    storage_target_id: [0, [Validators.required, Validators.min(1)]],
+    backup_type: ['full' as const, [Validators.required]],
+    schedule_type: ['manual' as BackupScheduleType, [Validators.required]],
+    cron_expression: [''],
+    retention_days: [7, [Validators.required, Validators.min(1), Validators.max(3650)]],
+    compression_enabled: [true],
+    encryption_enabled: [false],
+    is_active: [true],
+  });
+
+  private readonly scheduleType = toSignal(
+    this.form.controls.schedule_type.valueChanges.pipe(
+      startWith(this.form.controls.schedule_type.getRawValue()),
+    ),
+    { initialValue: this.form.controls.schedule_type.getRawValue() },
+  );
+
+  protected readonly requiresCron = computed(() => this.scheduleType() === 'cron');
+  protected readonly isEditing = computed(() => this.editingId() !== null);
+  protected readonly selectedPolicy = computed(
+    () => this.policies().find((item) => item.id === this.editingId()) ?? null,
+  );
+  protected readonly canCreatePolicies = computed(
+    () =>
+      this.agents().length > 0 &&
+      this.databaseConnections().length > 0 &&
+      this.storageTargets().length > 0,
+  );
+  protected readonly activePolicyCount = computed(
+    () => this.policies().filter((policy) => policy.is_active).length,
+  );
+  protected readonly runningJobCount = computed(
+    () =>
+      this.jobs().filter((job) =>
+        ['pending', 'dispatched', 'running'].includes(job.status),
+      ).length,
+  );
+  protected readonly protectedSourceCount = computed(
+    () =>
+      new Set(
+        this.policies()
+          .map((policy) => policy.database_connection?.id)
+          .filter((id): id is number => id !== undefined),
+      ).size,
+  );
+
+  constructor() {
+    this.form.controls.schedule_type.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.applyScheduleValidators());
+  }
+
+  async ngOnInit(): Promise<void> {
+    this.applyScheduleValidators();
+    await this.loadPage();
+    this.openCreate();
+  }
+
+  protected async reload(): Promise<void> {
+    await this.loadPage();
+  }
+
+  protected openCreate(): void {
+    this.editingId.set(null);
+    this.panelOpen.set(true);
+    this.form.reset({
+      name: '',
+      agent_id: this.agents()[0]?.internal_id ?? 0,
+      database_connection_id: this.databaseConnections()[0]?.id ?? 0,
+      storage_target_id: this.storageTargets()[0]?.id ?? 0,
+      backup_type: 'full',
+      schedule_type: 'manual',
+      cron_expression: '',
+      retention_days: 7,
+      compression_enabled: true,
+      encryption_enabled: false,
+      is_active: true,
+    });
+    this.form.markAsPristine();
+    this.validationErrors.set({});
+    this.formError.set(null);
+    this.applyScheduleValidators();
+  }
+
+  protected openEdit(policy: BackupPolicy): void {
+    this.editingId.set(policy.id);
+    this.panelOpen.set(true);
+    this.form.reset({
+      name: policy.name,
+      agent_id: policy.agent?.id ?? 0,
+      database_connection_id: policy.database_connection?.id ?? 0,
+      storage_target_id: policy.storage_target?.id ?? 0,
+      backup_type: policy.backup_type,
+      schedule_type: policy.schedule_type,
+      cron_expression: policy.cron_expression ?? '',
+      retention_days: policy.retention_days,
+      compression_enabled: policy.compression_enabled,
+      encryption_enabled: policy.encryption_enabled,
+      is_active: policy.is_active,
+    });
+    this.form.markAsPristine();
+    this.validationErrors.set({});
+    this.formError.set(null);
+    this.applyScheduleValidators();
+  }
+
+  protected closePanel(): void {
+    this.panelOpen.set(false);
+    this.formError.set(null);
+    this.validationErrors.set({});
+  }
+
+  protected async submit(): Promise<void> {
+    if (this.form.invalid || !this.canCreatePolicies()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    this.saving.set(true);
+    this.formError.set(null);
+    this.validationErrors.set({});
+
+    try {
+      const payload = this.toPayload();
+
+      if (this.isEditing()) {
+        await firstValueFrom(
+          this.api.updateBackupPolicy(this.editingId() as number, payload),
+        );
+        this.notifications.success(
+          'Policy updated',
+          'The orchestration rule is ready for the next backup dispatch.',
+        );
+      } else {
+        await firstValueFrom(this.api.createBackupPolicy(payload));
+        this.notifications.success(
+          'Policy created',
+          'The workspace now has an agent-bound backup rule.',
+        );
+      }
+
+      await this.loadPage();
+      this.openCreate();
+      this.panelOpen.set(false);
+    } catch (error) {
+      this.formError.set(
+        getApiErrorMessage(
+          error,
+          'The backup policy could not be saved right now.',
+        ),
+      );
+      this.validationErrors.set(getValidationErrors(error));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  protected async runPolicy(policy: BackupPolicy): Promise<void> {
+    this.runningPolicyId.set(policy.id);
+
+    try {
+      await firstValueFrom(this.api.runBackupPolicy(policy.id));
+      this.notifications.success(
+        'Backup queued',
+        `${policy.name} was queued for ${policy.agent?.name ?? 'the selected agent'}.`,
+      );
+      await this.loadPage();
+    } catch (error) {
+      this.notifications.danger(
+        'Run failed',
+        getApiErrorMessage(error, 'The backup job could not be queued.'),
+      );
+    } finally {
+      this.runningPolicyId.set(null);
+    }
+  }
+
+  protected async deletePolicy(policy: BackupPolicy): Promise<void> {
+    if (!globalThis.confirm(`Delete "${policy.name}" from this workspace?`)) {
+      return;
+    }
+
+    this.deletingId.set(policy.id);
+
+    try {
+      await firstValueFrom(this.api.deleteBackupPolicy(policy.id));
+      this.notifications.success(
+        'Policy deleted',
+        'The orchestration rule was removed from this workspace.',
+      );
+      await this.loadPage();
+
+      if (this.editingId() === policy.id) {
+        this.openCreate();
+      }
+    } catch (error) {
+      this.notifications.danger(
+        'Delete failed',
+        getApiErrorMessage(error, 'The backup policy could not be deleted.'),
+      );
+    } finally {
+      this.deletingId.set(null);
+    }
+  }
+
+  protected fieldError(
+    field:
+      | 'name'
+      | 'agent_id'
+      | 'database_connection_id'
+      | 'storage_target_id'
+      | 'cron_expression'
+      | 'retention_days',
+  ): string | null {
+    const control = this.form.controls[field];
+
+    if (!control.touched && !control.dirty) {
+      return this.validationErrors()[field]?.[0] ?? null;
+    }
+
+    if (control.hasError('required')) {
+      return 'This field is required.';
+    }
+
+    if (control.hasError('minlength')) {
+      return 'Use at least 2 characters.';
+    }
+
+    if (control.hasError('min') || control.hasError('max')) {
+      return field === 'retention_days'
+        ? 'Use a retention window between 1 and 3650 days.'
+        : 'Choose a valid workspace resource.';
+    }
+
+    return this.validationErrors()[field]?.[0] ?? null;
+  }
+
+  protected selectedAgentName(agentId: number): string {
+    return this.agents().find((agent) => agent.internal_id === agentId)?.name ?? 'Unknown';
+  }
+
+  protected selectedDatabaseName(databaseConnectionId: number): string {
+    return (
+      this.databaseConnections().find((item) => item.id === databaseConnectionId)?.name ??
+      'Unknown'
+    );
+  }
+
+  protected selectedStorageName(storageTargetId: number): string {
+    return this.storageTargets().find((item) => item.id === storageTargetId)?.name ?? 'Unknown';
+  }
+
+  protected policyStateTone(policy: BackupPolicy): 'success' | 'warning' {
+    return policy.is_active ? 'success' : 'warning';
+  }
+
+  protected scheduleTone(scheduleType: BackupScheduleType): 'accent' | 'neutral' {
+    return scheduleType === 'cron' ? 'accent' : 'neutral';
+  }
+
+  protected agentTone(status: AgentStatus): 'success' | 'warning' | 'danger' {
+    switch (status) {
+      case 'active':
+        return 'success';
+      case 'pending':
+      case 'offline':
+        return 'warning';
+      case 'revoked':
+        return 'danger';
+    }
+  }
+
+  protected jobTone(
+    status: BackupJobStatus,
+  ): 'neutral' | 'accent' | 'success' | 'warning' | 'danger' {
+    switch (status) {
+      case 'pending':
+        return 'neutral';
+      case 'dispatched':
+      case 'running':
+        return 'accent';
+      case 'succeeded':
+        return 'success';
+      case 'failed':
+      case 'cancelled':
+        return 'danger';
+    }
+  }
+
+  protected formatTimestamp(value: string | null): string {
+    if (!value) {
+      return 'Not available yet';
+    }
+
+    return new Intl.DateTimeFormat('en', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(value));
+  }
+
+  protected jobSummary(job: BackupJobItem): string {
+    const artifactKey = job.result?.['artifact_key'];
+
+    if (typeof artifactKey === 'string' && artifactKey.length > 0) {
+      return artifactKey;
+    }
+
+    if (job.error_message) {
+      return job.error_message;
+    }
+
+    return job.status_message ?? 'Awaiting agent execution details.';
+  }
+
+  protected isDeleting(policyId: number): boolean {
+    return this.deletingId() === policyId;
+  }
+
+  protected isRunning(policyId: number): boolean {
+    return this.runningPolicyId() === policyId;
+  }
+
+  private async loadPage(): Promise<void> {
+    this.loading.set(true);
+    this.pageError.set(null);
+
+    try {
+      const [
+        policiesResponse,
+        jobsResponse,
+        agentsResponse,
+        databaseConnectionsResponse,
+        storageTargetsResponse,
+      ] = await Promise.all([
+        firstValueFrom(this.api.listBackupPolicies()),
+        firstValueFrom(this.api.listBackupJobs({ limit: 12 })),
+        firstValueFrom(this.api.listAgents()),
+        firstValueFrom(this.api.listDatabaseConnections()),
+        firstValueFrom(this.api.listStorageTargets()),
+      ]);
+
+      this.policies.set(policiesResponse.data.backup_policies);
+      this.jobs.set(jobsResponse.data.backup_jobs);
+      this.agents.set(agentsResponse.data.agents);
+      this.databaseConnections.set(
+        databaseConnectionsResponse.data.database_connections,
+      );
+      this.storageTargets.set(storageTargetsResponse.data.storage_targets);
+    } catch (error) {
+      this.pageError.set(
+        getApiErrorMessage(
+          error,
+          'Backup orchestration data could not be loaded for this workspace.',
+        ),
+      );
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private applyScheduleValidators(): void {
+    this.form.controls.cron_expression.setValidators(
+      this.requiresCron() ? [Validators.required] : [],
+    );
+    this.form.controls.cron_expression.updateValueAndValidity({
+      emitEvent: false,
+    });
+  }
+
+  private toPayload(): BackupPolicyPayload {
+    const value = this.form.getRawValue();
+
+    return {
+      name: value.name.trim(),
+      agent_id: Number(value.agent_id),
+      database_connection_id: Number(value.database_connection_id),
+      storage_target_id: Number(value.storage_target_id),
+      backup_type: 'full',
+      schedule_type: value.schedule_type,
+      cron_expression:
+        value.schedule_type === 'cron' ? this.nullable(value.cron_expression) : null,
+      retention_days: Number(value.retention_days),
+      compression_enabled: value.compression_enabled,
+      encryption_enabled: value.encryption_enabled,
+      is_active: value.is_active,
+    };
+  }
+
+  private nullable(value: string): string | null {
+    const trimmed = value.trim();
+
+    return trimmed.length > 0 ? trimmed : null;
+  }
+}

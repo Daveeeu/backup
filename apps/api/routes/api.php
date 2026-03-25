@@ -3,6 +3,9 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\AgentHeartbeatController;
 use App\Http\Controllers\Api\V1\AgentProvisioningController;
+use App\Http\Controllers\Api\V1\Backups\AgentBackupJobController;
+use App\Http\Controllers\Api\V1\Backups\BackupJobController;
+use App\Http\Controllers\Api\V1\Backups\BackupPolicyController;
 use App\Http\Controllers\Api\V1\CurrentWorkspaceController;
 use App\Http\Controllers\Api\V1\DatabaseConnections\DatabaseConnectionController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
@@ -20,6 +23,11 @@ Route::prefix('v1')->group(function () {
     Route::get('/meta', MetaController::class);
     Route::post('/agents/register', [AgentProvisioningController::class, 'store'])->middleware('throttle:agent-register');
     Route::post('/agents/check-in', [AgentHeartbeatController::class, 'store'])->middleware('throttle:agent-check-in');
+    Route::post('/agents/jobs/poll', [AgentBackupJobController::class, 'poll'])->middleware('throttle:agent-job-poll');
+    Route::post('/agents/jobs/{jobPublicId}/start', [AgentBackupJobController::class, 'start'])->middleware('throttle:agent-job-report');
+    Route::post('/agents/jobs/{jobPublicId}/progress', [AgentBackupJobController::class, 'progress'])->middleware('throttle:agent-job-report');
+    Route::post('/agents/jobs/{jobPublicId}/complete', [AgentBackupJobController::class, 'complete'])->middleware('throttle:agent-job-report');
+    Route::post('/agents/jobs/{jobPublicId}/fail', [AgentBackupJobController::class, 'fail'])->middleware('throttle:agent-job-report');
 
     Route::prefix('auth')->group(function () {
         Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
@@ -40,7 +48,15 @@ Route::prefix('v1')->group(function () {
         Route::put('/workspaces/current', [CurrentWorkspaceController::class, 'update']);
         Route::get('/workspaces/current/members', [WorkspaceMemberController::class, 'index']);
         Route::post('/workspaces/current/agent-registrations', [WorkspaceAgentRegistrationController::class, 'store']);
+        Route::get('/workspaces/current/agents', [WorkspaceAgentController::class, 'index']);
         Route::get('/workspaces/current/agents/{agentPublicId}', [WorkspaceAgentController::class, 'show']);
+        Route::get('/workspaces/current/backup-policies', [BackupPolicyController::class, 'index']);
+        Route::post('/workspaces/current/backup-policies', [BackupPolicyController::class, 'store']);
+        Route::get('/workspaces/current/backup-policies/{backupPolicyId}', [BackupPolicyController::class, 'show']);
+        Route::put('/workspaces/current/backup-policies/{backupPolicyId}', [BackupPolicyController::class, 'update']);
+        Route::delete('/workspaces/current/backup-policies/{backupPolicyId}', [BackupPolicyController::class, 'destroy']);
+        Route::post('/workspaces/current/backup-policies/{backupPolicyId}/run', [BackupPolicyController::class, 'run']);
+        Route::get('/workspaces/current/backup-jobs', [BackupJobController::class, 'index']);
         Route::get('/workspaces/current/storage-targets', [StorageTargetController::class, 'index']);
         Route::post('/workspaces/current/storage-targets', [StorageTargetController::class, 'store']);
         Route::get('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'show']);

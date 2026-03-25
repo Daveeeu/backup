@@ -13,6 +13,33 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class WorkspaceAgentController extends Controller
 {
+    public function index(
+        Request $request,
+        ResolveAgentStatusAction $resolveAgentStatus,
+    ): JsonResponse {
+        $user = $request->user()->load('currentWorkspace');
+        $workspace = $user->currentWorkspace;
+
+        if ($workspace === null) {
+            throw new HttpException(409, 'No active workspace selected.');
+        }
+
+        $this->authorize('viewAgents', $workspace);
+
+        $agents = $workspace->agents()
+            ->with(['workspace', 'latestIdentity'])
+            ->latest()
+            ->get()
+            ->map(fn (Agent $agent) => $resolveAgentStatus($agent));
+
+        return ApiResponse::success(
+            data: [
+                'agents' => AgentResource::collection($agents),
+            ],
+            message: 'Agents retrieved.',
+        );
+    }
+
     public function show(
         Request $request,
         string $agentPublicId,

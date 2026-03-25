@@ -12,6 +12,7 @@ Provide a first secure onboarding flow for outbound agents without opening inbou
 4. The API marks the registration token as used, creates the workspace-scoped agent record, stores the first identity, and writes audit events.
 5. The agent stores its state locally with `0700` directory and `0600` file permissions, then starts periodic outbound check-ins.
 6. Every check-in updates `last_seen_at`; stale agents resolve to `offline` while explicitly revoked agents stay `revoked`.
+7. After onboarding, the agent polls only whitelistelt orchestration jobokat, reports progress, and stores only a local workflow manifest placeholder during this foundation phase.
 
 ## Local install example
 
@@ -25,6 +26,7 @@ Set at minimum:
 - `AGENT_REGISTRATION_TOKEN` for the first run only
 - `AGENT_NAME` if the hostname is not descriptive enough
 - `AGENT_STATE_DIR` for persisted identity and credential storage
+- `AGENT_JOB_POLL_INTERVAL` and `AGENT_JOB_POLL_LIMIT` to control outbound orchestration polling cadence
 
 First run:
 
@@ -42,3 +44,4 @@ After successful registration the agent keeps using the persisted credential in 
 - The agent persists an `ed25519` private key for future identity evolution, including an mTLS-compatible direction later.
 - The agent does not expose or support arbitrary remote shell execution.
 - The current flow is intentionally limited to registration and heartbeat; later backup and restore work should stay on explicitly defined workflows.
+- The current `backup_database`, `test_connection`, and `verify_backup` handlers are safe foundation workflows without generic shell execution; `restore_database` is reserved and currently returns a controlled failure until the restore pipeline is implemented.
