@@ -14,4 +14,20 @@ export const APP_ROUTES: Routes = [
         (module) => module.DashboardPageComponent,
       ),
   },
+  {
+    path: 'storage-targets',
+    title: 'Storage Targets | Backup Platform Console',
+    loadComponent: () =>
+      import('./storage-targets/storage-targets.page').then(
+        (module) => module.StorageTargetsPageComponent,
+      ),
+  },
+  {
+    path: 'database-connections',
+    title: 'Database Connections | Backup Platform Console',
+    loadComponent: () =>
+      import('./database-connections/database-connections.page').then(
+        (module) => module.DatabaseConnectionsPageComponent,
+      ),
+  },
 ];

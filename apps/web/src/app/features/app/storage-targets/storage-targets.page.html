@@ -1,0 +1,238 @@
+<div class="resource-page">
+  <section class="resource-hero">
+    <app-ui-panel variant="strong" padding="lg">
+      <p class="eyebrow">Workspace storage</p>
+      <h2>User-owned artifact destinations for backup snapshots.</h2>
+      <p class="hero-copy">
+        Keep the SaaS control plane lightweight by pushing artifacts into the
+        customer's own S3 or MinIO-compatible bucket, while preserving
+        workspace-scoped metadata and auditability.
+      </p>
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg" class="hero-side">
+      <p class="eyebrow">Capabilities</p>
+      <div class="hero-list">
+        <div class="hero-list-item">
+          <span class="hero-dot"></span>
+          <p>Encrypted access credentials at rest</p>
+        </div>
+        <div class="hero-list-item">
+          <span class="hero-dot"></span>
+          <p>Workspace-scoped default destination support</p>
+        </div>
+        <div class="hero-list-item">
+          <span class="hero-dot"></span>
+          <p>On-demand connectivity verification before rollout</p>
+        </div>
+      </div>
+    </app-ui-panel>
+  </section>
+
+  <section class="resource-grid">
+    <div class="resource-list">
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Destinations</p>
+            <h3>Storage targets</h3>
+          </div>
+
+          <app-ui-button variant="secondary" (click)="openCreate()">
+            New target
+          </app-ui-button>
+        </div>
+
+        @if (loading()) {
+          <div class="state-block">
+            <app-ui-spinner size="lg" />
+            <p>Loading storage targets for the active workspace.</p>
+          </div>
+        } @else if (pageError(); as error) {
+          <div class="state-block error">
+            <p>{{ error }}</p>
+            <app-ui-button variant="secondary" (click)="reload()">
+              Retry
+            </app-ui-button>
+          </div>
+        } @else if (items().length === 0) {
+          <div class="empty-card">
+            <p class="eyebrow">Empty state</p>
+            <h4>No storage targets yet.</h4>
+            <p>
+              Add the first user-owned bucket destination to prepare artifact
+              upload paths for future backup jobs.
+            </p>
+            <app-ui-button (click)="openCreate()">Create first target</app-ui-button>
+          </div>
+        } @else {
+          <div class="card-stack">
+            @for (item of items(); track item.id) {
+              <article class="resource-card" [class.active]="editingId() === item.id">
+                <div class="card-head">
+                  <div>
+                    <div class="title-row">
+                      <h4>{{ item.name }}</h4>
+                      @if (item.is_default) {
+                        <span class="badge badge-primary">Default</span>
+                      }
+                    </div>
+                    <p class="card-subtitle">
+                      {{ providerLabel(item.provider) }} · {{ item.bucket }}
+                    </p>
+                  </div>
+
+                  <span class="badge">
+                    {{ item.region }}
+                  </span>
+                </div>
+
+                <div class="detail-grid">
+                  <div>
+                    <span class="detail-label">Prefix</span>
+                    <span class="detail-value">{{ item.prefix || 'Root bucket path' }}</span>
+                  </div>
+                  <div>
+                    <span class="detail-label">Endpoint</span>
+                    <span class="detail-value">{{ item.endpoint || 'Provider default' }}</span>
+                  </div>
+                </div>
+
+                <div class="capability-row">
+                  <span class="tiny-pill" [class.available]="item.has_access_key">Access key stored</span>
+                  <span class="tiny-pill" [class.available]="item.has_secret_key">Secret key stored</span>
+                </div>
+
+                <div class="action-row">
+                  <app-ui-button
+                    variant="ghost"
+                    [loading]="isTesting(item.id)"
+                    (click)="testTarget(item)"
+                  >
+                    Test connection
+                  </app-ui-button>
+                  <app-ui-button variant="secondary" (click)="openEdit(item)">
+                    Edit
+                  </app-ui-button>
+                  <app-ui-button
+                    variant="danger"
+                    [loading]="isDeleting(item.id)"
+                    (click)="deleteTarget(item)"
+                  >
+                    Delete
+                  </app-ui-button>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </app-ui-panel>
+    </div>
+
+    @if (panelOpen()) {
+      <div class="resource-editor">
+        <app-ui-panel variant="strong" padding="lg">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">{{ isEditing() ? 'Edit target' : 'Create target' }}</p>
+              <h3>
+                {{ isEditing() ? selectedTarget()?.name || 'Update storage target' : 'New storage target' }}
+              </h3>
+            </div>
+
+            @if (isEditing()) {
+              <app-ui-button variant="ghost" (click)="closePanel()">
+                Close
+              </app-ui-button>
+            }
+          </div>
+
+          <form class="resource-form" [formGroup]="form" (ngSubmit)="submit()">
+            <label class="field">
+              <span class="field-label">Display name</span>
+              <input class="glass-input" type="text" formControlName="name" placeholder="Primary production bucket" />
+              @if (fieldError('name'); as error) {
+                <span class="field-error">{{ error }}</span>
+              }
+            </label>
+
+            <div class="field-grid">
+              <label class="field">
+                <span class="field-label">Provider</span>
+                <select class="glass-input" formControlName="provider">
+                  @for (provider of providerOptions; track provider.value) {
+                    <option [value]="provider.value">{{ provider.label }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Region</span>
+                <input class="glass-input" type="text" formControlName="region" placeholder="eu-central-1" />
+                @if (fieldError('region'); as error) {
+                  <span class="field-error">{{ error }}</span>
+                }
+              </label>
+            </div>
+
+            <label class="field">
+              <span class="field-label">Bucket</span>
+              <input class="glass-input" type="text" formControlName="bucket" placeholder="northstar-backups" />
+              @if (fieldError('bucket'); as error) {
+                <span class="field-error">{{ error }}</span>
+              }
+            </label>
+
+            <label class="field">
+              <span class="field-label">Endpoint</span>
+              <input class="glass-input" type="text" formControlName="endpoint" placeholder="https://minio.example.com" />
+            </label>
+
+            <label class="field">
+              <span class="field-label">Prefix</span>
+              <input class="glass-input" type="text" formControlName="prefix" placeholder="workspace-a/backups" />
+            </label>
+
+            <div class="field-grid">
+              <label class="field">
+                <span class="field-label">Access key</span>
+                <input class="glass-input" type="password" formControlName="access_key" placeholder="{{ isEditing() ? 'Leave blank to keep stored key' : 'Enter access key' }}" />
+                @if (fieldError('access_key'); as error) {
+                  <span class="field-error">{{ error }}</span>
+                }
+              </label>
+
+              <label class="field">
+                <span class="field-label">Secret key</span>
+                <input class="glass-input" type="password" formControlName="secret_key" placeholder="{{ isEditing() ? 'Leave blank to keep stored secret' : 'Enter secret key' }}" />
+                @if (fieldError('secret_key'); as error) {
+                  <span class="field-error">{{ error }}</span>
+                }
+              </label>
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" formControlName="is_default" />
+              <span>Set as default artifact destination for this workspace</span>
+            </label>
+
+            @if (formError(); as error) {
+              <p class="form-error">{{ error }}</p>
+            }
+
+            <div class="form-actions">
+              @if (isEditing()) {
+                <app-ui-button variant="ghost" type="button" (click)="openCreate()">
+                  New target
+                </app-ui-button>
+              }
+              <app-ui-button type="submit" [loading]="saving()">
+                {{ isEditing() ? 'Save changes' : 'Create target' }}
+              </app-ui-button>
+            </div>
+          </form>
+        </app-ui-panel>
+      </div>
+    }
+  </section>
+</div>

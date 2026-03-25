@@ -64,6 +64,16 @@ class Workspace extends Model
         return $this->hasMany(AgentRegistration::class);
     }
 
+    public function storageTargets(): HasMany
+    {
+        return $this->hasMany(StorageTarget::class);
+    }
+
+    public function databaseConnections(): HasMany
+    {
+        return $this->hasMany(DatabaseConnection::class);
+    }
+
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class);

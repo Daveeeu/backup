@@ -1,0 +1,231 @@
+<div class="resource-page">
+  <section class="resource-hero">
+    <app-ui-panel variant="strong" padding="lg">
+      <p class="eyebrow">Workspace sources</p>
+      <h2>Secure database source definitions for future backup jobs.</h2>
+      <p class="hero-copy">
+        Keep connection details tenant-scoped and auditable, so PostgreSQL and
+        MySQL workloads can be attached to later backup schedules without
+        exposing passwords back into the operator UI.
+      </p>
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg" class="hero-side">
+      <p class="eyebrow">Capabilities</p>
+      <div class="hero-list">
+        <div class="hero-list-item">
+          <span class="hero-dot"></span>
+          <p>Encrypted password storage at rest</p>
+        </div>
+        <div class="hero-list-item">
+          <span class="hero-dot"></span>
+          <p>Workspace-scoped PostgreSQL and MySQL definitions</p>
+        </div>
+        <div class="hero-list-item">
+          <span class="hero-dot"></span>
+          <p>Connectivity validation before backup orchestration</p>
+        </div>
+      </div>
+    </app-ui-panel>
+  </section>
+
+  <section class="resource-grid">
+    <div class="resource-list">
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Sources</p>
+            <h3>Database connections</h3>
+          </div>
+
+          <app-ui-button variant="secondary" (click)="openCreate()">
+            New connection
+          </app-ui-button>
+        </div>
+
+        @if (loading()) {
+          <div class="state-block">
+            <app-ui-spinner size="lg" />
+            <p>Loading database sources for the active workspace.</p>
+          </div>
+        } @else if (pageError(); as error) {
+          <div class="state-block error">
+            <p>{{ error }}</p>
+            <app-ui-button variant="secondary" (click)="reload()">
+              Retry
+            </app-ui-button>
+          </div>
+        } @else if (items().length === 0) {
+          <div class="empty-card">
+            <p class="eyebrow">Empty state</p>
+            <h4>No database connections yet.</h4>
+            <p>
+              Define the first PostgreSQL or MySQL source to prepare the
+              workspace for future backup and restore workflows.
+            </p>
+            <app-ui-button (click)="openCreate()">Create first connection</app-ui-button>
+          </div>
+        } @else {
+          <div class="card-stack">
+            @for (item of items(); track item.id) {
+              <article class="resource-card" [class.active]="editingId() === item.id">
+                <div class="card-head">
+                  <div>
+                    <div class="title-row">
+                      <h4>{{ item.name }}</h4>
+                      <span class="badge badge-primary">{{ driverLabel(item.driver) }}</span>
+                    </div>
+                    <p class="card-subtitle">
+                      {{ item.host }}:{{ item.port }} · {{ item.database }}
+                    </p>
+                  </div>
+                </div>
+
+                <div class="detail-grid">
+                  <div>
+                    <span class="detail-label">Username</span>
+                    <span class="detail-value">{{ item.username }}</span>
+                  </div>
+                  <div>
+                    <span class="detail-label">SSL mode</span>
+                    <span class="detail-value">{{ item.ssl_mode || 'Placeholder only' }}</span>
+                  </div>
+                </div>
+
+                <div class="capability-row">
+                  <span class="tiny-pill" [class.available]="item.has_password">Password stored</span>
+                </div>
+
+                <div class="action-row">
+                  <app-ui-button
+                    variant="ghost"
+                    [loading]="isTesting(item.id)"
+                    (click)="testConnection(item)"
+                  >
+                    Test connection
+                  </app-ui-button>
+                  <app-ui-button variant="secondary" (click)="openEdit(item)">
+                    Edit
+                  </app-ui-button>
+                  <app-ui-button
+                    variant="danger"
+                    [loading]="isDeleting(item.id)"
+                    (click)="deleteConnection(item)"
+                  >
+                    Delete
+                  </app-ui-button>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </app-ui-panel>
+    </div>
+
+    @if (panelOpen()) {
+      <div class="resource-editor">
+        <app-ui-panel variant="strong" padding="lg">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">{{ isEditing() ? 'Edit source' : 'Create source' }}</p>
+              <h3>
+                {{ isEditing() ? selectedConnection()?.name || 'Update connection' : 'New database connection' }}
+              </h3>
+            </div>
+
+            @if (isEditing()) {
+              <app-ui-button variant="ghost" (click)="closePanel()">
+                Close
+              </app-ui-button>
+            }
+          </div>
+
+          <form class="resource-form" [formGroup]="form" (ngSubmit)="submit()">
+            <label class="field">
+              <span class="field-label">Display name</span>
+              <input class="glass-input" type="text" formControlName="name" placeholder="Primary production PostgreSQL" />
+              @if (fieldError('name'); as error) {
+                <span class="field-error">{{ error }}</span>
+              }
+            </label>
+
+            <div class="field-grid">
+              <label class="field">
+                <span class="field-label">Driver</span>
+                <select class="glass-input" formControlName="driver">
+                  @for (driver of driverOptions; track driver.value) {
+                    <option [value]="driver.value">{{ driver.label }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="field-label">Port</span>
+                <input class="glass-input" type="number" formControlName="port" placeholder="5432" />
+                @if (fieldError('port'); as error) {
+                  <span class="field-error">{{ error }}</span>
+                }
+              </label>
+            </div>
+
+            <div class="field-grid">
+              <label class="field">
+                <span class="field-label">Host</span>
+                <input class="glass-input" type="text" formControlName="host" placeholder="db.internal" />
+                @if (fieldError('host'); as error) {
+                  <span class="field-error">{{ error }}</span>
+                }
+              </label>
+
+              <label class="field">
+                <span class="field-label">Database</span>
+                <input class="glass-input" type="text" formControlName="database" placeholder="platform" />
+                @if (fieldError('database'); as error) {
+                  <span class="field-error">{{ error }}</span>
+                }
+              </label>
+            </div>
+
+            <div class="field-grid">
+              <label class="field">
+                <span class="field-label">Username</span>
+                <input class="glass-input" type="text" formControlName="username" placeholder="backup_user" />
+                @if (fieldError('username'); as error) {
+                  <span class="field-error">{{ error }}</span>
+                }
+              </label>
+
+              <label class="field">
+                <span class="field-label">SSL mode</span>
+                <input class="glass-input" type="text" formControlName="ssl_mode" placeholder="prefer" />
+              </label>
+            </div>
+
+            <label class="field">
+              <span class="field-label">Password</span>
+              <input class="glass-input" type="password" formControlName="password" placeholder="{{ isEditing() ? 'Leave blank to keep stored password' : 'Enter database password' }}" />
+              @if (fieldError('password'); as error) {
+                <span class="field-error">{{ error }}</span>
+              }
+            </label>
+
+            @if (formError(); as error) {
+              <p class="form-error">{{ error }}</p>
+            }
+
+            <div class="form-actions">
+              @if (isEditing()) {
+                <app-ui-button variant="ghost" type="button" (click)="openCreate()">
+                  New connection
+                </app-ui-button>
+              }
+              <app-ui-button type="submit" [loading]="saving()">
+                {{ isEditing() ? 'Save changes' : 'Create connection' }}
+              </app-ui-button>
+            </div>
+          </form>
+        </app-ui-panel>
+      </div>
+    }
+  </section>
+</div>

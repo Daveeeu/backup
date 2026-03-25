@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\DatabaseConnection;
+use App\Models\StorageTarget;
 use App\Models\Workspace;
+use App\Policies\DatabaseConnectionPolicy;
+use App\Policies\StorageTargetPolicy;
 use App\Policies\WorkspacePolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -27,6 +31,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(Workspace::class, WorkspacePolicy::class);
+        Gate::policy(StorageTarget::class, StorageTargetPolicy::class);
+        Gate::policy(DatabaseConnection::class, DatabaseConnectionPolicy::class);
 
         JsonResource::withoutWrapping();
 
@@ -50,6 +56,10 @@ class AppServiceProvider extends ServiceProvider
             $credentialId = (string) $request->header('X-Agent-Credential-Id');
 
             return Limit::perMinute(120)->by($credentialId !== '' ? $credentialId : (string) $request->ip());
+        });
+
+        RateLimiter::for('resource-connection-test', function (Request $request) {
+            return Limit::perMinute(20)->by((string) $request->user()?->getKey().'|'.(string) $request->ip());
         });
     }
 }

@@ -14,6 +14,7 @@ import { UiSpinnerComponent } from '../../shared/ui/spinner/ui-spinner.component
 type NavLink = {
   label: string;
   route: string;
+  summary: string;
   badge?: string;
 };
 
@@ -48,6 +49,19 @@ export class AppShellComponent {
       label: 'Dashboard',
       route: '/app/dashboard',
       badge: 'Live',
+      summary: 'Platform posture, active workspace, onboarding next steps',
+    },
+    {
+      label: 'Storage targets',
+      route: '/app/storage-targets',
+      badge: 'Ready',
+      summary: 'User-owned S3 and MinIO destinations for backup artifacts',
+    },
+    {
+      label: 'Database connections',
+      route: '/app/database-connections',
+      badge: 'Ready',
+      summary: 'Workspace-scoped PostgreSQL and MySQL source definitions',
     },
   ];
   protected readonly upcoming: ComingSoonItem[] = [

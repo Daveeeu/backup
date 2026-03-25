@@ -4,9 +4,11 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\AgentHeartbeatController;
 use App\Http\Controllers\Api\V1\AgentProvisioningController;
 use App\Http\Controllers\Api\V1\CurrentWorkspaceController;
+use App\Http\Controllers\Api\V1\DatabaseConnections\DatabaseConnectionController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MetaController;
+use App\Http\Controllers\Api\V1\StorageTargets\StorageTargetController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentRegistrationController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
@@ -39,5 +41,19 @@ Route::prefix('v1')->group(function () {
         Route::get('/workspaces/current/members', [WorkspaceMemberController::class, 'index']);
         Route::post('/workspaces/current/agent-registrations', [WorkspaceAgentRegistrationController::class, 'store']);
         Route::get('/workspaces/current/agents/{agentPublicId}', [WorkspaceAgentController::class, 'show']);
+        Route::get('/workspaces/current/storage-targets', [StorageTargetController::class, 'index']);
+        Route::post('/workspaces/current/storage-targets', [StorageTargetController::class, 'store']);
+        Route::get('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'show']);
+        Route::put('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'update']);
+        Route::delete('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'destroy']);
+        Route::post('/workspaces/current/storage-targets/{storageTargetId}/test', [StorageTargetController::class, 'test'])
+            ->middleware('throttle:resource-connection-test');
+        Route::get('/workspaces/current/database-connections', [DatabaseConnectionController::class, 'index']);
+        Route::post('/workspaces/current/database-connections', [DatabaseConnectionController::class, 'store']);
+        Route::get('/workspaces/current/database-connections/{databaseConnectionId}', [DatabaseConnectionController::class, 'show']);
+        Route::put('/workspaces/current/database-connections/{databaseConnectionId}', [DatabaseConnectionController::class, 'update']);
+        Route::delete('/workspaces/current/database-connections/{databaseConnectionId}', [DatabaseConnectionController::class, 'destroy']);
+        Route::post('/workspaces/current/database-connections/{databaseConnectionId}/test', [DatabaseConnectionController::class, 'test'])
+            ->middleware('throttle:resource-connection-test');
     });
 });

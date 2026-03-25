@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Models;
+
+use App\Domain\StorageTargets\Enums\StorageTargetProvider;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class StorageTarget extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'workspace_id',
+        'name',
+        'provider',
+        'bucket',
+        'region',
+        'endpoint',
+        'access_key',
+        'secret_key',
+        'prefix',
+        'is_default',
+    ];
+
+    protected $hidden = [
+        'access_key',
+        'secret_key',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'provider' => StorageTargetProvider::class,
+            'access_key' => 'encrypted',
+            'secret_key' => 'encrypted',
+            'is_default' => 'boolean',
+        ];
+    }
+
+    public function workspace(): BelongsTo
+    {
+        return $this->belongsTo(Workspace::class);
+    }
+}
