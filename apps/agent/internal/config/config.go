@@ -3,17 +3,20 @@ package config
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
 
 type Config struct {
-	AgentID           string
-	TenantSlug        string
+	AgentName         string
 	ServerURL         string
+	RegistrationToken string
 	HeartbeatInterval time.Duration
+	HTTPTimeout       time.Duration
 	LogLevel          string
 	BufferDir         string
+	StateDir          string
 	Labels            map[string]string
 }
 
@@ -23,13 +26,20 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	httpTimeout, err := durationFromEnv("AGENT_HTTP_TIMEOUT", 10*time.Second)
+	if err != nil {
+		return Config{}, err
+	}
+
 	cfg := Config{
-		AgentID:           stringFromEnv("AGENT_ID", "agent-local"),
-		TenantSlug:        stringFromEnv("AGENT_TENANT_SLUG", "demo-tenant"),
+		AgentName:         stringFromEnv("AGENT_NAME", "backup-agent-local"),
 		ServerURL:         stringFromEnv("AGENT_SERVER_URL", "http://localhost:8000"),
+		RegistrationToken: strings.TrimSpace(os.Getenv("AGENT_REGISTRATION_TOKEN")),
 		HeartbeatInterval: heartbeatInterval,
+		HTTPTimeout:       httpTimeout,
 		LogLevel:          stringFromEnv("AGENT_LOG_LEVEL", "info"),
-		BufferDir:         stringFromEnv("AGENT_BUFFER_DIR", "/tmp/backup-agent"),
+		BufferDir:         stringFromEnv("AGENT_BUFFER_DIR", filepath.Join(os.TempDir(), "backup-agent", "buffer")),
+		StateDir:          stringFromEnv("AGENT_STATE_DIR", filepath.Join(os.TempDir(), "backup-agent", "state")),
 		Labels:            labelsFromEnv("AGENT_LABELS"),
 	}
 

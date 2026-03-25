@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Models;
+
+use App\Domain\Agents\Enums\AgentStatus;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+class Agent extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'public_id',
+        'workspace_id',
+        'name',
+        'status',
+        'fingerprint',
+        'hostname',
+        'platform',
+        'version',
+        'labels',
+        'metadata',
+        'registered_at',
+        'last_seen_at',
+        'revoked_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => AgentStatus::class,
+            'labels' => 'array',
+            'metadata' => 'array',
+            'registered_at' => 'datetime',
+            'last_seen_at' => 'datetime',
+            'revoked_at' => 'datetime',
+        ];
+    }
+
+    public function workspace(): BelongsTo
+    {
+        return $this->belongsTo(Workspace::class);
+    }
+
+    public function registrations(): HasMany
+    {
+        return $this->hasMany(AgentRegistration::class, 'used_by_agent_id');
+    }
+
+    public function identities(): HasMany
+    {
+        return $this->hasMany(AgentIdentity::class);
+    }
+
+    public function latestIdentity(): HasOne
+    {
+        return $this->hasOne(AgentIdentity::class)->latestOfMany('issued_at');
+    }
+
+    public function effectiveStatus(?CarbonInterface $referenceTime = null): AgentStatus
+    {
+        $referenceTime ??= now();
+
+        if ($this->status === AgentStatus::Revoked || $this->revoked_at !== null) {
+            return AgentStatus::Revoked;
+        }
+
+        if ($this->last_seen_at === null) {
+            return $this->status ?? AgentStatus::Pending;
+        }
+
+        $offlineAfterSeconds = max(30, (int) config('agents.offline_after_seconds', 90));
+
+        if ($this->last_seen_at->lt($referenceTime->copy()->subSeconds($offlineAfterSeconds))) {
+            return AgentStatus::Offline;
+        }
+
+        return AgentStatus::Active;
+    }
+}

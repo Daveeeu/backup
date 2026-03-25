@@ -67,5 +67,6 @@ make down
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Agent onboarding](docs/agent-onboarding.md)
 - [Development conventions](docs/development-conventions.md)
 - [Docs index](docs/README.md)

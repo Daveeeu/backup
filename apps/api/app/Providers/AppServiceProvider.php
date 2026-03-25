@@ -39,5 +39,17 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('register', function (Request $request) {
             return Limit::perMinute(5)->by((string) $request->ip());
         });
+
+        RateLimiter::for('agent-register', function (Request $request) {
+            $registrationToken = (string) $request->input('registration_token');
+
+            return Limit::perMinute(20)->by($registrationToken !== '' ? $registrationToken : (string) $request->ip());
+        });
+
+        RateLimiter::for('agent-check-in', function (Request $request) {
+            $credentialId = (string) $request->header('X-Agent-Credential-Id');
+
+            return Limit::perMinute(120)->by($credentialId !== '' ? $credentialId : (string) $request->ip());
+        });
     }
 }

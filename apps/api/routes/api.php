@@ -1,10 +1,14 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\AgentHeartbeatController;
+use App\Http\Controllers\Api\V1\AgentProvisioningController;
 use App\Http\Controllers\Api\V1\CurrentWorkspaceController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MetaController;
+use App\Http\Controllers\Api\V1\WorkspaceAgentController;
+use App\Http\Controllers\Api\V1\WorkspaceAgentRegistrationController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
 use App\Http\Controllers\Api\V1\WorkspaceMemberController;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +16,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
     Route::get('/health', HealthController::class);
     Route::get('/meta', MetaController::class);
+    Route::post('/agents/register', [AgentProvisioningController::class, 'store'])->middleware('throttle:agent-register');
+    Route::post('/agents/check-in', [AgentHeartbeatController::class, 'store'])->middleware('throttle:agent-check-in');
 
     Route::prefix('auth')->group(function () {
         Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
@@ -31,5 +37,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/workspaces/current', [CurrentWorkspaceController::class, 'show']);
         Route::put('/workspaces/current', [CurrentWorkspaceController::class, 'update']);
         Route::get('/workspaces/current/members', [WorkspaceMemberController::class, 'index']);
+        Route::post('/workspaces/current/agent-registrations', [WorkspaceAgentRegistrationController::class, 'store']);
+        Route::get('/workspaces/current/agents/{agentPublicId}', [WorkspaceAgentController::class, 'show']);
     });
 });

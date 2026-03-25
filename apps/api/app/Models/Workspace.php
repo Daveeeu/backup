@@ -54,6 +54,16 @@ class Workspace extends Model
         return $this->hasOne(WorkspaceSubscription::class)->latestOfMany();
     }
 
+    public function agents(): HasMany
+    {
+        return $this->hasMany(Agent::class);
+    }
+
+    public function agentRegistrations(): HasMany
+    {
+        return $this->hasMany(AgentRegistration::class);
+    }
+
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class);

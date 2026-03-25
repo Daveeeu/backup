@@ -6,6 +6,7 @@ Laravel 11 REST control plane for tenant management, backup orchestration, resto
 
 - Versioned API routes under `/api/v1`
 - Health and metadata endpoints
+- Multi-tenant auth, workspaces, and workspace-scoped agent onboarding
 - PostgreSQL, Redis, and S3-compatible storage env defaults
 - Queue-ready Laravel configuration
 - Extension points for `Domain`, `Application`, and `Infrastructure`
@@ -26,3 +27,4 @@ Copy `.env.example` to `.env` and adjust:
 - Redis connection
 - S3 / MinIO credentials and endpoint
 - Allowed CORS origins for the Angular console
+- Agent registration token TTL and offline detection thresholds

@@ -28,6 +28,16 @@ class WorkspacePolicy
         return $this->view($user, $workspace);
     }
 
+    public function viewAgents(User $user, Workspace $workspace): bool
+    {
+        return $this->view($user, $workspace);
+    }
+
+    public function manageAgents(User $user, Workspace $workspace): bool
+    {
+        return $user->hasRoleAtLeast($workspace, WorkspaceRole::Admin);
+    }
+
     public function update(User $user, Workspace $workspace): bool
     {
         return $user->hasRoleAtLeast($workspace, WorkspaceRole::Admin);

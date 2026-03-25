@@ -2,33 +2,45 @@ package main
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
 
 	"backup-agent/internal/config"
+	"backup-agent/internal/logging"
 	"backup-agent/internal/runtime"
 	"backup-agent/pkg/version"
 )
 
 func main() {
-	logger := log.New(os.Stdout, "agent ", log.LstdFlags|log.LUTC)
-
 	cfg, err := config.Load()
 	if err != nil {
-		logger.Fatalf("configuration error: %v", err)
+		slog.Error("configuration error", slog.Any("error", err))
+		os.Exit(1)
 	}
 
-	logger.Printf("starting backup agent version=%s agent_id=%s target=%s", version.String(), cfg.AgentID, cfg.ServerURL)
+	logger, err := logging.New(cfg.LogLevel)
+	if err != nil {
+		slog.Error("logger configuration error", slog.Any("error", err))
+		os.Exit(1)
+	}
+
+	logger.Info(
+		"starting backup agent",
+		slog.String("version", version.String()),
+		slog.String("server_url", cfg.ServerURL),
+		slog.String("state_dir", cfg.StateDir),
+	)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
 	app := runtime.New(cfg, logger)
 	if err := app.Run(ctx); err != nil {
-		logger.Fatalf("agent stopped with error: %v", err)
+		logger.Error("agent stopped with error", slog.Any("error", err))
+		os.Exit(1)
 	}
 
-	logger.Println("agent stopped cleanly")
+	logger.Info("agent stopped cleanly")
 }
