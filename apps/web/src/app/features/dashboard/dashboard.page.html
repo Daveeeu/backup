@@ -1,0 +1,163 @@
+<div class="dashboard-shell">
+  <div class="glow glow-left"></div>
+  <div class="glow glow-right"></div>
+
+  <aside class="sidebar panel">
+    <div class="brand">
+      <span class="brand-mark">BP</span>
+      <div>
+        <p class="eyebrow">Control plane</p>
+        <h2>{{ config.appName }}</h2>
+      </div>
+    </div>
+
+    <section class="sidebar-group">
+      <p class="section-label">Tenants</p>
+
+      @for (tenant of tenants; track tenant.id) {
+        <button
+          class="tenant-button"
+          [class.active]="tenant.id === selectedTenantId()"
+          type="button"
+          (click)="selectTenant(tenant.id)"
+        >
+          <span class="tenant-name">{{ tenant.name }}</span>
+          <span class="tenant-meta">{{ tenant.plan }} · {{ tenant.region }}</span>
+        </button>
+      }
+    </section>
+
+    <section class="sidebar-group compact">
+      <p class="section-label">Runtime</p>
+      <div class="pill-row">
+        <span class="pill">API {{ config.apiBaseUrl }}</span>
+        <span class="pill">Agent {{ config.agentRelayUrl }}</span>
+      </div>
+    </section>
+  </aside>
+
+  <main class="content">
+    <header class="topbar panel">
+      <div>
+        <p class="eyebrow">Multi-tenant backup SaaS</p>
+        <h1>Keep every tenant restorable without opening inbound ports.</h1>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="status-dot">
+          <span></span>
+          Foundation healthy
+        </span>
+        <a class="ghost-button" [href]="apiHealthUrl" target="_blank" rel="noreferrer">
+          API health
+        </a>
+      </div>
+    </header>
+
+    <section class="hero panel">
+      <div class="hero-copy">
+        <p>
+          Coordinate PostgreSQL backups, restore workflows, and agent telemetry from a single dark-first operator
+          surface. This shell is intentionally sparse, glassy, and ready to grow into job management, audit trails,
+          and tenant-scoped policy controls.
+        </p>
+
+        <div class="chip-row">
+          <span class="chip">Laravel 11 API</span>
+          <span class="chip">Angular 21 standalone</span>
+          <span class="chip">Go outbound agent</span>
+          <span class="chip">Redis + MinIO</span>
+        </div>
+      </div>
+
+      <div class="hero-card panel inner-panel">
+        <p class="section-label">Selected tenant</p>
+        <h3>{{ activeTenant().name }}</h3>
+        <p class="tenant-summary">
+          {{ activeTenant().protectedAssets }} protected data sources · {{ activeTenant().restoreRto }} restore target
+        </p>
+        <div class="hero-card-meta">
+          <span>{{ activeTenant().nextBackup }}</span>
+          <span>{{ activeTenant().region }}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="metrics">
+      @for (metric of metrics(); track metric.label) {
+        <article class="metric-card panel" [class.success]="metric.tone === 'success'" [class.warning]="metric.tone === 'warning'">
+          <p class="section-label">{{ metric.label }}</p>
+          <h3>{{ metric.value }}</h3>
+          <p>{{ metric.detail }}</p>
+        </article>
+      }
+    </section>
+
+    <section class="grid">
+      <article class="panel feature-card">
+        <p class="section-label">Execution model</p>
+        <h3>Outbound-first control plane</h3>
+        <p>
+          Agents run close to the protected workloads and keep the control loop outbound. That preserves network
+          hygiene on customer infrastructure while still enabling centrally managed backup and restore execution.
+        </p>
+        <ul>
+          @for (item of guardrails; track item) {
+            <li>{{ item }}</li>
+          }
+        </ul>
+      </article>
+
+      <article class="panel">
+        <p class="section-label">Workflow pillars</p>
+        <div class="stack">
+          @for (workflow of workflows; track workflow.title) {
+            <div class="stack-card">
+              <div>
+                <h4>{{ workflow.title }}</h4>
+                <p>{{ workflow.summary }}</p>
+              </div>
+              <span class="badge">{{ workflow.status }}</span>
+            </div>
+          }
+        </div>
+      </article>
+
+      <article class="panel">
+        <p class="section-label">Recent platform signals</p>
+        <div class="activity-list">
+          @for (item of activity; track item) {
+            <div class="activity-item">
+              <span class="activity-bullet"></span>
+              <p>{{ item }}</p>
+            </div>
+          }
+        </div>
+      </article>
+
+      <article class="panel">
+        <p class="section-label">Next implementation slices</p>
+        <div class="stack compact-stack">
+          <div class="stack-card">
+            <div>
+              <h4>Tenancy and RBAC</h4>
+              <p>Introduce scoped auth, tenant membership, and role-aware action guards.</p>
+            </div>
+          </div>
+          <div class="stack-card">
+            <div>
+              <h4>Agent relay protocol</h4>
+              <p>Move from heartbeat placeholders to signed work claims and streaming status updates.</p>
+            </div>
+          </div>
+          <div class="stack-card">
+            <div>
+              <h4>Backup catalog</h4>
+              <p>Persist snapshots, retention policies, and restore checkpoints with audit coverage.</p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</div>
