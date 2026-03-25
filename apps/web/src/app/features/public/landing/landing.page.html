@@ -1,0 +1,100 @@
+<div class="landing-shell page-shell">
+  <div class="hero-glow hero-glow-left"></div>
+  <div class="hero-glow hero-glow-right"></div>
+
+  <header class="landing-topbar">
+    <app-ui-logo eyebrow="Premium Recovery Cloud" />
+
+    <div class="topbar-actions">
+      <a routerLink="/auth/login" class="nav-link">Sign in</a>
+      <a routerLink="/auth/register" class="nav-cta">Start free</a>
+    </div>
+  </header>
+
+  <section class="hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow">Multi-tenant backup SaaS</p>
+      <h1>Keep every tenant restorable without exposing a single inbound port.</h1>
+      <p class="hero-summary">
+        A dark-first backup control plane for PostgreSQL workloads, restore
+        orchestration, and outbound Go agents that report home instead of
+        waiting for inbound access.
+      </p>
+
+      <div class="hero-actions">
+        <a routerLink="/auth/register" class="primary-cta">Create free workspace</a>
+        <a routerLink="/auth/login" class="secondary-cta">Open console</a>
+      </div>
+
+      <div class="hero-stats">
+        <div class="stat-item">
+          <span class="stat-value">0</span>
+          <span class="stat-label">required inbound ports</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-value">1</span>
+          <span class="stat-label">workspace context per operator session</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-value">24/7</span>
+          <span class="stat-label">restore readiness visibility</span>
+        </div>
+      </div>
+    </div>
+
+    <app-ui-panel variant="strong" padding="lg" class="hero-card">
+      <p class="eyebrow">Control plane snapshot</p>
+      <h2>Modern operator experience, not an infrastructure afterthought.</h2>
+      <div class="hero-card-stack">
+        <div class="stack-item">
+          <span class="stack-label">Topology</span>
+          <span class="stack-value">Tenant-safe workspaces + outbound agents</span>
+        </div>
+        <div class="stack-item">
+          <span class="stack-label">Execution</span>
+          <span class="stack-value">Queue-backed backup and restore workflows</span>
+        </div>
+        <div class="stack-item">
+          <span class="stack-label">Storage</span>
+          <span class="stack-value">S3 and MinIO compatible artifact pipeline</span>
+        </div>
+      </div>
+      <div class="feature-pill-row">
+        @for (item of featureMatrix; track item) {
+          <span class="feature-pill">{{ item }}</span>
+        }
+      </div>
+    </app-ui-panel>
+  </section>
+
+  <section class="pillars-grid">
+    @for (pillar of pillars; track pillar.title) {
+      <app-ui-panel variant="soft" padding="lg">
+        <p class="eyebrow">Platform pillar</p>
+        <h3>{{ pillar.title }}</h3>
+        <p class="panel-copy">{{ pillar.body }}</p>
+      </app-ui-panel>
+    }
+  </section>
+
+  <section class="value-grid">
+    <app-ui-panel variant="soft" padding="lg">
+      <p class="eyebrow">Built for operators</p>
+      <h3>Fast visual orientation for the team that has to restore under pressure.</h3>
+      <p class="panel-copy">
+        The console is designed around calm typography, crisp spacing, and
+        glass-backed surfaces that stay readable on dense dashboards without
+        feeling overloaded.
+      </p>
+    </app-ui-panel>
+
+    <app-ui-panel variant="strong" padding="lg">
+      <p class="eyebrow">Security posture</p>
+      <h3>Security-first by default.</h3>
+      <p class="panel-copy">
+        Token auth, workspace segregation, audit-ready activity trails, and no
+        arbitrary shell execution on the agent roadmap.
+      </p>
+    </app-ui-panel>
+  </section>
+</div>

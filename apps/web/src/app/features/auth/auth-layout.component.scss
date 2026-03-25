@@ -1,0 +1,128 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+}
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(22rem, 30rem);
+  align-items: stretch;
+  min-height: 100dvh;
+  gap: 1.5rem;
+  padding-block: 1.5rem;
+}
+
+.auth-story,
+.story-header,
+.story-copy,
+.highlight-list,
+.story-metrics {
+  display: flex;
+  flex-direction: column;
+}
+
+.auth-story,
+.story-metrics {
+  gap: 1.25rem;
+}
+
+.auth-story {
+  padding: 1rem 0;
+  justify-content: center;
+}
+
+.story-header {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.back-link {
+  color: var(--text-secondary);
+  transition: color 180ms ease;
+}
+
+.back-link:hover {
+  color: var(--text-primary);
+}
+
+.story-copy {
+  gap: 0.85rem;
+  max-width: 38rem;
+}
+
+.story-copy h1 {
+  margin: 0;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(2.4rem, 4vw, 4.8rem);
+  line-height: 0.96;
+}
+
+.story-summary,
+.highlight-item p,
+.metric-label {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.highlight-list {
+  gap: 0.95rem;
+}
+
+.highlight-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.highlight-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-top: 0.35rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--success));
+  box-shadow: 0 0 18px rgba(110, 231, 183, 0.48);
+}
+
+.story-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.metric {
+  padding: 1rem 1.1rem;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.metric-value {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.auth-slot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+@media (max-width: 1080px) {
+  .auth-layout {
+    grid-template-columns: 1fr;
+    padding-block: 1rem 1.5rem;
+  }
+
+  .story-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-slot {
+    justify-content: stretch;
+  }
+}

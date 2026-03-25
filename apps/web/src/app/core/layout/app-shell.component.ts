@@ -1,0 +1,128 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import {
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
+import { AuthSessionService } from '../auth/auth-session.service';
+import { NotificationService } from '../notifications/notification.service';
+import { UiButtonComponent } from '../../shared/ui/button/ui-button.component';
+import { UiLogoComponent } from '../../shared/ui/logo/ui-logo.component';
+import { UiPanelComponent } from '../../shared/ui/panel/ui-panel.component';
+import { UiSpinnerComponent } from '../../shared/ui/spinner/ui-spinner.component';
+
+type NavLink = {
+  label: string;
+  route: string;
+  badge?: string;
+};
+
+type ComingSoonItem = {
+  label: string;
+  summary: string;
+};
+
+@Component({
+  selector: 'app-shell',
+  standalone: true,
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    RouterOutlet,
+    UiButtonComponent,
+    UiLogoComponent,
+    UiPanelComponent,
+    UiSpinnerComponent,
+  ],
+  templateUrl: './app-shell.component.html',
+  styleUrl: './app-shell.component.scss',
+})
+export class AppShellComponent {
+  private readonly auth = inject(AuthSessionService);
+  private readonly notifications = inject(NotificationService);
+
+  protected readonly sidebarOpen = signal(false);
+  protected readonly userMenuOpen = signal(false);
+  protected readonly navLinks: NavLink[] = [
+    {
+      label: 'Dashboard',
+      route: '/app/dashboard',
+      badge: 'Live',
+    },
+  ];
+  protected readonly upcoming: ComingSoonItem[] = [
+    {
+      label: 'Backup runs',
+      summary: 'Job list, retention posture, restore checkpoints',
+    },
+    {
+      label: 'Agents',
+      summary: 'Outbound relay sessions, heartbeat, assignment queues',
+    },
+    {
+      label: 'Audit trail',
+      summary: 'Operator actions, restore approvals, security events',
+    },
+  ];
+
+  protected readonly user = this.auth.user;
+  protected readonly currentWorkspace = this.auth.currentWorkspace;
+  protected readonly memberships = computed(() =>
+    this.auth
+      .memberships()
+      .filter(
+        (membership) => membership.workspace !== undefined,
+      ),
+  );
+  protected readonly workspaceSwitching = this.auth.workspaceSwitching;
+  protected readonly userInitials = computed(() => {
+    const user = this.user();
+
+    if (!user) {
+      return 'BP';
+    }
+
+    return user.name
+      .split(' ')
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('');
+  });
+
+  protected closeSidebar(): void {
+    this.sidebarOpen.set(false);
+  }
+
+  protected toggleSidebar(): void {
+    this.sidebarOpen.update((open) => !open);
+  }
+
+  protected toggleUserMenu(): void {
+    this.userMenuOpen.update((open) => !open);
+  }
+
+  protected async onWorkspaceChange(workspaceId: string): Promise<void> {
+    if (!workspaceId) {
+      return;
+    }
+
+    try {
+      const workspace = await this.auth.setCurrentWorkspace(workspaceId);
+
+      this.notifications.success(
+        'Workspace switched',
+        `${workspace.workspace.name} is now the active context.`,
+      );
+    } catch {
+      this.notifications.danger(
+        'Workspace switch failed',
+        'The selected workspace context could not be activated.',
+      );
+    }
+  }
+
+  protected async logout(): Promise<void> {
+    this.userMenuOpen.set(false);
+    await this.auth.logout();
+  }
+}

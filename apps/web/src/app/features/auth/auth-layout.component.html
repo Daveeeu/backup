@@ -1,0 +1,50 @@
+<div class="auth-layout page-shell">
+  <section class="auth-story">
+    <div class="story-header">
+      <app-ui-logo eyebrow="Recovery Cloud" />
+
+      <a routerLink="/" class="back-link">Back to landing</a>
+    </div>
+
+    <div class="story-copy">
+      <p class="eyebrow">Operator-grade resilience</p>
+      <h1>Make every backup policy feel deliberate, auditable, and calm.</h1>
+      <p class="story-summary">
+        Build a premium control plane for multi-tenant database backup and restore
+        workflows without exposing inbound ports on customer infrastructure.
+      </p>
+    </div>
+
+    <app-ui-panel variant="soft" padding="lg">
+      <p class="eyebrow">Why teams buy this</p>
+
+      <div class="highlight-list">
+        @for (highlight of highlights; track highlight) {
+          <div class="highlight-item">
+            <span class="highlight-dot"></span>
+            <p>{{ highlight }}</p>
+          </div>
+        }
+      </div>
+    </app-ui-panel>
+
+    <div class="story-metrics">
+      <div class="metric">
+        <span class="metric-value">15m</span>
+        <span class="metric-label">restore objective target</span>
+      </div>
+      <div class="metric">
+        <span class="metric-value">24/7</span>
+        <span class="metric-label">tenant-safe operator access</span>
+      </div>
+      <div class="metric">
+        <span class="metric-value">0</span>
+        <span class="metric-label">required inbound agent ports</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="auth-slot">
+    <router-outlet />
+  </section>
+</div>

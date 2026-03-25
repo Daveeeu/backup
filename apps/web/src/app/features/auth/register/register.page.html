@@ -1,0 +1,106 @@
+<app-ui-panel variant="strong" padding="lg" class="auth-card">
+  <p class="eyebrow">Start free</p>
+  <h2>Create a secure workspace foundation.</h2>
+  <p class="intro">
+    Provision a tenant-safe workspace, invite operators later, and start from a
+    free backup plan without exposing inbound agent ports.
+  </p>
+
+  <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()">
+    <label class="field">
+      <span class="field-label">Your name</span>
+      <input
+        class="glass-input"
+        type="text"
+        formControlName="name"
+        autocomplete="name"
+        placeholder="David Kovacs"
+      />
+      @if (fieldError('name'); as error) {
+        <span class="field-error">{{ error }}</span>
+      }
+    </label>
+
+    <label class="field">
+      <span class="field-label">Work email</span>
+      <input
+        class="glass-input"
+        type="email"
+        formControlName="email"
+        autocomplete="email"
+        placeholder="ops@northstarlabs.io"
+      />
+      @if (fieldError('email'); as error) {
+        <span class="field-error">{{ error }}</span>
+      }
+    </label>
+
+    <label class="field">
+      <span class="field-label">Workspace name</span>
+      <input
+        class="glass-input"
+        type="text"
+        formControlName="workspace_name"
+        autocomplete="organization"
+        placeholder="Northstar Labs"
+      />
+      @if (fieldError('workspace_name'); as error) {
+        <span class="field-error">{{ error }}</span>
+      }
+    </label>
+
+    <label class="field">
+      <span class="field-label">Password</span>
+      <input
+        class="glass-input"
+        type="password"
+        formControlName="password"
+        autocomplete="new-password"
+        placeholder="Use a strong password"
+      />
+      @if (fieldError('password'); as error) {
+        <span class="field-error">{{ error }}</span>
+      }
+    </label>
+
+    <div class="password-checklist">
+      @for (rule of passwordRules(); track rule.label) {
+        <div class="rule" [class.valid]="rule.valid">
+          <span class="rule-dot"></span>
+          <span>{{ rule.label }}</span>
+        </div>
+      }
+    </div>
+
+    <label class="field">
+      <span class="field-label">Confirm password</span>
+      <input
+        class="glass-input"
+        type="password"
+        formControlName="password_confirmation"
+        autocomplete="new-password"
+        placeholder="Repeat the password"
+      />
+      @if (fieldError('password_confirmation'); as error) {
+        <span class="field-error">{{ error }}</span>
+      }
+    </label>
+
+    @if (form.hasError('passwordMismatch') && form.controls.password_confirmation.touched) {
+      <p class="form-error">Password confirmation must match.</p>
+    }
+
+    @if (errorMessage(); as message) {
+      <p class="form-error">{{ message }}</p>
+    }
+
+    <app-ui-button type="submit" [fullWidth]="true" [loading]="submitting()">
+      Create workspace
+    </app-ui-button>
+  </form>
+
+  <p class="footer-copy">
+    Already have an account?
+    <a routerLink="/auth/login">Sign in</a>
+  </p>
+</app-ui-panel>

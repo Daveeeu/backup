@@ -1,0 +1,46 @@
+:host {
+  display: block;
+}
+
+.ui-panel {
+  position: relative;
+  overflow: hidden;
+  padding: 1.4rem;
+  border-radius: 1.5rem;
+  border: 1px solid var(--surface-border);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015)),
+    var(--surface);
+  backdrop-filter: var(--blur-panel);
+  -webkit-backdrop-filter: var(--blur-panel);
+  box-shadow: var(--shadow-soft);
+}
+
+.ui-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  pointer-events: none;
+}
+
+.ui-panel.soft {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01)),
+    rgba(8, 14, 30, 0.58);
+}
+
+.ui-panel.strong {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)),
+    var(--surface-strong);
+}
+
+.ui-panel.tight {
+  padding: 1rem;
+}
+
+.ui-panel.spacious {
+  padding: 1.75rem;
+}

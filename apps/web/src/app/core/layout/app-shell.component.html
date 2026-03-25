@@ -1,0 +1,168 @@
+<div class="app-shell">
+  <div class="glow glow-left"></div>
+  <div class="glow glow-right"></div>
+
+  @if (sidebarOpen()) {
+    <button
+      type="button"
+      class="mobile-backdrop"
+      aria-label="Close navigation"
+      (click)="closeSidebar()"
+    ></button>
+  }
+
+  <aside class="sidebar" [class.open]="sidebarOpen()">
+    <div class="sidebar-header">
+      <app-ui-logo eyebrow="Operator Console" />
+
+      <button
+        type="button"
+        class="icon-button desktop-hidden"
+        aria-label="Close sidebar"
+        (click)="closeSidebar()"
+      >
+        ×
+      </button>
+    </div>
+
+    <nav class="sidebar-nav">
+      <p class="sidebar-label">Control</p>
+
+      @for (link of navLinks; track link.route) {
+        <a
+          class="nav-link"
+          [routerLink]="link.route"
+          routerLinkActive="active"
+          (click)="closeSidebar()"
+        >
+          <span class="nav-copy">
+            <span class="nav-title">{{ link.label }}</span>
+            <span class="nav-summary">Core operational overview</span>
+          </span>
+
+          @if (link.badge) {
+            <span class="nav-badge">{{ link.badge }}</span>
+          }
+        </a>
+      }
+    </nav>
+
+    <app-ui-panel variant="soft" padding="sm">
+      <p class="sidebar-label">Next modules</p>
+
+      <div class="module-list">
+        @for (item of upcoming; track item.label) {
+          <div class="module-item">
+            <div>
+              <p class="module-title">{{ item.label }}</p>
+              <p class="module-summary">{{ item.summary }}</p>
+            </div>
+            <span class="soon-pill">Soon</span>
+          </div>
+        }
+      </div>
+    </app-ui-panel>
+
+    <app-ui-panel variant="strong" padding="sm">
+      <p class="sidebar-label">Current role</p>
+      <h3 class="sidebar-metric">
+        {{ currentWorkspace()?.role ?? 'No workspace' }}
+      </h3>
+      <p class="module-summary">
+        Tenant context is enforced by workspace membership and bearer token auth.
+      </p>
+    </app-ui-panel>
+  </aside>
+
+  <div class="shell-main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button
+          type="button"
+          class="icon-button desktop-hidden"
+          aria-label="Open sidebar"
+          (click)="toggleSidebar()"
+        >
+          ☰
+        </button>
+
+        <div>
+          <p class="eyebrow">Backup operations</p>
+          <h1>Control every restore path from one premium operator surface.</h1>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <label class="workspace-field">
+          <span>Workspace</span>
+          <select
+            class="glass-select"
+            [value]="currentWorkspace()?.workspace?.id ?? ''"
+            [disabled]="workspaceSwitching()"
+            (change)="onWorkspaceChange($any($event.target).value)"
+          >
+            @for (membership of memberships(); track membership.id) {
+              <option [value]="membership.workspace?.id">
+                {{ membership.workspace?.name }}
+              </option>
+            }
+          </select>
+        </label>
+
+        <div class="user-menu" [class.open]="userMenuOpen()">
+          <button
+            type="button"
+            class="user-trigger"
+            aria-label="Open user menu"
+            (click)="toggleUserMenu()"
+          >
+            <span class="user-avatar">{{ userInitials() }}</span>
+            <span class="user-meta">
+              <span class="user-name">{{ user()?.name }}</span>
+              <span class="user-email">{{ user()?.email }}</span>
+            </span>
+          </button>
+
+          @if (userMenuOpen()) {
+            <div class="menu-popover">
+              <div class="menu-copy">
+                <p class="menu-title">{{ user()?.name }}</p>
+                <p class="menu-subtitle">
+                  {{ currentWorkspace()?.workspace?.name ?? 'No workspace selected' }}
+                </p>
+              </div>
+
+              <app-ui-button
+                variant="ghost"
+                [fullWidth]="true"
+                (click)="logout()"
+              >
+                Sign out
+              </app-ui-button>
+            </div>
+          }
+        </div>
+      </div>
+    </header>
+
+    <main class="shell-content">
+      <router-outlet />
+    </main>
+  </div>
+
+  @if (workspaceSwitching()) {
+    <div class="workspace-overlay">
+      <app-ui-panel variant="strong" padding="sm">
+        <div class="overlay-copy">
+          <app-ui-spinner size="lg" />
+          <div>
+            <p class="menu-title">Switching workspace</p>
+            <p class="menu-subtitle">
+              Refreshing the tenant context for the active operator session.
+            </p>
+          </div>
+        </div>
+      </app-ui-panel>
+    </div>
+  }
+</div>

@@ -1,0 +1,141 @@
+:host {
+  display: block;
+}
+
+.dashboard-page,
+.dashboard-hero,
+.hero-grid,
+.metrics-grid,
+.content-grid,
+.list,
+.signal-list {
+  display: grid;
+}
+
+.dashboard-page {
+  gap: 1rem;
+}
+
+.dashboard-hero {
+  grid-template-columns: minmax(0, 1.2fr) minmax(18rem, 0.8fr);
+  gap: 1rem;
+}
+
+.hero-main h2,
+.hero-side h3,
+.metrics-grid h3,
+.content-grid h3 {
+  margin: 0;
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+.hero-main h2 {
+  margin-top: 0.35rem;
+  max-width: 14ch;
+  font-size: clamp(2rem, 4vw, 3.4rem);
+  line-height: 0.96;
+}
+
+.hero-copy,
+.panel-copy,
+.list-item p,
+.signal-item p {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.hero-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-top: 1.5rem;
+}
+
+.hero-kpi {
+  padding: 0.95rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.hero-kpi-label {
+  display: block;
+  margin-bottom: 0.28rem;
+  color: var(--text-tertiary);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+
+.hero-kpi-value {
+  font-weight: 700;
+}
+
+.hero-side h3 {
+  margin-top: 0.35rem;
+  font-size: 1.55rem;
+  line-height: 1.06;
+}
+
+.metrics-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.metrics-grid h3 {
+  margin: 0.35rem 0 0.45rem;
+  font-size: clamp(1.45rem, 2vw, 1.95rem);
+}
+
+.content-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.list,
+.signal-list {
+  gap: 0.8rem;
+  margin-top: 1.15rem;
+}
+
+.list-item,
+.signal-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.95rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.list-dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  margin-top: 0.45rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--success));
+}
+
+.signal-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.8rem;
+  min-height: 1.9rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(110, 231, 183, 0.24);
+  background: rgba(110, 231, 183, 0.12);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 1080px) {
+  .dashboard-hero,
+  .metrics-grid,
+  .content-grid,
+  .hero-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,85 @@
+<div class="dashboard-page">
+  <section class="dashboard-hero">
+    <app-ui-panel variant="strong" padding="lg" class="hero-main">
+      <p class="eyebrow">Workspace overview</p>
+      <h2>
+        Operational confidence for
+        {{ currentWorkspace()?.workspace?.name ?? 'your backup workspace' }}.
+      </h2>
+      <p class="hero-copy">
+        This dashboard foundation is ready for backup runs, restore workflows,
+        agent telemetry, and usage-aware subscription surfaces without changing
+        the shell architecture later.
+      </p>
+
+      <div class="hero-grid">
+        <div class="hero-kpi">
+          <span class="hero-kpi-label">Active operator</span>
+          <span class="hero-kpi-value">{{ user()?.name }}</span>
+        </div>
+        <div class="hero-kpi">
+          <span class="hero-kpi-label">Current role</span>
+          <span class="hero-kpi-value">
+            {{ currentWorkspace()?.role ?? 'Not selected' }}
+          </span>
+        </div>
+        <div class="hero-kpi">
+          <span class="hero-kpi-label">API endpoint</span>
+          <span class="hero-kpi-value">{{ runtimeConfig.apiBaseUrl }}</span>
+        </div>
+      </div>
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg" class="hero-side">
+      <p class="eyebrow">Immediate next step</p>
+      <h3>Connect a first agent and validate the outbound control loop.</h3>
+      <p class="panel-copy">
+        Once an agent session is connected, this shell can expand into scheduled
+        backup runs, restore approvals, and audit-safe job history.
+      </p>
+    </app-ui-panel>
+  </section>
+
+  <section class="metrics-grid">
+    @for (metric of metrics(); track metric.label) {
+      <app-ui-panel
+        padding="lg"
+        [variant]="metric.tone === 'success' ? 'strong' : 'soft'"
+      >
+        <p class="eyebrow">{{ metric.label }}</p>
+        <h3>{{ metric.value }}</h3>
+        <p class="panel-copy">{{ metric.detail }}</p>
+      </app-ui-panel>
+    }
+  </section>
+
+  <section class="content-grid">
+    <app-ui-panel variant="soft" padding="lg">
+      <p class="eyebrow">Execution roadmap</p>
+      <h3>What to wire next</h3>
+
+      <div class="list">
+        @for (priority of priorities; track priority) {
+          <div class="list-item">
+            <span class="list-dot"></span>
+            <p>{{ priority }}</p>
+          </div>
+        }
+      </div>
+    </app-ui-panel>
+
+    <app-ui-panel variant="strong" padding="lg">
+      <p class="eyebrow">Platform signals</p>
+      <h3>Foundation status</h3>
+
+      <div class="signal-list">
+        @for (signal of platformSignals; track signal) {
+          <div class="signal-item">
+            <span class="signal-pill">Ready</span>
+            <p>{{ signal }}</p>
+          </div>
+        }
+      </div>
+    </app-ui-panel>
+  </section>
+</div>

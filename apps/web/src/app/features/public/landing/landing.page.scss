@@ -1,0 +1,247 @@
+:host {
+  display: block;
+}
+
+.landing-shell {
+  position: relative;
+  padding-block: 1.5rem 3rem;
+}
+
+.landing-topbar,
+.topbar-actions,
+.hero-actions,
+.hero-stats,
+.hero-card-stack,
+.pillars-grid,
+.value-grid {
+  display: flex;
+}
+
+.landing-topbar,
+.hero-actions,
+.hero-stats,
+.feature-pill-row {
+  flex-wrap: wrap;
+}
+
+.landing-topbar {
+  position: relative;
+  z-index: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.nav-link,
+.nav-cta,
+.primary-cta,
+.secondary-cta,
+.feature-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.9rem;
+  padding: 0.7rem 1.05rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    background 180ms ease;
+}
+
+.nav-link,
+.secondary-cta {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.nav-cta,
+.primary-cta {
+  background:
+    linear-gradient(135deg, rgba(125, 211, 252, 0.32), rgba(110, 231, 183, 0.22)),
+    rgba(255, 255, 255, 0.08);
+}
+
+.nav-link:hover,
+.nav-cta:hover,
+.primary-cta:hover,
+.secondary-cta:hover {
+  transform: translateY(-1px);
+  border-color: rgba(125, 211, 252, 0.24);
+}
+
+.hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(20rem, 0.9fr);
+  gap: 1.4rem;
+  align-items: center;
+  min-height: calc(100dvh - 9rem);
+}
+
+.hero-copy {
+  max-width: 44rem;
+}
+
+.hero-copy h1,
+.hero-card h2,
+.pillars-grid h3,
+.value-grid h3 {
+  margin: 0;
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+.hero-copy h1 {
+  margin-top: 0.55rem;
+  font-size: clamp(3rem, 7vw, 6rem);
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+}
+
+.hero-summary,
+.panel-copy {
+  color: var(--text-secondary);
+  line-height: 1.65;
+}
+
+.hero-summary {
+  max-width: 38rem;
+  margin: 1rem 0 0;
+  font-size: 1.05rem;
+}
+
+.hero-actions {
+  gap: 0.9rem;
+  margin-top: 1.55rem;
+}
+
+.hero-stats {
+  gap: 0.85rem;
+  margin-top: 1.7rem;
+}
+
+.stat-item {
+  min-width: 11rem;
+  padding: 1rem 1.1rem;
+  border-radius: 1.15rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(10px);
+}
+
+.stat-value {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.stat-label,
+.stack-label {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.hero-card h2 {
+  margin-top: 0.45rem;
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  line-height: 1.05;
+}
+
+.hero-card-stack {
+  flex-direction: column;
+  gap: 0.85rem;
+  margin: 1.3rem 0;
+}
+
+.stack-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.95rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.stack-value {
+  font-weight: 600;
+}
+
+.feature-pill-row {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.feature-pill {
+  min-height: 2.45rem;
+  padding-inline: 0.85rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.pillars-grid,
+.value-grid {
+  position: relative;
+  z-index: 1;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.pillars-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.value-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.hero-glow {
+  position: absolute;
+  width: 34rem;
+  height: 34rem;
+  border-radius: 50%;
+  filter: blur(84px);
+  opacity: 0.46;
+  pointer-events: none;
+}
+
+.hero-glow-left {
+  top: -8rem;
+  left: -8rem;
+  background: rgba(125, 211, 252, 0.18);
+}
+
+.hero-glow-right {
+  right: -10rem;
+  top: 15rem;
+  background: rgba(110, 231, 183, 0.12);
+}
+
+@media (max-width: 1080px) {
+  .hero-grid,
+  .pillars-grid,
+  .value-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-grid {
+    min-height: auto;
+    padding-block: 4rem 2rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .landing-shell {
+    padding-block: 1rem 2rem;
+  }
+
+  .hero-copy h1 {
+    font-size: clamp(2.6rem, 13vw, 4.25rem);
+  }
+}
