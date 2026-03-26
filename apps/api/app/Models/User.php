@@ -82,6 +82,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(AuditLog::class, 'actor_id');
     }
 
+    public function legalAcceptances(): HasMany
+    {
+        return $this->hasMany(WorkspaceLegalAcceptance::class);
+    }
+
     public function hasAccessToWorkspace(Workspace|int $workspace): bool
     {
         return $this->roleForWorkspace($workspace) !== null;

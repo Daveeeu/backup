@@ -1,0 +1,223 @@
+<div class="compliance-page">
+  <section class="hero-grid">
+    <app-ui-panel variant="strong" padding="lg" class="hero-main">
+      <p class="eyebrow">Compliance gate</p>
+      <h2>Review and record the legal package behind platform-managed storage.</h2>
+      <p class="hero-copy">
+        Managed storage stays blocked until the workspace accepts every current required document.
+        Each acceptance is versioned, workspace-scoped and audit-ready for later billing and
+        compliance expansion.
+      </p>
+      <div class="hero-actions">
+        <a class="inline-link" routerLink="/app/storage-targets">Back to storage targets</a>
+        <a class="inline-link" routerLink="/app/dashboard">Return to dashboard</a>
+      </div>
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg" class="status-hero">
+      <p class="eyebrow">Managed storage readiness</p>
+      <h3>{{ readinessHeadline() }}</h3>
+      <p class="hero-copy">
+        {{
+          managedStorage()?.ready
+            ? 'The current workspace already accepted every current managed storage document version.'
+            : managedStorage()?.available
+              ? 'An admin must review and confirm every required document before the platform-managed target can be used.'
+              : 'Document review is visible, but activation remains locked until the plan exposes managed storage.'
+        }}
+      </p>
+
+      <div class="status-grid">
+        <div class="status-kpi">
+          <span class="detail-label">Plan</span>
+          <strong>{{ plan()?.name ?? 'Free' }}</strong>
+        </div>
+        <div class="status-kpi">
+          <span class="detail-label">Accepted</span>
+          <strong>{{ status()?.accepted_document_count ?? 0 }}/{{ status()?.required_document_count ?? 0 }}</strong>
+        </div>
+        <div class="status-kpi">
+          <span class="detail-label">Last acceptance</span>
+          <strong>{{ formatDate(status()?.last_accepted_at ?? null) }}</strong>
+        </div>
+      </div>
+    </app-ui-panel>
+  </section>
+
+  @if (loading()) {
+    <section class="stack">
+      @for (card of [1, 2, 3]; track card) {
+        <app-ui-panel variant="soft" padding="lg">
+          <div class="document-skeleton">
+            <app-ui-skeleton width="8rem" />
+            <app-ui-skeleton width="18rem" height="2rem" />
+            <app-ui-skeleton width="100%" />
+            <app-ui-skeleton width="86%" />
+          </div>
+        </app-ui-panel>
+      }
+    </section>
+  } @else if (pageError(); as error) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block error">
+        <p>{{ error }}</p>
+        <app-ui-button variant="secondary" (click)="reload()">Retry</app-ui-button>
+      </div>
+    </app-ui-panel>
+  } @else {
+    <section class="content-grid">
+      <div class="document-column">
+        <app-ui-panel variant="soft" padding="lg">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Required documents</p>
+              <h3>Current managed storage legal package</h3>
+            </div>
+            <span class="summary-pill">
+              {{ status()?.accepted_document_count ?? 0 }}/{{ status()?.required_document_count ?? 0 }} accepted
+            </span>
+          </div>
+
+          <div class="document-stack">
+            @for (document of documents(); track document.code) {
+              <article class="document-card" [class.accepted]="document.acceptance.accepted">
+                <div class="card-head">
+                  <div>
+                    <p class="eyebrow">{{ document.code.replaceAll('_', ' ') }}</p>
+                    <h4>{{ document.current_version?.title ?? 'Current version unavailable' }}</h4>
+                    <p class="card-copy">{{ acceptanceDetail(document) }}</p>
+                  </div>
+                  <span class="summary-pill">{{ documentStatusLabel(document) }}</span>
+                </div>
+
+                <div class="meta-grid">
+                  <div>
+                    <span class="detail-label">Version</span>
+                    <span class="detail-value">{{ document.current_version?.version ?? 'Unpublished' }}</span>
+                  </div>
+                  <div>
+                    <span class="detail-label">Published</span>
+                    <span class="detail-value">{{ formatDate(document.current_version?.published_at ?? null) }}</span>
+                  </div>
+                  <div>
+                    <span class="detail-label">Accepted by</span>
+                    <span class="detail-value">{{ document.acceptance.accepted_by?.name ?? 'Pending' }}</span>
+                  </div>
+                </div>
+
+                <div class="card-actions">
+                  <app-ui-button variant="secondary" (click)="toggleDocument(document)">
+                    {{ isDocumentExpanded(document.code) ? 'Hide document' : 'Read document' }}
+                  </app-ui-button>
+                </div>
+
+                @if (isDocumentExpanded(document.code)) {
+                  <div class="document-body-shell">
+                    @if (activeDocumentLoading()) {
+                      <div class="document-skeleton">
+                        <app-ui-skeleton width="100%" />
+                        <app-ui-skeleton width="94%" />
+                        <app-ui-skeleton width="88%" />
+                      </div>
+                    } @else if (activeDocument(); as activeDocument) {
+                      <div
+                        class="document-body"
+                        [innerHTML]="activeDocument.current_version?.body_html ?? ''"
+                      ></div>
+                    }
+                  </div>
+                }
+              </article>
+            }
+          </div>
+        </app-ui-panel>
+      </div>
+
+      <div class="consent-column">
+        <app-ui-panel variant="strong" padding="lg">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Activation flow</p>
+              <h3>Explicit operator confirmation</h3>
+            </div>
+          </div>
+
+          @if (!(managedStorage()?.available ?? false)) {
+            <div class="state-card muted">
+              <strong>Feature unavailable</strong>
+              <p>
+                The current workspace plan does not expose platform-managed storage. Review stays
+                visible, but activation remains locked.
+              </p>
+            </div>
+          } @else if (!(managedStorage()?.configured ?? false)) {
+            <div class="state-card warning">
+              <strong>Environment not configured</strong>
+              <p>
+                The platform-managed storage runtime is not configured in this environment, so legal
+                acceptance cannot activate it yet.
+              </p>
+            </div>
+          } @else if (status()?.all_required_accepted) {
+            <div class="state-card success">
+              <strong>Consent complete</strong>
+              <p>
+                Every current required document version has already been accepted for this
+                workspace. Backup policies can target the platform-managed destination.
+              </p>
+            </div>
+          } @else {
+            <div class="state-card warning">
+              <strong>Activation blocked until every checkbox is confirmed</strong>
+              <p>
+                This step records workspace-scoped acceptance for the current published document
+                versions and provisions the managed storage target.
+              </p>
+            </div>
+
+            <div class="consent-list">
+              @for (document of missingDocuments(); track document.code) {
+                <label class="consent-row">
+                  <input
+                    type="checkbox"
+                    [checked]="isChecked(document.current_version?.id ?? -1)"
+                    (change)="toggleAcceptance(document.current_version?.id ?? -1, $any($event.target).checked)"
+                  />
+                  <span>
+                    <strong>{{ document.current_version?.title }}</strong>
+                    <small>Confirm version {{ document.current_version?.version }}</small>
+                  </span>
+                </label>
+              }
+            </div>
+
+            <app-ui-button
+              [loading]="saving()"
+              [disabled]="!canSubmitConsent()"
+              (click)="confirmManagedStorageConsent()"
+            >
+              Confirm legal package and enable storage
+            </app-ui-button>
+          }
+
+          <div class="side-notes">
+            <div>
+              <span class="detail-label">Missing documents</span>
+              <span class="detail-value">{{ status()?.missing_document_codes?.length || 0 }}</span>
+            </div>
+            <div>
+              <span class="detail-label">Quota posture</span>
+              <span class="detail-value">
+                {{
+                  managedStorage()?.quota_bytes != null
+                    ? managedStorage()?.usage_bytes + ' / ' + managedStorage()?.quota_bytes + ' bytes'
+                    : 'No managed quota'
+                }}
+              </span>
+            </div>
+          </div>
+        </app-ui-panel>
+      </div>
+    </section>
+  }
+</div>

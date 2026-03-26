@@ -13,6 +13,8 @@ class WorkspaceFeatureConsentRequiredException extends RuntimeException
         private readonly string $planCode,
         private readonly string $featureVersion,
         private readonly ?string $documentUri = null,
+        private readonly array $requiredDocuments = [],
+        private readonly array $missingDocumentCodes = [],
         ?string $message = null,
     ) {
         parent::__construct($message ?? $this->defaultMessage());
@@ -45,6 +47,8 @@ class WorkspaceFeatureConsentRequiredException extends RuntimeException
             'plan_code' => $this->planCode,
             'feature_version' => $this->featureVersion,
             'document_uri' => $this->documentUri,
+            'required_documents' => $this->requiredDocuments,
+            'missing_document_codes' => $this->missingDocumentCodes,
             'upgrade_required' => false,
         ];
     }
@@ -52,7 +56,7 @@ class WorkspaceFeatureConsentRequiredException extends RuntimeException
     private function defaultMessage(): string
     {
         return sprintf(
-            'Accept the current %s terms before enabling this storage mode for the workspace.',
+            'Accept the current %s legal documents before enabling this storage mode for the workspace.',
             strtolower($this->feature->label()),
         );
     }

@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AuthSessionService } from '../../../core/auth/auth-session.service';
 import { runtimeConfig } from '../../../core/config/runtime-config';
 import { WorkspaceUsageMetric } from '../../../core/resources/workspace-resources.models';
@@ -21,7 +22,7 @@ type OnboardingCheck = {
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [UiButtonComponent, UiPanelComponent, UiSkeletonComponent],
+  imports: [RouterLink, UiButtonComponent, UiPanelComponent, UiSkeletonComponent],
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.scss',
 })

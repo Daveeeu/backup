@@ -12,10 +12,14 @@ import {
   ConnectionTestResult,
   DatabaseConnectionItem,
   DatabaseConnectionPayload,
+  LegalDocumentCode,
+  LegalDocumentStatusItem,
   RestoreJobItem,
   RestoreJobPayload,
   StorageTarget,
   StorageTargetPayload,
+  WorkspaceFeatureKey,
+  WorkspaceLegalAcceptanceStatus,
   WorkspaceSubscriptionSummary,
 } from './workspace-resources.models';
 
@@ -55,14 +59,70 @@ export class WorkspaceResourcesApiService {
     );
   }
 
-  acceptManagedStorageTerms(
-    termsVersion: string,
-  ): Observable<ApiResponse<{ storage_target: StorageTarget; summary: WorkspaceSubscriptionSummary }>> {
+  getRequiredLegalDocuments(
+    featureKey: WorkspaceFeatureKey,
+  ): Observable<ApiResponse<{ status: WorkspaceLegalAcceptanceStatus }>> {
+    return this.http.get<ApiResponse<{ status: WorkspaceLegalAcceptanceStatus }>>(
+      `${this.apiBaseUrl}/workspaces/current/legal-documents/required`,
+      {
+        params: {
+          feature_key: featureKey,
+        },
+      },
+    );
+  }
+
+  getLegalDocument(
+    documentCode: LegalDocumentCode,
+    options: { version?: string } = {},
+  ): Observable<ApiResponse<{ document: LegalDocumentStatusItem }>> {
+    let params = new HttpParams();
+
+    if (options.version) {
+      params = params.set('version', options.version);
+    }
+
+    return this.http.get<ApiResponse<{ document: LegalDocumentStatusItem }>>(
+      `${this.apiBaseUrl}/workspaces/current/legal-documents/${documentCode}`,
+      {
+        params,
+      },
+    );
+  }
+
+  getLegalAcceptanceStatus(
+    featureKey: WorkspaceFeatureKey,
+  ): Observable<ApiResponse<{ status: WorkspaceLegalAcceptanceStatus }>> {
+    return this.http.get<ApiResponse<{ status: WorkspaceLegalAcceptanceStatus }>>(
+      `${this.apiBaseUrl}/workspaces/current/legal-acceptances`,
+      {
+        params: {
+          feature_key: featureKey,
+        },
+      },
+    );
+  }
+
+  acceptLegalDocuments(
+    featureKey: WorkspaceFeatureKey,
+    acceptedDocumentVersionIds: number[],
+  ): Observable<
+    ApiResponse<{
+      status: WorkspaceLegalAcceptanceStatus;
+      summary: WorkspaceSubscriptionSummary;
+      storage_target: StorageTarget | null;
+    }>
+  > {
     return this.http.post<
-      ApiResponse<{ storage_target: StorageTarget; summary: WorkspaceSubscriptionSummary }>
-    >(`${this.apiBaseUrl}/workspaces/current/managed-storage/terms/accept`, {
-      accepted: true,
-      terms_version: termsVersion,
+      ApiResponse<{
+        status: WorkspaceLegalAcceptanceStatus;
+        summary: WorkspaceSubscriptionSummary;
+        storage_target: StorageTarget | null;
+      }>
+    >(`${this.apiBaseUrl}/workspaces/current/legal-acceptances`, {
+      feature_key: featureKey,
+      accepted_document_version_ids: acceptedDocumentVersionIds,
+      confirmed: true,
     });
   }
 

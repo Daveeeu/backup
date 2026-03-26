@@ -7,6 +7,7 @@ use App\Domain\Agents\Enums\AgentStatus;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Domain\Backups\Enums\BackupJobType;
 use App\Domain\DatabaseConnections\Enums\DatabaseConnectionDriver;
+use App\Domain\Subscriptions\Enums\PlanFeatureKey;
 use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Domain\StorageAccounting\Enums\StorageUsageEventType;
 use App\Domain\StorageTargets\Enums\StorageTargetProvider;
@@ -18,11 +19,12 @@ use App\Models\BackupArtifact;
 use App\Models\BackupJob;
 use App\Models\BackupPolicy;
 use App\Models\DatabaseConnection;
+use App\Models\LegalDocument;
 use App\Models\Plan;
 use App\Models\StorageTarget;
 use App\Models\User;
 use App\Models\Workspace;
-use App\Models\WorkspaceFeatureConsent;
+use App\Models\WorkspaceLegalAcceptance;
 use App\Models\WorkspaceMember;
 use App\Models\WorkspaceStorageUsage;
 use App\Models\WorkspaceSubscription;
@@ -50,8 +52,6 @@ class ManagedStorageAccountingTest extends TestCase
             'managed-storage.secret_access_key' => 'managed-secret',
             'managed-storage.use_path_style_endpoint' => true,
             'managed-storage.prefix' => 'managed',
-            'managed-storage.terms.version' => '2026-03-managed-storage-v1',
-            'managed-storage.terms.document_uri' => 'https://example.test/legal/managed-storage-v1',
         ]);
     }
 
@@ -278,13 +278,23 @@ class ManagedStorageAccountingTest extends TestCase
 
     private function acceptManagedStorageTerms(Workspace $workspace, User $user): void
     {
-        WorkspaceFeatureConsent::query()->create([
-            'workspace_id' => $workspace->getKey(),
-            'feature_key' => 'managed_storage_enabled',
-            'feature_version' => '2026-03-managed-storage-v1',
-            'accepted_by_id' => $user->getKey(),
-            'accepted_at' => now(),
-        ]);
+        LegalDocument::query()
+            ->with('currentPublishedVersion')
+            ->where('required_for_feature', PlanFeatureKey::ManagedStorageEnabled->value)
+            ->get()
+            ->each(function (LegalDocument $document) use ($workspace, $user): void {
+                if ($document->currentPublishedVersion === null) {
+                    return;
+                }
+
+                WorkspaceLegalAcceptance::query()->create([
+                    'workspace_id' => $workspace->getKey(),
+                    'user_id' => $user->getKey(),
+                    'legal_document_id' => $document->getKey(),
+                    'legal_document_version_id' => $document->currentPublishedVersion->getKey(),
+                    'accepted_at' => now(),
+                ]);
+            });
     }
 
     private function createManagedStorageTarget(Workspace $workspace): StorageTarget

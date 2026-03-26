@@ -51,18 +51,6 @@ class PlatformManagedStorageService
         return $prefix !== '' ? trim($prefix, '/') : null;
     }
 
-    public function termsVersion(): string
-    {
-        return trim((string) config('managed-storage.terms.version', '2026-03-managed-storage-v1')) ?: '2026-03-managed-storage-v1';
-    }
-
-    public function termsDocumentUri(): ?string
-    {
-        $uri = trim((string) config('managed-storage.terms.document_uri', ''));
-
-        return $uri !== '' ? $uri : null;
-    }
-
     public function ensureWorkspaceStorageTarget(Workspace $workspace): StorageTarget
     {
         return StorageTarget::query()->updateOrCreate(

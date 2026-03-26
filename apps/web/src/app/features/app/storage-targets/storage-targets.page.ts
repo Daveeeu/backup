@@ -1,5 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
   getApiErrorMessage,
@@ -23,7 +24,7 @@ import { UiSkeletonComponent } from '../../../shared/ui/skeleton/ui-skeleton.com
 @Component({
   selector: 'app-storage-targets-page',
   standalone: true,
-  imports: [ReactiveFormsModule, UiButtonComponent, UiPanelComponent, UiSkeletonComponent],
+  imports: [ReactiveFormsModule, RouterLink, UiButtonComponent, UiPanelComponent, UiSkeletonComponent],
   templateUrl: './storage-targets.page.html',
   styleUrl: './storage-targets.page.scss',
 })
@@ -35,7 +36,6 @@ export class StorageTargetsPageComponent implements OnInit {
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
-  protected readonly acceptingManagedStorage = signal(false);
   protected readonly testingId = signal<number | null>(null);
   protected readonly deletingId = signal<number | null>(null);
   protected readonly pageError = signal<string | null>(null);
@@ -67,6 +67,7 @@ export class StorageTargetsPageComponent implements OnInit {
   );
   protected readonly plan = this.subscriptionSummary.plan;
   protected readonly managedStorage = this.subscriptionSummary.managedStorage;
+  protected readonly managedStorageLegal = computed(() => this.managedStorage()?.legal ?? null);
   protected readonly userTargets = computed(() =>
     this.items().filter((item) => !item.is_platform_managed),
   );
@@ -280,36 +281,6 @@ export class StorageTargetsPageComponent implements OnInit {
     return storageTarget.is_platform_managed ? 'Platform-managed' : 'User-provided';
   }
 
-  protected async acceptManagedStorageTerms(): Promise<void> {
-    const termsVersion = this.managedStorage()?.terms.version;
-
-    if (!termsVersion) {
-      return;
-    }
-
-    this.acceptingManagedStorage.set(true);
-
-    try {
-      await firstValueFrom(this.api.acceptManagedStorageTerms(termsVersion));
-      this.notifications.success(
-        'Managed storage enabled',
-        'The workspace can now target platform-managed backup storage.',
-      );
-      await Promise.all([this.loadStorageTargets(), this.subscriptionSummary.refresh()]);
-    } catch (error) {
-      if (isWorkspaceFeatureUnavailable(error) || isWorkspaceFeatureConsentRequired(error)) {
-        await this.subscriptionSummary.refresh();
-      }
-
-      this.notifications.danger(
-        'Managed storage unavailable',
-        getApiErrorMessage(error, 'The managed storage terms could not be accepted right now.'),
-      );
-    } finally {
-      this.acceptingManagedStorage.set(false);
-    }
-  }
-
   protected isTesting(storageTargetId: number): boolean {
     return this.testingId() === storageTargetId;
   }
@@ -340,7 +311,7 @@ export class StorageTargetsPageComponent implements OnInit {
       return 'Platform-managed storage is active for this workspace.';
     }
 
-    return 'Platform-managed storage is available after terms acceptance.';
+    return 'Platform-managed storage is available after legal package acceptance.';
   }
 
   protected managedStorageDescription(): string {
@@ -354,7 +325,7 @@ export class StorageTargetsPageComponent implements OnInit {
       return 'Backups can land directly in the platform-managed object tier with quota and retention enforcement, while the Laravel API still stores metadata only.';
     }
 
-    return 'Before the workspace can store data on platform-managed infrastructure, an admin must accept the current managed storage terms and retention constraints.';
+    return 'Before the workspace can store data on platform-managed infrastructure, an admin must review and accept the current managed storage legal package.';
   }
 
   protected managedStorageQuotaLabel(): string {

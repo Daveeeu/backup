@@ -48,6 +48,12 @@ export class AppShellComponent {
       summary: 'Platform posture, active workspace, onboarding next steps',
     },
     {
+      label: 'Compliance',
+      route: '/app/compliance',
+      badge: 'Review',
+      summary: 'Versioned legal documents, workspace consent status and acceptance audit trail',
+    },
+    {
       label: 'Storage targets',
       route: '/app/storage-targets',
       badge: 'Ready',

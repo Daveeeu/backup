@@ -2,6 +2,8 @@
 
 namespace App\Application\Subscriptions\Services;
 
+use App\Application\Legal\Services\WorkspaceLegalDocumentService;
+use App\Domain\Legal\Enums\LegalDocumentCode;
 use App\Application\StorageAccounting\Services\StorageAccountingService;
 use App\Application\StorageTargets\Support\PlatformManagedStorageService;
 use App\Application\Subscriptions\Exceptions\WorkspaceFeatureConsentRequiredException;
@@ -13,7 +15,6 @@ use App\Domain\Subscriptions\Enums\PlanFeatureKey;
 use App\Domain\Subscriptions\Enums\PlanLimitKey;
 use App\Models\Plan;
 use App\Models\Workspace;
-use App\Models\WorkspaceFeatureConsent;
 use Symfony\Component\HttpFoundation\Response;
 
 class WorkspaceEntitlementService
@@ -23,6 +24,7 @@ class WorkspaceEntitlementService
     public function __construct(
         private readonly WorkspacePlanResolver $planResolver,
         private readonly WorkspaceUsageService $usageService,
+        private readonly WorkspaceLegalDocumentService $workspaceLegalDocuments,
         private readonly StorageAccountingService $storageAccounting,
         private readonly PlatformManagedStorageService $platformManagedStorage,
     ) {}
@@ -80,18 +82,39 @@ class WorkspaceEntitlementService
     {
         $this->ensureManagedStorageFeatureAvailable($workspace);
 
-        $consent = $this->managedStorageConsent($workspace);
-        $termsVersion = $this->platformManagedStorage->termsVersion();
+        $legalStatus = $this->workspaceLegalDocuments->acceptanceStatus(
+            $workspace,
+            PlanFeatureKey::ManagedStorageEnabled,
+            includeBodies: false,
+        );
 
-        if ($consent?->feature_version === $termsVersion) {
+        if (($legalStatus['required_document_count'] ?? 0) === 0) {
+            throw new WorkspaceFeatureUnavailableException(
+                feature: PlanFeatureKey::ManagedStorageEnabled,
+                planCode: $this->plan($workspace)->code,
+                reason: 'legal_documents_not_published',
+                upgradeRequired: false,
+                status: Response::HTTP_SERVICE_UNAVAILABLE,
+                message: 'Managed storage legal documents are not published for this environment.',
+            );
+        }
+
+        if (($legalStatus['all_required_accepted'] ?? false) === true) {
             return;
         }
+
+        $primaryDocument = $this->workspaceLegalDocuments->primaryDocumentForFeature(
+            $workspace,
+            PlanFeatureKey::ManagedStorageEnabled,
+        );
 
         throw new WorkspaceFeatureConsentRequiredException(
             feature: PlanFeatureKey::ManagedStorageEnabled,
             planCode: $this->plan($workspace)->code,
-            featureVersion: $termsVersion,
-            documentUri: $this->platformManagedStorage->termsDocumentUri(),
+            featureVersion: (string) data_get($primaryDocument, 'current_version.version', 'current'),
+            documentUri: null,
+            requiredDocuments: $legalStatus['documents'] ?? [],
+            missingDocumentCodes: $legalStatus['missing_document_codes'] ?? [],
         );
     }
 
@@ -170,14 +193,6 @@ class WorkspaceEntitlementService
         );
     }
 
-    public function managedStorageConsent(Workspace $workspace): ?WorkspaceFeatureConsent
-    {
-        return $workspace->featureConsents()
-            ->with('acceptedBy')
-            ->where('feature_key', PlanFeatureKey::ManagedStorageEnabled->value)
-            ->first();
-    }
-
     /**
      * @return array<string, mixed>
      */
@@ -186,7 +201,16 @@ class WorkspaceEntitlementService
         $plan = $this->plan($workspace);
         $available = $this->planResolver->resolveFeature($plan, PlanFeatureKey::ManagedStorageEnabled);
         $configured = $this->platformManagedStorage->isConfigured();
-        $consent = $this->managedStorageConsent($workspace);
+        $legalStatus = $this->workspaceLegalDocuments->acceptanceStatus(
+            $workspace,
+            PlanFeatureKey::ManagedStorageEnabled,
+            includeBodies: false,
+        );
+        $primaryDocument = $this->workspaceLegalDocuments->primaryDocumentForFeature(
+            $workspace,
+            PlanFeatureKey::ManagedStorageEnabled,
+            LegalDocumentCode::ManagedStorageTerms,
+        );
         $quotaGb = $this->planResolver->resolveLimit($plan, PlanLimitKey::ManagedStorageQuotaGb);
         $quotaBytes = $quotaGb !== null ? $quotaGb * self::BYTES_PER_GIGABYTE : null;
         $usageSummary = $this->storageAccounting->usageSummary($workspace, StorageMode::PlatformManaged);
@@ -197,12 +221,13 @@ class WorkspaceEntitlementService
             ->where('source', StorageTargetSource::PlatformManaged->value)
             ->latest('id')
             ->first();
-        $accepted = $consent?->feature_version === $this->platformManagedStorage->termsVersion();
+        $accepted = (bool) ($legalStatus['all_required_accepted'] ?? false);
+        $primaryAcceptance = data_get($primaryDocument, 'acceptance');
 
         return [
             'available' => $available,
             'configured' => $configured,
-            'ready' => $available && $configured && $accepted,
+            'ready' => $available && $configured && $accepted && ($legalStatus['required_document_count'] ?? 0) > 0,
             'quota_gb' => $quotaGb,
             'quota_bytes' => $quotaBytes,
             'usage_bytes' => $usageBytes,
@@ -217,17 +242,15 @@ class WorkspaceEntitlementService
                 : null,
             'retention_limit_days' => $retentionLimitDays,
             'requires_terms_acceptance' => $available && $configured && ! $accepted,
+            'legal' => $legalStatus,
             'terms' => [
-                'version' => $this->platformManagedStorage->termsVersion(),
-                'document_uri' => $this->platformManagedStorage->termsDocumentUri(),
+                'version' => data_get($primaryDocument, 'current_version.version'),
+                'title' => data_get($primaryDocument, 'current_version.title'),
+                'document_uri' => null,
                 'accepted' => $accepted,
-                'accepted_version' => $consent?->feature_version,
-                'accepted_at' => $consent?->accepted_at?->toIso8601String(),
-                'accepted_by' => $consent?->acceptedBy === null ? null : [
-                    'id' => $consent->acceptedBy->getKey(),
-                    'name' => $consent->acceptedBy->name,
-                    'email' => $consent->acceptedBy->email,
-                ],
+                'accepted_version' => data_get($primaryAcceptance, 'accepted_version'),
+                'accepted_at' => data_get($primaryAcceptance, 'accepted_at'),
+                'accepted_by' => data_get($primaryAcceptance, 'accepted_by'),
             ],
             'target' => $target === null ? null : [
                 'id' => $target->getKey(),

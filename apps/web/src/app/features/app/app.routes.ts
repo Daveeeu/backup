@@ -13,6 +13,12 @@ export const APP_ROUTES: Routes = [
       import('./dashboard/dashboard.page').then((module) => module.DashboardPageComponent),
   },
   {
+    path: 'compliance',
+    title: 'Compliance | Backup Platform Console',
+    loadComponent: () =>
+      import('./compliance/compliance.page').then((module) => module.CompliancePageComponent),
+  },
+  {
     path: 'storage-targets',
     title: 'Storage Targets | Backup Platform Console',
     loadComponent: () =>

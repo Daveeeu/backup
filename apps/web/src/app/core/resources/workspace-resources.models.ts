@@ -29,6 +29,50 @@ export type WorkspaceUsageMetricKey =
   | 'active_backup_policies'
   | 'artifact_retention_days';
 export type WorkspaceFeatureKey = 'managed_storage_enabled';
+export type LegalDocumentCode =
+  | 'managed_storage_terms'
+  | 'data_processing_notice'
+  | 'retention_and_deletion_notice';
+
+export interface LegalDocumentVersion {
+  id: number;
+  version: string;
+  title: string;
+  published_at: string | null;
+  body_markdown: string | null;
+  body_html: string | null;
+}
+
+export interface LegalDocumentAcceptance {
+  accepted: boolean;
+  accepted_at: string | null;
+  accepted_version: string | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  accepted_by: {
+    id: number;
+    name: string;
+    email: string;
+  } | null;
+}
+
+export interface LegalDocumentStatusItem {
+  code: LegalDocumentCode;
+  required_for_feature: WorkspaceFeatureKey | null;
+  current_version: LegalDocumentVersion | null;
+  acceptance: LegalDocumentAcceptance;
+}
+
+export interface WorkspaceLegalAcceptanceStatus {
+  feature_key: WorkspaceFeatureKey;
+  all_required_accepted: boolean;
+  required_document_count: number;
+  accepted_document_count: number;
+  accepted_document_codes: LegalDocumentCode[];
+  missing_document_codes: LegalDocumentCode[];
+  documents: LegalDocumentStatusItem[];
+  last_accepted_at: string | null;
+}
 
 export interface StorageTarget {
   id: number;
@@ -155,6 +199,7 @@ export interface BackupArtifactItem {
   id: string;
   name: string;
   storage_source: StorageTargetSource;
+  storage_mode?: 'customer_managed' | 'platform_managed';
   storage_provider: string;
   storage_bucket: string;
   storage_region: string | null;
@@ -181,6 +226,8 @@ export interface BackupArtifactItem {
   } | null;
   uploaded_at: string | null;
   retention_expires_at: string | null;
+  purge_scheduled_at?: string | null;
+  deleted_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -297,11 +344,18 @@ export interface WorkspaceSubscriptionSummary {
     quota_bytes: number | null;
     usage_bytes: number;
     remaining_bytes: number | null;
+    artifact_count?: number;
+    deleted_bytes?: number;
+    deleted_artifact_count?: number;
+    storage_mode?: string;
+    last_recalculated_at?: string | null;
     usage_percentage: number | null;
     retention_limit_days: number | null;
     requires_terms_acceptance: boolean;
+    legal: WorkspaceLegalAcceptanceStatus;
     terms: {
-      version: string;
+      version: string | null;
+      title?: string | null;
       document_uri: string | null;
       accepted: boolean;
       accepted_version: string | null;

@@ -74,6 +74,11 @@ class Workspace extends Model
         return $this->hasMany(WorkspaceFeatureConsent::class);
     }
 
+    public function legalAcceptances(): HasMany
+    {
+        return $this->hasMany(WorkspaceLegalAcceptance::class);
+    }
+
     public function databaseConnections(): HasMany
     {
         return $this->hasMany(DatabaseConnection::class);

@@ -514,7 +514,7 @@ export class BackupPoliciesPageComponent implements OnInit {
     }
 
     if (managed.requires_terms_acceptance) {
-      return 'Accept the current managed storage terms before assigning backup policies to the platform-managed destination.';
+      return 'Accept the current managed storage legal documents before assigning backup policies to the platform-managed destination.';
     }
 
     return 'Platform-managed storage is not ready for new policies right now.';

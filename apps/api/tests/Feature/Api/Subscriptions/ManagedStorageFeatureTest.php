@@ -7,6 +7,7 @@ use App\Application\StorageTargets\Support\PlatformManagedStorageService;
 use App\Domain\Agents\Enums\AgentStatus;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Domain\Backups\Enums\BackupJobType;
+use App\Domain\Subscriptions\Enums\PlanFeatureKey;
 use App\Domain\StorageTargets\Enums\StorageTargetProvider;
 use App\Domain\StorageTargets\Enums\StorageTargetSource;
 use App\Domain\Subscriptions\Enums\WorkspaceSubscriptionStatus;
@@ -14,11 +15,12 @@ use App\Domain\Workspaces\Enums\WorkspaceRole;
 use App\Models\Agent;
 use App\Models\AgentIdentity;
 use App\Models\BackupJob;
+use App\Models\LegalDocument;
 use App\Models\Plan;
 use App\Models\StorageTarget;
 use App\Models\User;
 use App\Models\Workspace;
-use App\Models\WorkspaceFeatureConsent;
+use App\Models\WorkspaceLegalAcceptance;
 use App\Models\WorkspaceMember;
 use App\Models\WorkspaceSubscription;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -46,8 +48,6 @@ class ManagedStorageFeatureTest extends TestCase
             'managed-storage.secret_access_key' => 'managed-secret',
             'managed-storage.use_path_style_endpoint' => true,
             'managed-storage.prefix' => 'managed',
-            'managed-storage.terms.version' => '2026-03-managed-storage-v1',
-            'managed-storage.terms.document_uri' => 'https://example.test/legal/managed-storage-v1',
         ]);
     }
 
@@ -65,53 +65,77 @@ class ManagedStorageFeatureTest extends TestCase
             ->assertJsonPath('data.summary.managed_storage.ready', false)
             ->assertJsonPath('data.summary.managed_storage.quota_gb', 0)
             ->assertJsonPath('data.summary.managed_storage.terms.version', '2026-03-managed-storage-v1')
+            ->assertJsonPath('data.summary.managed_storage.legal.required_document_count', 3)
+            ->assertJsonPath('data.summary.managed_storage.legal.all_required_accepted', false)
             ->assertJsonMissingPath('data.summary.enabled_features.0');
     }
 
-    public function test_free_plan_cannot_accept_managed_storage_terms(): void
-    {
-        [$user, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Admin);
-
-        Sanctum::actingAs($user);
-
-        $this->postJson('/api/v1/workspaces/current/managed-storage/terms/accept', [
-            'accepted' => true,
-            'terms_version' => '2026-03-managed-storage-v1',
-        ])
-            ->assertStatus(422)
-            ->assertJsonPath('meta.code', 'workspace_feature_unavailable')
-            ->assertJsonPath('meta.feature_key', 'managed_storage_enabled');
-
-        $this->assertDatabaseMissing('workspace_feature_consents', [
-            'workspace_id' => $workspace->getKey(),
-            'feature_key' => 'managed_storage_enabled',
-        ]);
-    }
-
-    public function test_admin_can_accept_managed_storage_terms_on_pro_plan_and_provision_target(): void
+    public function test_required_managed_storage_legal_documents_can_be_listed_and_viewed(): void
     {
         [$user, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Admin);
         $this->assignPlan($workspace, 'pro');
 
         Sanctum::actingAs($user);
 
-        $this->postJson('/api/v1/workspaces/current/managed-storage/terms/accept', [
-            'accepted' => true,
-            'terms_version' => '2026-03-managed-storage-v1',
+        $this->getJson('/api/v1/workspaces/current/legal-documents/required?feature_key=managed_storage_enabled')
+            ->assertOk()
+            ->assertJsonPath('data.status.feature_key', PlanFeatureKey::ManagedStorageEnabled->value)
+            ->assertJsonPath('data.status.required_document_count', 3)
+            ->assertJsonPath('data.status.documents.0.code', 'managed_storage_terms')
+            ->assertJsonPath('data.status.documents.0.current_version.version', '2026-03-managed-storage-v1')
+            ->assertJsonPath('data.status.documents.0.acceptance.accepted', false);
+
+        $this->getJson('/api/v1/workspaces/current/legal-documents/managed_storage_terms')
+            ->assertOk()
+            ->assertJsonPath('data.document.code', 'managed_storage_terms')
+            ->assertJsonPath('data.document.current_version.title', 'Platform-managed storage terms')
+            ->assertJsonPath('data.document.current_version.version', '2026-03-managed-storage-v1');
+    }
+
+    public function test_free_plan_cannot_accept_managed_storage_legal_documents(): void
+    {
+        [$user, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Admin);
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/workspaces/current/legal-acceptances', [
+            'feature_key' => PlanFeatureKey::ManagedStorageEnabled->value,
+            'accepted_document_version_ids' => $this->requiredManagedStorageVersionIds(),
+            'confirmed' => true,
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('meta.code', 'workspace_feature_unavailable')
+            ->assertJsonPath('meta.feature_key', 'managed_storage_enabled');
+
+        $this->assertDatabaseMissing('workspace_legal_acceptances', [
+            'workspace_id' => $workspace->getKey(),
+        ]);
+    }
+
+    public function test_admin_can_accept_managed_storage_legal_documents_on_pro_plan_and_provision_target(): void
+    {
+        [$user, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Admin);
+        $this->assignPlan($workspace, 'pro');
+
+        Sanctum::actingAs($user);
+
+        $response = $this->postJson('/api/v1/workspaces/current/legal-acceptances', [
+            'feature_key' => PlanFeatureKey::ManagedStorageEnabled->value,
+            'accepted_document_version_ids' => $this->requiredManagedStorageVersionIds(),
+            'confirmed' => true,
         ])
             ->assertOk()
             ->assertJsonPath('data.storage_target.is_platform_managed', true)
             ->assertJsonPath('data.storage_target.source', StorageTargetSource::PlatformManaged->value)
             ->assertJsonPath('data.summary.managed_storage.available', true)
             ->assertJsonPath('data.summary.managed_storage.ready', true)
+            ->assertJsonPath('data.status.all_required_accepted', true)
             ->assertJsonPath('data.summary.enabled_features.0', 'managed_storage_enabled');
 
-        $this->assertDatabaseHas('workspace_feature_consents', [
-            'workspace_id' => $workspace->getKey(),
-            'feature_key' => 'managed_storage_enabled',
-            'feature_version' => '2026-03-managed-storage-v1',
-            'accepted_by_id' => $user->getKey(),
-        ]);
+        $this->assertSame(
+            3,
+            WorkspaceLegalAcceptance::query()->where('workspace_id', $workspace->getKey())->count(),
+        );
 
         $this->assertDatabaseHas('storage_targets', [
             'workspace_id' => $workspace->getKey(),
@@ -123,8 +147,18 @@ class ManagedStorageFeatureTest extends TestCase
         $this->assertDatabaseHas('audit_logs', [
             'workspace_id' => $workspace->getKey(),
             'actor_id' => $user->getKey(),
-            'event' => 'managed_storage.terms_accepted',
+            'event' => 'managed_storage.legal_consent_completed',
         ]);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'workspace_id' => $workspace->getKey(),
+            'actor_id' => $user->getKey(),
+            'event' => 'legal_document.accepted',
+        ]);
+
+        $response
+            ->assertJsonPath('data.summary.managed_storage.legal.accepted_document_count', 3)
+            ->assertJsonPath('data.summary.managed_storage.terms.accepted', true);
     }
 
     public function test_managed_storage_artifact_registration_enforces_workspace_quota(): void
@@ -134,12 +168,7 @@ class ManagedStorageFeatureTest extends TestCase
             'managed_storage_quota_gb' => 1,
         ]);
 
-        WorkspaceFeatureConsent::query()->create([
-            'workspace_id' => $workspace->getKey(),
-            'feature_key' => 'managed_storage_enabled',
-            'feature_version' => '2026-03-managed-storage-v1',
-            'accepted_at' => now(),
-        ]);
+        $this->acceptManagedStorageDocuments($workspace);
 
         $storageTarget = StorageTarget::query()->create([
             'workspace_id' => $workspace->getKey(),
@@ -181,8 +210,6 @@ class ManagedStorageFeatureTest extends TestCase
 
         $this->mock(PlatformManagedStorageService::class, function (MockInterface $mock) use ($storagePath): void {
             $mock->shouldReceive('isConfigured')->andReturn(true);
-            $mock->shouldReceive('termsVersion')->andReturn('2026-03-managed-storage-v1');
-            $mock->shouldReceive('termsDocumentUri')->andReturn('https://example.test/legal/managed-storage-v1');
             $mock->shouldReceive('deleteObject')
                 ->once()
                 ->with($storagePath);
@@ -263,8 +290,8 @@ class ManagedStorageFeatureTest extends TestCase
             'workspace_id' => $workspace->getKey(),
             'name' => 'managed-runner-01',
             'status' => AgentStatus::Pending,
-            'fingerprint' => 'sha256:managed-storage-agent',
-            'hostname' => 'managed-runner.internal',
+            'fingerprint' => 'sha256:managed-storage-agent-'.Str::lower(Str::random(8)),
+            'hostname' => 'managed-runner-'.Str::lower(Str::random(8)).'.internal',
             'platform' => 'linux/amd64',
             'version' => '0.1.0',
             'labels' => [],
@@ -303,5 +330,42 @@ class ManagedStorageFeatureTest extends TestCase
             'X-Agent-Id' => $agent->public_id,
             'X-Agent-Credential-Id' => $credentialId,
         ];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function requiredManagedStorageVersionIds(): array
+    {
+        return LegalDocument::query()
+            ->with('currentPublishedVersion')
+            ->where('required_for_feature', PlanFeatureKey::ManagedStorageEnabled->value)
+            ->orderBy('sort_order')
+            ->get()
+            ->map(fn (LegalDocument $document): ?int => $document->currentPublishedVersion?->getKey())
+            ->filter()
+            ->values()
+            ->all();
+    }
+
+    private function acceptManagedStorageDocuments(Workspace $workspace): void
+    {
+        LegalDocument::query()
+            ->with('currentPublishedVersion')
+            ->where('required_for_feature', PlanFeatureKey::ManagedStorageEnabled->value)
+            ->get()
+            ->each(function (LegalDocument $document) use ($workspace): void {
+                if ($document->currentPublishedVersion === null) {
+                    return;
+                }
+
+                WorkspaceLegalAcceptance::query()->create([
+                    'workspace_id' => $workspace->getKey(),
+                    'user_id' => null,
+                    'legal_document_id' => $document->getKey(),
+                    'legal_document_version_id' => $document->currentPublishedVersion->getKey(),
+                    'accepted_at' => now(),
+                ]);
+            });
     }
 }

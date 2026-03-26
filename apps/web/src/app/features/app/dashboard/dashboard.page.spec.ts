@@ -56,8 +56,23 @@ describe('DashboardPageComponent', () => {
         usage_percentage: 0,
         retention_limit_days: 7,
         requires_terms_acceptance: false,
+        legal: {
+          feature_key: 'managed_storage_enabled',
+          all_required_accepted: false,
+          required_document_count: 3,
+          accepted_document_count: 0,
+          accepted_document_codes: [],
+          missing_document_codes: [
+            'managed_storage_terms',
+            'data_processing_notice',
+            'retention_and_deletion_notice',
+          ],
+          documents: [],
+          last_accepted_at: null,
+        },
         terms: {
           version: '2026-03-managed-storage-v1',
+          title: 'Platform-managed storage terms',
           document_uri: null,
           accepted: false,
           accepted_version: null,

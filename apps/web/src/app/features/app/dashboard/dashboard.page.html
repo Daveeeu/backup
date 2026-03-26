@@ -93,14 +93,16 @@
               managed.ready
                 ? 'Backups can land in the platform-managed object tier with quota and retention enforcement.'
                 : managed.available
-                  ? 'The workspace plan includes managed storage, but the current legal terms must be accepted before any policy can target it.'
+                  ? 'The workspace plan includes managed storage, but the current legal package must be accepted before any policy can target it.'
                   : 'Upgrade placeholders are still billing-free, but managed storage entitlement is already gated to paid-capable plan definitions.'
             }}
           </p>
 
-          @if (managed.terms.document_uri) {
-            <a class="inline-link" [href]="managed.terms.document_uri" target="_blank" rel="noreferrer">
-              Review managed storage terms
+          @if (managed.available) {
+            <a class="inline-link" routerLink="/app/compliance">
+              {{
+                managed.ready ? 'View compliance record' : 'Review legal package and enable storage'
+              }}
             </a>
           }
         </div>

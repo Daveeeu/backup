@@ -90,8 +90,11 @@
                 </span>
               </div>
               <div>
-                <span class="detail-label">Terms version</span>
-                <span class="detail-value">{{ managed.terms.version }}</span>
+                <span class="detail-label">Legal package</span>
+                <span class="detail-value">
+                  {{ managed.legal.accepted_document_count }}/{{ managed.legal.required_document_count }}
+                  accepted
+                </span>
               </div>
             </div>
 
@@ -102,21 +105,21 @@
               </div>
             }
 
+            @if (managed.legal.missing_document_codes.length > 0) {
+              <div class="managed-target-inline attention-inline">
+                <span class="tiny-pill">Missing legal review</span>
+                <span>{{ managed.legal.missing_document_codes.length }} current document(s) still require acceptance</span>
+              </div>
+            }
+
             <div class="managed-actions">
               @if (managed.available && managed.requires_terms_acceptance) {
-                <app-ui-button [loading]="acceptingManagedStorage()" (click)="acceptManagedStorageTerms()">
-                  Accept terms and enable
-                </app-ui-button>
-              }
-
-              @if (managed.terms.document_uri) {
-                <a
-                  class="inline-link"
-                  [href]="managed.terms.document_uri"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Review managed storage terms
+                <a class="inline-link" routerLink="/app/compliance">
+                  Review legal documents and enable
+                </a>
+              } @else {
+                <a class="inline-link" routerLink="/app/compliance">
+                  View compliance status
                 </a>
               }
             </div>
