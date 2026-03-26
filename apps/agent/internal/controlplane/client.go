@@ -110,11 +110,39 @@ type completeJobRequest struct {
 	Result        map[string]any `json:"result,omitempty"`
 }
 
+type registerArtifactRequest struct {
+	Name                 string         `json:"name"`
+	StorageProvider      string         `json:"storage_provider"`
+	StorageBucket        string         `json:"storage_bucket"`
+	StorageRegion        string         `json:"storage_region,omitempty"`
+	StorageEndpoint      string         `json:"storage_endpoint,omitempty"`
+	StoragePath          string         `json:"storage_path"`
+	SizeBytes            int64          `json:"size_bytes"`
+	ChecksumSHA256       string         `json:"checksum_sha256"`
+	CompressionAlgorithm string         `json:"compression_algorithm,omitempty"`
+	EncryptionAlgorithm  string         `json:"encryption_algorithm,omitempty"`
+	EncryptionVersion    string         `json:"encryption_version,omitempty"`
+	Metadata             map[string]any `json:"metadata,omitempty"`
+	UploadedAt           string         `json:"uploaded_at"`
+}
+
+type registerArtifactResponseData struct {
+	Artifact struct {
+		ID          string `json:"id"`
+		StoragePath string `json:"storage_path"`
+	} `json:"artifact"`
+}
+
 type failJobRequest struct {
 	ErrorMessage  string         `json:"error_message"`
 	StatusMessage string         `json:"status_message,omitempty"`
 	Retryable     bool           `json:"retryable"`
 	Result        map[string]any `json:"result,omitempty"`
+}
+
+type RegisteredArtifact struct {
+	ID          string
+	StoragePath string
 }
 
 func New(cfg config.Config, logger *slog.Logger) *Client {
@@ -235,6 +263,38 @@ func (client *Client) CompleteJob(
 		StatusMessage: statusMessage,
 		Result:        result,
 	}, client.agentHeaders(state), nil)
+}
+
+func (client *Client) RegisterArtifact(
+	ctx context.Context,
+	state identity.State,
+	jobID string,
+	artifact jobs.Artifact,
+) (RegisteredArtifact, error) {
+	var response registerArtifactResponseData
+
+	if err := client.postJSON(ctx, "/api/v1/agents/jobs/"+jobID+"/artifacts", registerArtifactRequest{
+		Name:                 artifact.Name,
+		StorageProvider:      artifact.StorageProvider,
+		StorageBucket:        artifact.StorageBucket,
+		StorageRegion:        artifact.StorageRegion,
+		StorageEndpoint:      artifact.StorageEndpoint,
+		StoragePath:          artifact.StoragePath,
+		SizeBytes:            artifact.SizeBytes,
+		ChecksumSHA256:       artifact.ChecksumSHA256,
+		CompressionAlgorithm: artifact.CompressionAlgorithm,
+		EncryptionAlgorithm:  artifact.EncryptionAlgorithm,
+		EncryptionVersion:    artifact.EncryptionVersion,
+		Metadata:             artifact.Metadata,
+		UploadedAt:           artifact.UploadedAt,
+	}, client.agentHeaders(state), &response); err != nil {
+		return RegisteredArtifact{}, err
+	}
+
+	return RegisteredArtifact{
+		ID:          response.Artifact.ID,
+		StoragePath: response.Artifact.StoragePath,
+	}, nil
 }
 
 func (client *Client) FailJob(

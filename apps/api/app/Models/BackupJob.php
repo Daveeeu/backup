@@ -71,4 +71,9 @@ class BackupJob extends Model
     {
         return $this->hasMany(BackupJobAttempt::class);
     }
+
+    public function artifacts(): HasMany
+    {
+        return $this->hasMany(BackupArtifact::class);
+    }
 }

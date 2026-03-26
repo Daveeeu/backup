@@ -72,6 +72,11 @@ class Agent extends Model
         return $this->hasMany(BackupJobAttempt::class);
     }
 
+    public function backupArtifacts(): HasMany
+    {
+        return $this->hasMany(BackupArtifact::class);
+    }
+
     public function latestIdentity(): HasOne
     {
         return $this->hasOne(AgentIdentity::class)->latestOfMany('issued_at');

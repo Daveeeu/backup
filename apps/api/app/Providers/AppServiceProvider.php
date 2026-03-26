@@ -4,10 +4,12 @@ namespace App\Providers;
 
 use App\Models\DatabaseConnection;
 use App\Models\BackupJob;
+use App\Models\BackupArtifact;
 use App\Models\BackupPolicy;
 use App\Models\StorageTarget;
 use App\Models\Workspace;
 use App\Policies\BackupJobPolicy;
+use App\Policies\BackupArtifactPolicy;
 use App\Policies\BackupPolicyPolicy;
 use App\Policies\DatabaseConnectionPolicy;
 use App\Policies\StorageTargetPolicy;
@@ -39,6 +41,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(DatabaseConnection::class, DatabaseConnectionPolicy::class);
         Gate::policy(BackupPolicy::class, BackupPolicyPolicy::class);
         Gate::policy(BackupJob::class, BackupJobPolicy::class);
+        Gate::policy(BackupArtifact::class, BackupArtifactPolicy::class);
 
         JsonResource::withoutWrapping();
 

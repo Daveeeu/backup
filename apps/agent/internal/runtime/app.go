@@ -30,7 +30,7 @@ func New(cfg config.Config, logger *slog.Logger) *App {
 		logger:       logger,
 		controlPlane: controlplane.New(cfg, logger),
 		stateStore:   identity.NewStore(cfg.StateDir),
-		jobRunner:    jobs.NewRunner(cfg.BufferDir, logger),
+		jobRunner:    jobs.NewRunner(cfg, logger),
 	}
 }
 
@@ -190,8 +190,13 @@ func (app *App) processJob(ctx context.Context, state identity.State, job jobs.J
 
 		retryable := jobs.IsRetryable(err)
 		failResult := map[string]any{
-			"mode":     "foundation_placeholder",
+			"workflow": string(job.Type),
 			"job_type": string(job.Type),
+		}
+
+		if workflowError := jobs.AsWorkflowError(err); workflowError != nil {
+			failResult["error_code"] = workflowError.Code
+			failResult["retryable"] = workflowError.Retryable
 		}
 
 		if failErr := app.controlPlane.FailJob(
@@ -221,6 +226,55 @@ func (app *App) processJob(ctx context.Context, state identity.State, job jobs.J
 		return nil
 	}
 
+	artifactIDs := make([]string, 0, len(result.Artifacts))
+
+	for _, artifact := range result.Artifacts {
+		registeredArtifact, registerErr := app.controlPlane.RegisterArtifact(ctx, state, job.ID, artifact)
+		if registerErr != nil {
+			if controlplane.IsRetryable(registerErr) {
+				return registerErr
+			}
+
+			failResult := cloneResult(result.Result)
+			failResult["artifact_registration_failed"] = true
+
+			if failErr := app.controlPlane.FailJob(
+				ctx,
+				state,
+				job.ID,
+				registerErr.Error(),
+				"Artifact metadata could not be persisted in the control plane.",
+				false,
+				failResult,
+			); failErr != nil {
+				if controlplane.IsRetryable(failErr) {
+					return failErr
+				}
+
+				return fmt.Errorf("artifact registration failed for job %s (%v) and could not be reported: %w", job.ID, registerErr, failErr)
+			}
+
+			app.logger.Warn(
+				"job failed during artifact registration",
+				slog.String("job_id", job.ID),
+				slog.Any("error", registerErr),
+			)
+
+			return nil
+		}
+
+		artifactIDs = append(artifactIDs, registeredArtifact.ID)
+	}
+
+	if result.Result == nil {
+		result.Result = map[string]any{}
+	}
+
+	if len(artifactIDs) > 0 {
+		result.Result["artifact_ids"] = artifactIDs
+		result.Result["artifact_count"] = len(artifactIDs)
+	}
+
 	if err := app.controlPlane.CompleteJob(ctx, state, job.ID, result.StatusMessage, result.Result); err != nil {
 		return err
 	}
@@ -246,6 +300,20 @@ func (app *App) handleRetryable(operation string, err error) bool {
 	}
 
 	return false
+}
+
+func cloneResult(input map[string]any) map[string]any {
+	if input == nil {
+		return map[string]any{}
+	}
+
+	output := make(map[string]any, len(input))
+
+	for key, value := range input {
+		output[key] = value
+	}
+
+	return output
 }
 
 func (app *App) ensureRegistration(

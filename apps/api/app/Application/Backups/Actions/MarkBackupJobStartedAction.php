@@ -59,7 +59,7 @@ class MarkBackupJobStartedAction
                 ],
             );
 
-            return $job->fresh()->load(['policy', 'agent', 'attempts']);
+            return $job->fresh()->load(['policy', 'agent', 'attempts', 'artifacts']);
         });
     }
 }

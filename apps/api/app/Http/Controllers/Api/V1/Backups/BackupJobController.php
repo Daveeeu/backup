@@ -25,7 +25,7 @@ class BackupJobController extends Controller
         $status = trim((string) $request->query('status', ''));
 
         $query = $workspace->backupJobs()
-            ->with(['policy', 'agent', 'attempts'])
+            ->with(['policy', 'agent', 'attempts', 'artifacts'])
             ->latest();
 
         if ($backupPolicyId > 0) {

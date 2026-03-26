@@ -132,7 +132,7 @@ class BackupPolicyController extends Controller
         return ApiResponse::success(
             data: [
                 'backup_job' => new BackupJobResource(
-                    $backupJob->loadMissing(['policy', 'agent', 'attempts'])
+                    $backupJob->loadMissing(['policy', 'agent', 'attempts', 'artifacts'])
                 ),
             ],
             message: 'Backup job queued successfully.',

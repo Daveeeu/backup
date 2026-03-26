@@ -212,16 +212,36 @@ class BackupOrchestrationTest extends TestCase
             ->assertJsonPath('data.job.progress_percentage', 60);
 
         $this->withHeaders($headers)
+            ->postJson("/api/v1/agents/jobs/{$jobPublicId}/artifacts", [
+                'name' => 'backup_app-20260325.sql.gz',
+                'storage_provider' => 'minio',
+                'storage_bucket' => 'workspace-backups',
+                'storage_region' => 'eu-central-1',
+                'storage_endpoint' => 'https://minio.example.internal',
+                'storage_path' => 'workspace/demo/backup_app-20260325.sql.gz',
+                'size_bytes' => 1048576,
+                'checksum_sha256' => str_repeat('a', 64),
+                'compression_algorithm' => 'gzip',
+                'metadata' => [
+                    'content_type' => 'application/gzip',
+                ],
+                'uploaded_at' => '2026-03-25T18:30:00Z',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.artifact.storage_path', 'workspace/demo/backup_app-20260325.sql.gz')
+            ->assertJsonPath('data.artifact.size_bytes', 1048576);
+
+        $this->withHeaders($headers)
             ->postJson("/api/v1/agents/jobs/{$jobPublicId}/complete", [
                 'status_message' => 'Backup artifact uploaded',
                 'result' => [
-                    'artifact_key' => 'workspace/demo/backup.sql.gz',
-                    'checksum' => 'sha256:abc123',
+                    'artifact_count' => 1,
                 ],
             ])
             ->assertOk()
             ->assertJsonPath('data.job.status', BackupJobStatus::Succeeded->value)
-            ->assertJsonPath('data.job.result.artifact_key', 'workspace/demo/backup.sql.gz');
+            ->assertJsonPath('data.job.result.artifacts.0.storage_path', 'workspace/demo/backup_app-20260325.sql.gz')
+            ->assertJsonPath('data.job.artifacts.0.checksum_sha256', str_repeat('a', 64));
 
         $this->assertDatabaseHas('backup_jobs', [
             'public_id' => $jobPublicId,
@@ -230,12 +250,26 @@ class BackupOrchestrationTest extends TestCase
             'progress_percentage' => 100,
         ]);
 
+        $this->assertDatabaseHas('backup_artifacts', [
+            'backup_job_id' => BackupJob::query()->where('public_id', $jobPublicId)->value('id'),
+            'storage_path' => 'workspace/demo/backup_app-20260325.sql.gz',
+            'size_bytes' => 1048576,
+        ]);
+
         $this->assertDatabaseHas('backup_job_attempts', [
             'backup_job_id' => BackupJob::query()->where('public_id', $jobPublicId)->value('id'),
             'agent_id' => $agent->getKey(),
             'status' => BackupJobStatus::Succeeded->value,
             'attempt_number' => 1,
         ]);
+
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/workspaces/current/backup-artifacts')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.backup_artifacts')
+            ->assertJsonPath('data.backup_artifacts.0.job.id', $jobPublicId)
+            ->assertJsonPath('data.backup_artifacts.0.storage_path', 'workspace/demo/backup_app-20260325.sql.gz');
 
         $this->assertDatabaseHas('agents', [
             'id' => $agent->getKey(),
@@ -250,6 +284,11 @@ class BackupOrchestrationTest extends TestCase
         $this->assertDatabaseHas('audit_logs', [
             'workspace_id' => $workspace->getKey(),
             'event' => 'backup_job.completed',
+        ]);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'workspace_id' => $workspace->getKey(),
+            'event' => 'backup_artifact.registered',
         ]);
     }
 

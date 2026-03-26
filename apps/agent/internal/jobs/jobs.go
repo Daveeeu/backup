@@ -2,15 +2,13 @@ package jobs
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
-	"path"
-	"path/filepath"
 	"strings"
-	"time"
+
+	"backup-agent/internal/backup"
+	"backup-agent/internal/config"
 )
 
 type Type string
@@ -78,9 +76,26 @@ type StorageTarget struct {
 	Prefix    string `json:"prefix"`
 }
 
+type Artifact struct {
+	Name                 string         `json:"name"`
+	StorageProvider      string         `json:"storage_provider"`
+	StorageBucket        string         `json:"storage_bucket"`
+	StorageRegion        string         `json:"storage_region,omitempty"`
+	StorageEndpoint      string         `json:"storage_endpoint,omitempty"`
+	StoragePath          string         `json:"storage_path"`
+	SizeBytes            int64          `json:"size_bytes"`
+	ChecksumSHA256       string         `json:"checksum_sha256"`
+	CompressionAlgorithm string         `json:"compression_algorithm,omitempty"`
+	EncryptionAlgorithm  string         `json:"encryption_algorithm,omitempty"`
+	EncryptionVersion    string         `json:"encryption_version,omitempty"`
+	Metadata             map[string]any `json:"metadata,omitempty"`
+	UploadedAt           string         `json:"uploaded_at"`
+}
+
 type ExecutionResult struct {
 	StatusMessage string
 	Result        map[string]any
+	Artifacts     []Artifact
 }
 
 type ProgressReporter interface {
@@ -115,15 +130,46 @@ func IsRetryable(err error) bool {
 	return errors.As(err, &workflowError) && workflowError.Retryable
 }
 
-type Runner struct {
-	bufferDir string
-	logger    *slog.Logger
+func AsWorkflowError(err error) *WorkflowError {
+	var workflowError *WorkflowError
+	if !errors.As(err, &workflowError) {
+		return nil
+	}
+
+	return workflowError
 }
 
-func NewRunner(bufferDir string, logger *slog.Logger) *Runner {
+type workflowExecutor interface {
+	RunBackup(ctx context.Context, input backup.Input, reporter backup.StepReporter) (backup.ArtifactMetadata, error)
+	TestConnection(ctx context.Context, input backup.Input, reporter backup.StepReporter) (map[string]any, error)
+}
+
+type Runner struct {
+	logger   *slog.Logger
+	executor workflowExecutor
+}
+
+func NewRunner(cfg config.Config, logger *slog.Logger) *Runner {
+	return NewRunnerWithExecutor(
+		logger,
+		backup.NewExecutor(backup.Options{
+			BufferDir:            cfg.BufferDir,
+			HTTPTimeout:          cfg.HTTPTimeout,
+			ConnectTimeout:       cfg.BackupConnectTimeout,
+			DumpTimeout:          cfg.BackupDumpTimeout,
+			ProcessTimeout:       cfg.BackupProcessTimeout,
+			UploadTimeout:        cfg.BackupUploadTimeout,
+			EncryptionPassphrase: cfg.EncryptionPassphrase,
+			PGDumpBinary:         cfg.PGDumpBinary,
+			MySQLDumpBinary:      cfg.MySQLDumpBinary,
+		}, logger),
+	)
+}
+
+func NewRunnerWithExecutor(logger *slog.Logger, executor workflowExecutor) *Runner {
 	return &Runner{
-		bufferDir: bufferDir,
-		logger:    logger,
+		logger:   logger,
+		executor: executor,
 	}
 }
 
@@ -180,6 +226,8 @@ func validate(job Job) error {
 		"database_connection.username": job.Payload.DatabaseConnection.Username,
 		"storage_target.provider":      job.Payload.StorageTarget.Provider,
 		"storage_target.bucket":        job.Payload.StorageTarget.Bucket,
+		"storage_target.access_key":    job.Payload.StorageTarget.AccessKey,
+		"storage_target.secret_key":    job.Payload.StorageTarget.SecretKey,
 	}); err != nil {
 		return err
 	}
@@ -188,14 +236,6 @@ func validate(job Job) error {
 		return &WorkflowError{
 			Code:      "invalid_database_port",
 			Message:   "database_connection.port must be a valid network port",
-			Retryable: false,
-		}
-	}
-
-	if job.Type == TypeBackupDatabase && strings.TrimSpace(job.Payload.StorageTarget.SecretKey) == "" {
-		return &WorkflowError{
-			Code:      "missing_storage_secret",
-			Message:   "storage_target.secret_key is required for backup_database jobs",
 			Retryable: false,
 		}
 	}
@@ -222,47 +262,61 @@ func (runner *Runner) executeBackupDatabase(
 	job Job,
 	reporter ProgressReporter,
 ) (ExecutionResult, error) {
-	baseResult := map[string]any{
-		"mode":             "foundation_placeholder",
-		"workflow":         string(job.Type),
-		"database_driver":  job.Payload.DatabaseConnection.Driver,
-		"database_name":    job.Payload.DatabaseConnection.Database,
-		"storage_provider": job.Payload.StorageTarget.Provider,
-		"bucket":           job.Payload.StorageTarget.Bucket,
-	}
-
-	if err := reporter.ReportProgress(ctx, job, 15, "Validated backup workflow input.", cloneMap(baseResult)); err != nil {
-		return ExecutionResult{}, err
-	}
-
-	manifestPath, artifactKey, err := runner.writeManifest(job, baseResult)
+	artifact, err := runner.executor.RunBackup(
+		ctx,
+		runner.backupInput(job),
+		backup.StepReporterFunc(func(stepCtx context.Context, update backup.StepUpdate) error {
+			return reporter.ReportProgress(stepCtx, job, update.Progress, update.StatusMessage, map[string]any{
+				"step":    update.Step,
+				"details": update.Details,
+			})
+		}),
+	)
 	if err != nil {
-		return ExecutionResult{}, &WorkflowError{
-			Code:      "manifest_write_failed",
-			Message:   fmt.Sprintf("could not persist workflow manifest: %v", err),
-			Retryable: true,
-		}
+		return ExecutionResult{}, runner.mapWorkflowError(err)
 	}
 
-	result := cloneMap(baseResult)
-	result["artifact_key"] = artifactKey
-	result["manifest_path"] = manifestPath
-	result["completed_at"] = time.Now().UTC().Format(time.RFC3339)
+	artifactPayload := Artifact{
+		Name:                 artifact.Name,
+		StorageProvider:      artifact.StorageProvider,
+		StorageBucket:        artifact.StorageBucket,
+		StorageRegion:        artifact.StorageRegion,
+		StorageEndpoint:      artifact.StorageEndpoint,
+		StoragePath:          artifact.StoragePath,
+		SizeBytes:            artifact.SizeBytes,
+		ChecksumSHA256:       artifact.ChecksumSHA256,
+		CompressionAlgorithm: artifact.CompressionAlgorithm,
+		EncryptionAlgorithm:  artifact.EncryptionAlgorithm,
+		EncryptionVersion:    artifact.EncryptionVersion,
+		Metadata:             artifact.Metadata,
+		UploadedAt:           artifact.UploadedAt.Format(timeFormat()),
+	}
 
-	if err := reporter.ReportProgress(ctx, job, 70, "Prepared backup manifest and storage destination metadata.", cloneMap(result)); err != nil {
-		return ExecutionResult{}, err
+	result := map[string]any{
+		"workflow":            string(job.Type),
+		"database_driver":     job.Payload.DatabaseConnection.Driver,
+		"database_name":       job.Payload.DatabaseConnection.Database,
+		"storage_provider":    job.Payload.StorageTarget.Provider,
+		"storage_bucket":      artifact.StorageBucket,
+		"storage_path":        artifact.StoragePath,
+		"checksum_sha256":     artifact.ChecksumSHA256,
+		"size_bytes":          artifact.SizeBytes,
+		"compression_enabled": job.Payload.Policy.CompressionEnabled,
+		"encryption_enabled":  job.Payload.Policy.EncryptionEnabled,
+		"artifact_count":      1,
 	}
 
 	runner.logger.Info(
-		"executed backup_database foundation workflow",
+		"backup_database workflow completed",
 		slog.String("job_id", job.ID),
-		slog.String("artifact_key", artifactKey),
-		slog.String("manifest_path", manifestPath),
+		slog.String("storage_path", artifact.StoragePath),
+		slog.String("checksum_sha256", artifact.ChecksumSHA256),
 	)
 
 	return ExecutionResult{
-		StatusMessage: "Backup workflow foundation completed.",
+		StatusMessage: "Backup artifact uploaded successfully.",
 		Result:        result,
+		Artifacts:     []Artifact{artifactPayload},
 	}, nil
 }
 
@@ -271,23 +325,22 @@ func (runner *Runner) executeConnectionTest(
 	job Job,
 	reporter ProgressReporter,
 ) (ExecutionResult, error) {
-	result := map[string]any{
-		"mode":              "foundation_placeholder",
-		"workflow":          string(job.Type),
-		"database_host":     job.Payload.DatabaseConnection.Host,
-		"database_port":     job.Payload.DatabaseConnection.Port,
-		"storage_bucket":    job.Payload.StorageTarget.Bucket,
-		"storage_endpoint":  job.Payload.StorageTarget.Endpoint,
-		"validated_at":      time.Now().UTC().Format(time.RFC3339),
-		"validation_status": "input_validated",
-	}
-
-	if err := reporter.ReportProgress(ctx, job, 50, "Validated connection metadata for a future active probe.", cloneMap(result)); err != nil {
-		return ExecutionResult{}, err
+	result, err := runner.executor.TestConnection(
+		ctx,
+		runner.backupInput(job),
+		backup.StepReporterFunc(func(stepCtx context.Context, update backup.StepUpdate) error {
+			return reporter.ReportProgress(stepCtx, job, update.Progress, update.StatusMessage, map[string]any{
+				"step":    update.Step,
+				"details": update.Details,
+			})
+		}),
+	)
+	if err != nil {
+		return ExecutionResult{}, runner.mapWorkflowError(err)
 	}
 
 	return ExecutionResult{
-		StatusMessage: "Connection test workflow foundation completed.",
+		StatusMessage: "Connection test completed successfully.",
 		Result:        result,
 	}, nil
 }
@@ -298,15 +351,13 @@ func (runner *Runner) executeVerifyBackup(
 	reporter ProgressReporter,
 ) (ExecutionResult, error) {
 	result := map[string]any{
-		"mode":                "foundation_placeholder",
 		"workflow":            string(job.Type),
 		"storage_provider":    job.Payload.StorageTarget.Provider,
-		"bucket":              job.Payload.StorageTarget.Bucket,
-		"verification_status": "metadata_validated",
-		"validated_at":        time.Now().UTC().Format(time.RFC3339),
+		"storage_bucket":      job.Payload.StorageTarget.Bucket,
+		"verification_status": "metadata_validation_only",
 	}
 
-	if err := reporter.ReportProgress(ctx, job, 40, "Validated backup verification metadata.", cloneMap(result)); err != nil {
+	if err := reporter.ReportProgress(ctx, job, 40, "Validated backup verification metadata.", result); err != nil {
 		return ExecutionResult{}, err
 	}
 
@@ -316,43 +367,49 @@ func (runner *Runner) executeVerifyBackup(
 	}, nil
 }
 
-func (runner *Runner) writeManifest(job Job, result map[string]any) (string, string, error) {
-	payload := cloneMap(result)
-	payload["job_id"] = job.ID
-	payload["policy_name"] = job.Payload.Policy.Name
-
-	manifestPath := filepath.Join(runner.bufferDir, fmt.Sprintf("%s-manifest.json", job.ID))
-	artifactKey := buildArtifactKey(job)
-
-	bytes, err := json.MarshalIndent(payload, "", "  ")
-	if err != nil {
-		return "", "", err
+func (runner *Runner) backupInput(job Job) backup.Input {
+	return backup.Input{
+		JobID: job.ID,
+		Policy: backup.PolicyOptions{
+			Name:               job.Payload.Policy.Name,
+			RetentionDays:      job.Payload.Policy.RetentionDays,
+			CompressionEnabled: job.Payload.Policy.CompressionEnabled,
+			EncryptionEnabled:  job.Payload.Policy.EncryptionEnabled,
+		},
+		Database: backup.DatabaseTarget{
+			Driver:   job.Payload.DatabaseConnection.Driver,
+			Host:     job.Payload.DatabaseConnection.Host,
+			Port:     job.Payload.DatabaseConnection.Port,
+			Database: job.Payload.DatabaseConnection.Database,
+			Username: job.Payload.DatabaseConnection.Username,
+			Password: job.Payload.DatabaseConnection.Password,
+			SSLMode:  job.Payload.DatabaseConnection.SSLMode,
+		},
+		Storage: backup.StorageTarget{
+			Provider:  job.Payload.StorageTarget.Provider,
+			Bucket:    job.Payload.StorageTarget.Bucket,
+			Region:    job.Payload.StorageTarget.Region,
+			Endpoint:  job.Payload.StorageTarget.Endpoint,
+			AccessKey: job.Payload.StorageTarget.AccessKey,
+			SecretKey: job.Payload.StorageTarget.SecretKey,
+			Prefix:    job.Payload.StorageTarget.Prefix,
+		},
 	}
-
-	if err := os.WriteFile(manifestPath, bytes, 0o600); err != nil {
-		return "", "", err
-	}
-
-	return manifestPath, artifactKey, nil
 }
 
-func buildArtifactKey(job Job) string {
-	prefix := strings.TrimSpace(job.Payload.StorageTarget.Prefix)
-	filename := fmt.Sprintf("%s-%s-foundation.json", job.Payload.DatabaseConnection.Database, job.ID)
-
-	if prefix == "" {
-		return filename
+func (runner *Runner) mapWorkflowError(err error) error {
+	var stepErr *backup.StepError
+	if errors.As(err, &stepErr) {
+		return &WorkflowError{
+			Code:      stepErr.Code,
+			Message:   stepErr.Message,
+			Retryable: stepErr.Retryable,
+		}
 	}
 
-	return path.Join(prefix, filename)
+	return err
 }
 
-func cloneMap(input map[string]any) map[string]any {
-	output := make(map[string]any, len(input))
-
-	for key, value := range input {
-		output[key] = value
-	}
-
-	return output
+func timeFormat() string {
+	return "2006-01-02T15:04:05Z07:00"
 }

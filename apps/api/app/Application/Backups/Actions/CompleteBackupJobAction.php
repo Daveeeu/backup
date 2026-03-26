@@ -4,9 +4,11 @@ namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
 use App\Domain\Backups\Enums\BackupJobStatus;
+use App\Domain\Backups\Enums\BackupJobType;
 use App\Models\Agent;
 use App\Models\BackupJob;
 use App\Models\BackupJobAttempt;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -23,12 +25,24 @@ class CompleteBackupJobAction
     {
         return DB::transaction(function () use ($agent, $job, $attributes): BackupJob {
             $attempt = $this->runningAttempt($job, $agent);
+            $artifacts = $job->artifacts()->orderBy('id')->get();
+
+            if ($job->job_type === BackupJobType::BackupDatabase && $artifacts->isEmpty()) {
+                throw new ConflictHttpException('A backup artifact must be registered before completing the job.');
+            }
+
+            $result = array_merge(
+                $attributes['result'] ?? $job->result ?? [],
+                [
+                    'artifacts' => $this->artifactSummary($artifacts),
+                ],
+            );
 
             $job->forceFill([
                 'status' => BackupJobStatus::Succeeded,
                 'progress_percentage' => 100,
                 'status_message' => $attributes['status_message'] ?? 'Job completed successfully.',
-                'result' => $attributes['result'] ?? $job->result,
+                'result' => $result,
                 'completed_at' => now(),
                 'last_heartbeat_at' => now(),
                 'error_message' => null,
@@ -38,7 +52,7 @@ class CompleteBackupJobAction
                 'status' => BackupJobStatus::Succeeded,
                 'progress_percentage' => 100,
                 'status_message' => $attributes['status_message'] ?? $attempt->status_message,
-                'result' => $attributes['result'] ?? $attempt->result,
+                'result' => $result,
                 'completed_at' => now(),
                 'last_heartbeat_at' => now(),
                 'error_message' => null,
@@ -52,11 +66,35 @@ class CompleteBackupJobAction
                 metadata: [
                     'job_public_id' => $job->public_id,
                     'agent_public_id' => $agent->public_id,
+                    'artifact_count' => $artifacts->count(),
                 ],
             );
 
-            return $job->fresh()->load(['policy', 'agent', 'attempts']);
+            return $job->fresh()->load(['policy', 'agent', 'attempts', 'artifacts']);
         });
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function artifactSummary(Collection $artifacts): array
+    {
+        return $artifacts
+            ->map(fn ($artifact): array => [
+                'id' => $artifact->public_id,
+                'name' => $artifact->name,
+                'storage_provider' => $artifact->storage_provider,
+                'storage_bucket' => $artifact->storage_bucket,
+                'storage_path' => $artifact->storage_path,
+                'size_bytes' => $artifact->size_bytes,
+                'checksum_sha256' => $artifact->checksum_sha256,
+                'compression_algorithm' => $artifact->compression_algorithm,
+                'encryption_algorithm' => $artifact->encryption_algorithm,
+                'encryption_version' => $artifact->encryption_version,
+                'uploaded_at' => $artifact->uploaded_at?->toIso8601String(),
+            ])
+            ->values()
+            ->all();
     }
 
     private function runningAttempt(BackupJob $job, Agent $agent): BackupJobAttempt

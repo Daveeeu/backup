@@ -84,6 +84,11 @@ class Workspace extends Model
         return $this->hasMany(BackupJob::class);
     }
 
+    public function backupArtifacts(): HasMany
+    {
+        return $this->hasMany(BackupArtifact::class);
+    }
+
     public function auditLogs(): HasMany
     {
         return $this->hasMany(AuditLog::class);

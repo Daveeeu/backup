@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\AgentHeartbeatController;
 use App\Http\Controllers\Api\V1\AgentProvisioningController;
 use App\Http\Controllers\Api\V1\Backups\AgentBackupJobController;
+use App\Http\Controllers\Api\V1\Backups\WorkspaceBackupArtifactController;
 use App\Http\Controllers\Api\V1\Backups\BackupJobController;
 use App\Http\Controllers\Api\V1\Backups\BackupPolicyController;
 use App\Http\Controllers\Api\V1\CurrentWorkspaceController;
@@ -26,6 +27,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/agents/jobs/poll', [AgentBackupJobController::class, 'poll'])->middleware('throttle:agent-job-poll');
     Route::post('/agents/jobs/{jobPublicId}/start', [AgentBackupJobController::class, 'start'])->middleware('throttle:agent-job-report');
     Route::post('/agents/jobs/{jobPublicId}/progress', [AgentBackupJobController::class, 'progress'])->middleware('throttle:agent-job-report');
+    Route::post('/agents/jobs/{jobPublicId}/artifacts', [AgentBackupJobController::class, 'storeArtifact'])->middleware('throttle:agent-job-report');
     Route::post('/agents/jobs/{jobPublicId}/complete', [AgentBackupJobController::class, 'complete'])->middleware('throttle:agent-job-report');
     Route::post('/agents/jobs/{jobPublicId}/fail', [AgentBackupJobController::class, 'fail'])->middleware('throttle:agent-job-report');
 
@@ -57,6 +59,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('/workspaces/current/backup-policies/{backupPolicyId}', [BackupPolicyController::class, 'destroy']);
         Route::post('/workspaces/current/backup-policies/{backupPolicyId}/run', [BackupPolicyController::class, 'run']);
         Route::get('/workspaces/current/backup-jobs', [BackupJobController::class, 'index']);
+        Route::get('/workspaces/current/backup-artifacts', [WorkspaceBackupArtifactController::class, 'index']);
         Route::get('/workspaces/current/storage-targets', [StorageTargetController::class, 'index']);
         Route::post('/workspaces/current/storage-targets', [StorageTargetController::class, 'store']);
         Route::get('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'show']);

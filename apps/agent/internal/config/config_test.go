@@ -32,6 +32,22 @@ func TestLoadUsesDefaults(t *testing.T) {
 		t.Fatalf("expected default job poll limit, got %d", cfg.JobPollLimit)
 	}
 
+	if cfg.BackupConnectTimeout != 10*time.Second {
+		t.Fatalf("expected default backup connect timeout, got %s", cfg.BackupConnectTimeout)
+	}
+
+	if cfg.BackupDumpTimeout != 30*time.Minute {
+		t.Fatalf("expected default backup dump timeout, got %s", cfg.BackupDumpTimeout)
+	}
+
+	if cfg.BackupProcessTimeout != 15*time.Minute {
+		t.Fatalf("expected default backup process timeout, got %s", cfg.BackupProcessTimeout)
+	}
+
+	if cfg.BackupUploadTimeout != 15*time.Minute {
+		t.Fatalf("expected default backup upload timeout, got %s", cfg.BackupUploadTimeout)
+	}
+
 	if cfg.HTTPTimeout != 10*time.Second {
 		t.Fatalf("expected default http timeout, got %s", cfg.HTTPTimeout)
 	}

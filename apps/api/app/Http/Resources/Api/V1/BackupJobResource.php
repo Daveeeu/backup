@@ -44,6 +44,7 @@ class BackupJobResource extends JsonResource
                 'completed_at' => $attempt->completed_at?->toIso8601String(),
                 'failed_at' => $attempt->failed_at?->toIso8601String(),
             ])),
+            'artifacts' => $this->whenLoaded('artifacts', fn () => BackupArtifactResource::collection($job->artifacts)),
             'queued_at' => $job->queued_at?->toIso8601String(),
             'dispatched_at' => $job->dispatched_at?->toIso8601String(),
             'started_at' => $job->started_at?->toIso8601String(),
