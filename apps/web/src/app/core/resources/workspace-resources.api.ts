@@ -55,6 +55,17 @@ export class WorkspaceResourcesApiService {
     );
   }
 
+  acceptManagedStorageTerms(
+    termsVersion: string,
+  ): Observable<ApiResponse<{ storage_target: StorageTarget; summary: WorkspaceSubscriptionSummary }>> {
+    return this.http.post<
+      ApiResponse<{ storage_target: StorageTarget; summary: WorkspaceSubscriptionSummary }>
+    >(`${this.apiBaseUrl}/workspaces/current/managed-storage/terms/accept`, {
+      accepted: true,
+      terms_version: termsVersion,
+    });
+  }
+
   updateStorageTarget(
     storageTargetId: number,
     payload: StorageTargetPayload,

@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { getApiErrorMessage } from '../http/api-error.utils';
 import {
+  WorkspaceFeatureKey,
   WorkspaceSubscriptionSummary,
   WorkspaceUsageMetric,
   WorkspaceUsageMetricKey,
@@ -35,9 +36,15 @@ export class WorkspaceSubscriptionSummaryService {
   readonly usage = computed(() => this.state().summary?.usage ?? []);
   readonly plan = computed(() => this.state().summary?.plan ?? null);
   readonly limitState = computed(() => this.state().summary?.limit_state ?? null);
+  readonly enabledFeatures = computed(() => this.state().summary?.enabled_features ?? []);
+  readonly managedStorage = computed(() => this.state().summary?.managed_storage ?? null);
 
   metric(key: WorkspaceUsageMetricKey): WorkspaceUsageMetric | null {
     return this.usage().find((metric) => metric.key === key) ?? null;
+  }
+
+  featureEnabled(key: WorkspaceFeatureKey): boolean {
+    return this.enabledFeatures().includes(key);
   }
 
   async refresh(): Promise<WorkspaceSubscriptionSummary | null> {

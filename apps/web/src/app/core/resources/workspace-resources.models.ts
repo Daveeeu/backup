@@ -1,4 +1,5 @@
 export type StorageTargetProvider = 's3' | 'minio';
+export type StorageTargetSource = 'user_provided' | 'platform_managed';
 export type DatabaseConnectionDriver = 'postgres' | 'mysql';
 export type AgentStatus = 'pending' | 'active' | 'revoked' | 'offline';
 export type BackupScheduleType = 'manual' | 'cron';
@@ -27,10 +28,14 @@ export type WorkspaceUsageMetricKey =
   | 'storage_targets'
   | 'active_backup_policies'
   | 'artifact_retention_days';
+export type WorkspaceFeatureKey = 'managed_storage_enabled';
 
 export interface StorageTarget {
   id: number;
   name: string;
+  source: StorageTargetSource;
+  is_platform_managed: boolean;
+  is_mutable: boolean;
   provider: StorageTargetProvider;
   bucket: string;
   region: string;
@@ -95,6 +100,8 @@ export interface BackupPolicy {
   storage_target?: {
     id: number;
     name: string;
+    source: StorageTargetSource;
+    is_platform_managed: boolean;
     provider: StorageTargetProvider;
     bucket: string;
     prefix: string | null;
@@ -147,6 +154,7 @@ export interface BackupJobItem {
 export interface BackupArtifactItem {
   id: string;
   name: string;
+  storage_source: StorageTargetSource;
   storage_provider: string;
   storage_bucket: string;
   storage_region: string | null;
@@ -172,6 +180,7 @@ export interface BackupArtifactItem {
     name: string;
   } | null;
   uploaded_at: string | null;
+  retention_expires_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -265,6 +274,7 @@ export interface WorkspaceSubscriptionSummary {
     currency: string | null;
     price_monthly_amount: number;
     is_free: boolean;
+    features: Record<WorkspaceFeatureKey, boolean>;
     limits: Record<string, number | string | null>;
   };
   subscription: {
@@ -277,6 +287,41 @@ export interface WorkspaceSubscriptionSummary {
   limit_state: {
     has_reached_limit: boolean;
     reached_metrics: WorkspaceUsageMetricKey[];
+  };
+  enabled_features: WorkspaceFeatureKey[];
+  managed_storage: {
+    available: boolean;
+    configured: boolean;
+    ready: boolean;
+    quota_gb: number | null;
+    quota_bytes: number | null;
+    usage_bytes: number;
+    remaining_bytes: number | null;
+    usage_percentage: number | null;
+    retention_limit_days: number | null;
+    requires_terms_acceptance: boolean;
+    terms: {
+      version: string;
+      document_uri: string | null;
+      accepted: boolean;
+      accepted_version: string | null;
+      accepted_at: string | null;
+      accepted_by: {
+        id: number;
+        name: string;
+        email: string;
+      } | null;
+    };
+    target: {
+      id: number;
+      name: string;
+      provider: StorageTargetProvider;
+      bucket: string;
+      region: string;
+      endpoint: string | null;
+      prefix: string | null;
+      source: StorageTargetSource;
+    } | null;
   };
   upgrade: {
     billing_enabled: boolean;

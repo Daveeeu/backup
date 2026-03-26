@@ -130,7 +130,7 @@
               <h4>One more step before policy creation.</h4>
               <p>
                 Policies need at least one registered agent, one database connection and one storage
-                target in the active workspace.
+                destination in the active workspace.
               </p>
 
               <div class="dependency-list">
@@ -180,7 +180,7 @@
               <h4>No backup policies yet.</h4>
               <p>
                 Create the first workspace-scoped rule to connect an agent, a source database and a
-                user-owned storage destination.
+                storage destination.
               </p>
               <app-ui-button [disabled]="!canCreatePolicies()" (click)="openCreate()">
                 Create first policy
@@ -203,6 +203,12 @@
 
                       <p class="card-subtitle">
                         {{ policy.database_connection?.name }} → {{ policy.storage_target?.name }}
+                        ·
+                        {{
+                          policy.storage_target?.is_platform_managed
+                            ? 'Platform-managed'
+                            : 'User-provided'
+                        }}
                       </p>
                     </div>
 
@@ -299,15 +305,21 @@
             </div>
 
             <form class="policy-form" [formGroup]="form" (ngSubmit)="submit()">
-              @if (activePolicyCreateBlocked() || retentionLimitExceeded()) {
+              @if (
+                activePolicyCreateBlocked() ||
+                retentionLimitExceeded() ||
+                managedStorageSelectionBlocked()
+              ) {
                 <div class="guardrail-card">
                   <p class="eyebrow">Plan guardrail</p>
-                  <h4>Free plan enforcement is blocking this policy setup.</h4>
+                  <h4>Subscription enforcement is blocking this policy setup.</h4>
                   <p>
                     {{
                       activePolicyCreateBlocked()
                         ? activePolicyLimitMessage()
-                        : retentionLimitMessage()
+                        : managedStorageSelectionBlocked()
+                          ? managedStoragePolicyMessage()
+                          : retentionLimitMessage()
                     }}
                   </p>
                 </div>
@@ -375,7 +387,7 @@
                   <select class="glass-input" formControlName="storage_target_id">
                     <option [value]="0" disabled>Select storage target</option>
                     @for (target of storageTargets(); track target.id) {
-                      <option [value]="target.id">{{ target.name }} · {{ target.provider }}</option>
+                      <option [value]="target.id">{{ storageOptionLabel(target) }}</option>
                     }
                   </select>
                   @if (fieldError('storage_target_id'); as error) {
@@ -383,6 +395,20 @@
                   }
                 </label>
               </div>
+
+              @if (selectedStorageTarget()?.is_platform_managed) {
+                <div class="guardrail-card subtle">
+                  <p class="eyebrow">Managed storage destination</p>
+                  <h4>Policies targeting platform-managed storage stay subscription-aware.</h4>
+                  <p>
+                    {{
+                      managedStorage()?.ready
+                        ? 'This workspace has completed managed storage consent and can dispatch backups into the platform-managed object tier.'
+                        : managedStoragePolicyMessage()
+                    }}
+                  </p>
+                </div>
+              }
 
               @if (requiresCron()) {
                 <label class="field">
@@ -481,7 +507,10 @@
                 <app-ui-button
                   type="submit"
                   [disabled]="
-                    !canCreatePolicies() || activePolicyCreateBlocked() || retentionLimitExceeded()
+                    !canCreatePolicies() ||
+                    activePolicyCreateBlocked() ||
+                    retentionLimitExceeded() ||
+                    managedStorageSelectionBlocked()
                   "
                   [loading]="saving()"
                 >

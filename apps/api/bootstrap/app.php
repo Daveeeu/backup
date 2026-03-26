@@ -1,6 +1,8 @@
 <?php
 
 use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
+use App\Application\Subscriptions\Exceptions\WorkspaceFeatureConsentRequiredException;
+use App\Application\Subscriptions\Exceptions\WorkspaceFeatureUnavailableException;
 use App\Http\Middleware\AddSecurityHeaders;
 use App\Support\Http\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -61,6 +63,24 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (WorkspaceLimitExceededException $exception, Request $request) {
+            return ApiResponse::error(
+                message: $exception->getMessage(),
+                status: $exception->status(),
+                errors: $exception->errors(),
+                meta: $exception->meta(),
+            );
+        });
+
+        $exceptions->render(function (WorkspaceFeatureUnavailableException $exception, Request $request) {
+            return ApiResponse::error(
+                message: $exception->getMessage(),
+                status: $exception->status(),
+                errors: $exception->errors(),
+                meta: $exception->meta(),
+            );
+        });
+
+        $exceptions->render(function (WorkspaceFeatureConsentRequiredException $exception, Request $request) {
             return ApiResponse::error(
                 message: $exception->getMessage(),
                 status: $exception->status(),

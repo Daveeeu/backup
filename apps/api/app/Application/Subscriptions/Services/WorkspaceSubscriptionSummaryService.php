@@ -2,7 +2,6 @@
 
 namespace App\Application\Subscriptions\Services;
 
-use App\Domain\Subscriptions\Enums\PlanLimitKey;
 use App\Models\Workspace;
 
 class WorkspaceSubscriptionSummaryService
@@ -10,6 +9,7 @@ class WorkspaceSubscriptionSummaryService
     public function __construct(
         private readonly WorkspacePlanResolver $planResolver,
         private readonly WorkspaceUsageService $usageService,
+        private readonly WorkspaceEntitlementService $entitlements,
     ) {}
 
     /**
@@ -23,7 +23,11 @@ class WorkspaceSubscriptionSummaryService
         $metrics = [];
         $reachedMetrics = [];
 
-        foreach (PlanLimitKey::cases() as $metric) {
+        foreach (\App\Domain\Subscriptions\Enums\PlanLimitKey::cases() as $metric) {
+            if (! $metric->includeInUsageSummary()) {
+                continue;
+            }
+
             $current = $usageSnapshot[$metric->value] ?? 0;
             $limit = $this->planResolver->resolveLimit($plan, $metric);
             $reached = $limit !== null && $current >= $limit;
@@ -56,6 +60,7 @@ class WorkspaceSubscriptionSummaryService
                 'currency' => $plan->currency,
                 'price_monthly_amount' => $plan->price_monthly_amount,
                 'is_free' => (int) $plan->price_monthly_amount === 0,
+                'features' => $this->planResolver->normalizedFeatures($plan),
                 'limits' => $this->planResolver->normalizedLimits($plan),
             ],
             'subscription' => [
@@ -69,6 +74,12 @@ class WorkspaceSubscriptionSummaryService
                 'has_reached_limit' => $reachedMetrics !== [],
                 'reached_metrics' => $reachedMetrics,
             ],
+            'enabled_features' => collect($this->planResolver->normalizedFeatures($plan))
+                ->filter(fn (bool $enabled): bool => $enabled)
+                ->keys()
+                ->values()
+                ->all(),
+            'managed_storage' => $this->entitlements->managedStorageSummary($workspace),
             'upgrade' => config(sprintf('subscriptions.plans.%s.upgrade', $plan->code), [
                 'billing_enabled' => false,
                 'title' => 'Need more backup capacity?',

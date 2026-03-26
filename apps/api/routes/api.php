@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MetaController;
 use App\Http\Controllers\Api\V1\Restores\WorkspaceRestoreJobController;
 use App\Http\Controllers\Api\V1\StorageTargets\StorageTargetController;
+use App\Http\Controllers\Api\V1\StorageTargets\ManagedStorageConsentController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentRegistrationController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
@@ -61,6 +62,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/workspaces/current/restore-jobs', [WorkspaceRestoreJobController::class, 'store']);
         Route::post('/workspaces/current/restore-jobs/{restoreJobPublicId}/approve', [WorkspaceRestoreJobController::class, 'approve']);
         Route::post('/workspaces/current/restore-jobs/{restoreJobPublicId}/reject', [WorkspaceRestoreJobController::class, 'reject']);
+        Route::post('/workspaces/current/managed-storage/terms/accept', [ManagedStorageConsentController::class, 'store']);
         Route::post('/workspaces/current/storage-targets', [StorageTargetController::class, 'store']);
         Route::put('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'update']);
         Route::delete('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'destroy']);

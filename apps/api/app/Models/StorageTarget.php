@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\StorageTargets\Enums\StorageTargetSource;
 use App\Domain\StorageTargets\Enums\StorageTargetProvider;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,7 @@ class StorageTarget extends Model
     protected $fillable = [
         'workspace_id',
         'name',
+        'source',
         'provider',
         'bucket',
         'region',
@@ -33,6 +35,7 @@ class StorageTarget extends Model
     protected function casts(): array
     {
         return [
+            'source' => StorageTargetSource::class,
             'provider' => StorageTargetProvider::class,
             'access_key' => 'encrypted',
             'secret_key' => 'encrypted',
@@ -48,5 +51,15 @@ class StorageTarget extends Model
     public function backupArtifacts(): HasMany
     {
         return $this->hasMany(BackupArtifact::class);
+    }
+
+    public function isPlatformManaged(): bool
+    {
+        return $this->source === StorageTargetSource::PlatformManaged;
+    }
+
+    public function isUserProvided(): bool
+    {
+        return $this->source === StorageTargetSource::UserProvided;
     }
 }

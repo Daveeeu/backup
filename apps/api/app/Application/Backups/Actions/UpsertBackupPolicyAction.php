@@ -3,6 +3,7 @@
 namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\Subscriptions\Services\WorkspaceEntitlementService;
 use App\Application\Subscriptions\Services\WorkspaceLimitEnforcer;
 use App\Models\BackupPolicy;
 use App\Models\User;
@@ -15,6 +16,7 @@ class UpsertBackupPolicyAction
     public function __construct(
         private readonly AuditLogService $auditLogService,
         private readonly WorkspaceLimitEnforcer $workspaceLimitEnforcer,
+        private readonly WorkspaceEntitlementService $entitlements,
     ) {}
 
     /**
@@ -34,6 +36,11 @@ class UpsertBackupPolicyAction
         return DB::transaction(function () use ($actor, $workspace, $attributes, $request, $backupPolicy): BackupPolicy {
             $isCreating = ! $backupPolicy->exists;
             $willBeActive = (bool) ($attributes['is_active'] ?? true);
+            $storageTarget = $workspace->storageTargets()->findOrFail((int) $attributes['storage_target_id']);
+
+            if ($storageTarget->isPlatformManaged()) {
+                $this->entitlements->ensureManagedStorageReady($workspace);
+            }
 
             $this->workspaceLimitEnforcer->ensureActiveBackupPolicySlotAvailable(
                 workspace: $workspace,
@@ -49,7 +56,7 @@ class UpsertBackupPolicyAction
                 'workspace_id' => $workspace->getKey(),
                 'agent_id' => (int) $attributes['agent_id'],
                 'database_connection_id' => (int) $attributes['database_connection_id'],
-                'storage_target_id' => (int) $attributes['storage_target_id'],
+                'storage_target_id' => $storageTarget->getKey(),
                 'name' => trim((string) $attributes['name']),
                 'backup_type' => $attributes['backup_type'],
                 'schedule_type' => $attributes['schedule_type'],
@@ -78,6 +85,7 @@ class UpsertBackupPolicyAction
                     'agent_public_id' => $backupPolicy->agent->public_id,
                     'schedule_type' => $backupPolicy->schedule_type->value,
                     'is_active' => $backupPolicy->is_active,
+                    'storage_source' => $storageTarget->source->value,
                 ],
                 request: $request,
             );

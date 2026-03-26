@@ -26,7 +26,8 @@ class StorageTargetPolicy
 
     public function update(User $user, StorageTarget $storageTarget): bool
     {
-        return $user->hasRoleAtLeast($storageTarget->workspace, WorkspaceRole::Operator);
+        return $user->hasRoleAtLeast($storageTarget->workspace, WorkspaceRole::Operator)
+            && $storageTarget->isUserProvided();
     }
 
     public function delete(User $user, StorageTarget $storageTarget): bool

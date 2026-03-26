@@ -58,6 +58,7 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
       MINIO_BUCKET_BACKUPS: ${MINIO_BUCKET_BACKUPS}
+      MINIO_BUCKET_MANAGED_BACKUPS: ${MINIO_BUCKET_MANAGED_BACKUPS}
     volumes:
       - ./infra/minio/create-buckets.sh:/bootstrap/create-buckets.sh:ro
 

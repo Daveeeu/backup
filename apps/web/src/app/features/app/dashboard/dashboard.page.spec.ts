@@ -16,6 +16,9 @@ describe('DashboardPageComponent', () => {
         currency: 'USD',
         price_monthly_amount: 0,
         is_free: true,
+        features: {
+          managed_storage_enabled: false,
+        },
         limits: {},
       },
       subscription: {
@@ -41,6 +44,28 @@ describe('DashboardPageComponent', () => {
         has_reached_limit: false,
         reached_metrics: [],
       },
+      enabled_features: [],
+      managed_storage: {
+        available: false,
+        configured: true,
+        ready: false,
+        quota_gb: 0,
+        quota_bytes: 0,
+        usage_bytes: 0,
+        remaining_bytes: 0,
+        usage_percentage: 0,
+        retention_limit_days: 7,
+        requires_terms_acceptance: false,
+        terms: {
+          version: '2026-03-managed-storage-v1',
+          document_uri: null,
+          accepted: false,
+          accepted_version: null,
+          accepted_at: null,
+          accepted_by: null,
+        },
+        target: null,
+      },
       upgrade: {
         billing_enabled: false,
         title: 'Upgrade placeholder',
@@ -62,6 +87,7 @@ describe('DashboardPageComponent', () => {
             error: signal(null).asReadonly(),
             plan: signal(summarySignal().plan).asReadonly(),
             limitState: signal(summarySignal().limit_state).asReadonly(),
+            managedStorage: signal(summarySignal().managed_storage).asReadonly(),
             usage: signal(summarySignal().usage).asReadonly(),
             refresh: async () => summarySignal(),
           },
@@ -76,6 +102,8 @@ describe('DashboardPageComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.querySelector('h2')?.textContent).toContain('Free-tier guardrails');
+    expect(compiled.querySelector('h2')?.textContent).toContain(
+      'Subscription-aware backup control plane',
+    );
   });
 });

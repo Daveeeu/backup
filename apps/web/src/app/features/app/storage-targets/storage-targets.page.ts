@@ -4,6 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import {
   getApiErrorMessage,
   getValidationErrors,
+  isWorkspaceFeatureConsentRequired,
+  isWorkspaceFeatureUnavailable,
   isWorkspaceLimitExceeded,
 } from '../../../core/http/api-error.utils';
 import { NotificationService } from '../../../core/notifications/notification.service';
@@ -33,6 +35,7 @@ export class StorageTargetsPageComponent implements OnInit {
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
+  protected readonly acceptingManagedStorage = signal(false);
   protected readonly testingId = signal<number | null>(null);
   protected readonly deletingId = signal<number | null>(null);
   protected readonly pageError = signal<string | null>(null);
@@ -63,6 +66,10 @@ export class StorageTargetsPageComponent implements OnInit {
     this.subscriptionSummary.metric('storage_targets'),
   );
   protected readonly plan = this.subscriptionSummary.plan;
+  protected readonly managedStorage = this.subscriptionSummary.managedStorage;
+  protected readonly userTargets = computed(() =>
+    this.items().filter((item) => !item.is_platform_managed),
+  );
   protected readonly canCreateNewTarget = computed(
     () => this.isEditing() || !(this.storageMetric()?.reached ?? false),
   );
@@ -101,7 +108,7 @@ export class StorageTargetsPageComponent implements OnInit {
       access_key: '',
       secret_key: '',
       prefix: '',
-      is_default: this.items().length === 0,
+      is_default: this.userTargets().length === 0,
     });
     this.form.markAsPristine();
     this.validationErrors.set({});
@@ -110,6 +117,10 @@ export class StorageTargetsPageComponent implements OnInit {
   }
 
   protected openEdit(storageTarget: StorageTarget): void {
+    if (!storageTarget.is_mutable) {
+      return;
+    }
+
     this.editingId.set(storageTarget.id);
     this.panelOpen.set(true);
     this.form.reset({
@@ -171,7 +182,11 @@ export class StorageTargetsPageComponent implements OnInit {
       this.openCreate();
       this.panelOpen.set(false);
     } catch (error) {
-      if (isWorkspaceLimitExceeded(error)) {
+      if (
+        isWorkspaceLimitExceeded(error) ||
+        isWorkspaceFeatureUnavailable(error) ||
+        isWorkspaceFeatureConsentRequired(error)
+      ) {
         await this.subscriptionSummary.refresh();
       }
 
@@ -185,6 +200,10 @@ export class StorageTargetsPageComponent implements OnInit {
   }
 
   protected async testTarget(storageTarget: StorageTarget): Promise<void> {
+    if (!storageTarget.is_mutable) {
+      return;
+    }
+
     this.testingId.set(storageTarget.id);
 
     try {
@@ -202,6 +221,10 @@ export class StorageTargetsPageComponent implements OnInit {
   }
 
   protected async deleteTarget(storageTarget: StorageTarget): Promise<void> {
+    if (!storageTarget.is_mutable) {
+      return;
+    }
+
     if (!globalThis.confirm(`Delete "${storageTarget.name}" from this workspace?`)) {
       return;
     }
@@ -253,6 +276,40 @@ export class StorageTargetsPageComponent implements OnInit {
     return provider === 'minio' ? 'MinIO' : 'Amazon S3';
   }
 
+  protected sourceLabel(storageTarget: StorageTarget): string {
+    return storageTarget.is_platform_managed ? 'Platform-managed' : 'User-provided';
+  }
+
+  protected async acceptManagedStorageTerms(): Promise<void> {
+    const termsVersion = this.managedStorage()?.terms.version;
+
+    if (!termsVersion) {
+      return;
+    }
+
+    this.acceptingManagedStorage.set(true);
+
+    try {
+      await firstValueFrom(this.api.acceptManagedStorageTerms(termsVersion));
+      this.notifications.success(
+        'Managed storage enabled',
+        'The workspace can now target platform-managed backup storage.',
+      );
+      await Promise.all([this.loadStorageTargets(), this.subscriptionSummary.refresh()]);
+    } catch (error) {
+      if (isWorkspaceFeatureUnavailable(error) || isWorkspaceFeatureConsentRequired(error)) {
+        await this.subscriptionSummary.refresh();
+      }
+
+      this.notifications.danger(
+        'Managed storage unavailable',
+        getApiErrorMessage(error, 'The managed storage terms could not be accepted right now.'),
+      );
+    } finally {
+      this.acceptingManagedStorage.set(false);
+    }
+  }
+
   protected isTesting(storageTargetId: number): boolean {
     return this.testingId() === storageTargetId;
   }
@@ -266,10 +323,64 @@ export class StorageTargetsPageComponent implements OnInit {
     const planName = this.plan()?.name ?? 'Free';
 
     if (!metric?.limit) {
-      return `${planName} workspace capacity for storage targets is currently unavailable.`;
+      return `${planName} workspace capacity for user-provided storage targets is currently unavailable.`;
     }
 
-    return `${planName} allows up to ${metric.limit} storage targets per workspace. Delete an unused target or wait for upgrades to unlock more capacity.`;
+    return `${planName} allows up to ${metric.limit} user-provided storage targets per workspace. Delete an unused destination or wait for upgrades to unlock more capacity.`;
+  }
+
+  protected managedStorageHeadline(): string {
+    const managed = this.managedStorage();
+
+    if (!managed?.available) {
+      return 'Platform-managed storage is locked on this plan.';
+    }
+
+    if (managed.ready) {
+      return 'Platform-managed storage is active for this workspace.';
+    }
+
+    return 'Platform-managed storage is available after terms acceptance.';
+  }
+
+  protected managedStorageDescription(): string {
+    const managed = this.managedStorage();
+
+    if (!managed?.available) {
+      return 'Upgrade placeholders stay non-billable for now, but the backend already gates platform-managed storage behind eligible subscription plans.';
+    }
+
+    if (managed.ready) {
+      return 'Backups can land directly in the platform-managed object tier with quota and retention enforcement, while the Laravel API still stores metadata only.';
+    }
+
+    return 'Before the workspace can store data on platform-managed infrastructure, an admin must accept the current managed storage terms and retention constraints.';
+  }
+
+  protected managedStorageQuotaLabel(): string {
+    const managed = this.managedStorage();
+
+    if (!managed?.quota_bytes) {
+      return 'Quota unavailable';
+    }
+
+    return `${this.formatBytes(managed.usage_bytes)} / ${this.formatBytes(managed.quota_bytes)}`;
+  }
+
+  protected formatBytes(value: number): string {
+    if (value >= 1024 * 1024 * 1024) {
+      return `${(value / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+    }
+
+    if (value >= 1024 * 1024) {
+      return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    if (value >= 1024) {
+      return `${(value / 1024).toFixed(1)} KB`;
+    }
+
+    return `${value} B`;
   }
 
   private async loadStorageTargets(): Promise<void> {
@@ -278,7 +389,15 @@ export class StorageTargetsPageComponent implements OnInit {
 
     try {
       const response = await firstValueFrom(this.api.listStorageTargets());
-      this.items.set(response.data.storage_targets);
+      this.items.set(
+        [...response.data.storage_targets].sort((left, right) => {
+          if (left.is_platform_managed === right.is_platform_managed) {
+            return right.id - left.id;
+          }
+
+          return left.is_platform_managed ? -1 : 1;
+        }),
+      );
     } catch (error) {
       this.pageError.set(
         getApiErrorMessage(error, 'Storage targets could not be loaded for the current workspace.'),

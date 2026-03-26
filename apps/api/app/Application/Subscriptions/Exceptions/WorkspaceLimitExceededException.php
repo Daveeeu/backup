@@ -16,6 +16,7 @@ class WorkspaceLimitExceededException extends RuntimeException
         private readonly string $planCode,
         private readonly ?string $field = null,
         ?string $message = null,
+        private readonly array $extraMeta = [],
     ) {
         parent::__construct($message ?? $this->defaultMessage());
     }
@@ -42,7 +43,7 @@ class WorkspaceLimitExceededException extends RuntimeException
      */
     public function meta(): array
     {
-        return [
+        return array_merge([
             'code' => 'workspace_limit_exceeded',
             'plan_code' => $this->planCode,
             'metric' => $this->metric->value,
@@ -51,7 +52,7 @@ class WorkspaceLimitExceededException extends RuntimeException
             'current' => $this->current,
             'requested' => $this->requested,
             'upgrade_required' => true,
-        ];
+        ], $this->extraMeta);
     }
 
     private function defaultMessage(): string
@@ -66,6 +67,15 @@ class WorkspaceLimitExceededException extends RuntimeException
                 $planName,
                 $this->limit,
                 $this->requested,
+            );
+        }
+
+        if ($this->metric === PlanLimitKey::ManagedStorageQuotaGb && $this->limit !== null) {
+            return sprintf(
+                'The %s plan includes up to %d GB of platform-managed storage. This workspace already uses %d GB.',
+                $planName,
+                $this->limit,
+                $this->current,
             );
         }
 

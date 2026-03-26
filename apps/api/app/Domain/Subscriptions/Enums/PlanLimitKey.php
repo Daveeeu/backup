@@ -9,6 +9,7 @@ enum PlanLimitKey: string
     case StorageTargets = 'storage_targets';
     case ActiveBackupPolicies = 'active_backup_policies';
     case ArtifactRetentionDays = 'artifact_retention_days';
+    case ManagedStorageQuotaGb = 'managed_storage_quota_gb';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum PlanLimitKey: string
             self::StorageTargets => 'Storage targets',
             self::ActiveBackupPolicies => 'Active backup policies',
             self::ArtifactRetentionDays => 'Artifact retention days',
+            self::ManagedStorageQuotaGb => 'Managed storage quota',
         };
     }
 
@@ -29,6 +31,7 @@ enum PlanLimitKey: string
             self::StorageTargets => 'User-managed S3 or MinIO compatible destinations.',
             self::ActiveBackupPolicies => 'Enabled backup policies that can actively dispatch new jobs.',
             self::ArtifactRetentionDays => 'Maximum retention period allowed for backup artifact policies.',
+            self::ManagedStorageQuotaGb => 'Capacity reserved for platform-managed backup storage.',
         };
     }
 
@@ -36,8 +39,14 @@ enum PlanLimitKey: string
     {
         return match ($this) {
             self::ArtifactRetentionDays => 'days',
+            self::ManagedStorageQuotaGb => 'gb',
             default => 'count',
         };
+    }
+
+    public function includeInUsageSummary(): bool
+    {
+        return $this !== self::ManagedStorageQuotaGb;
     }
 
     /**
@@ -46,11 +55,12 @@ enum PlanLimitKey: string
     public function legacyKeys(): array
     {
         return match ($this) {
-            self::DatabaseConnections,
-            self::StorageTargets,
-            self::ActiveBackupPolicies => ['backup_sources'],
-            self::ArtifactRetentionDays => ['retention_days'],
-            default => [],
+            self::Agents => ['max_agents'],
+            self::DatabaseConnections => ['max_database_connections', 'backup_sources'],
+            self::StorageTargets => ['max_storage_targets', 'backup_sources'],
+            self::ActiveBackupPolicies => ['max_active_backup_policies', 'backup_sources'],
+            self::ArtifactRetentionDays => ['max_retention_days', 'retention_days'],
+            self::ManagedStorageQuotaGb => ['managed_storage_quota'],
         };
     }
 }

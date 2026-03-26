@@ -37,6 +37,17 @@ export class DashboardPageComponent implements OnInit {
   protected readonly summaryError = this.subscriptionSummary.error;
   protected readonly plan = this.subscriptionSummary.plan;
   protected readonly limitState = this.subscriptionSummary.limitState;
+  protected readonly managedStorage = this.subscriptionSummary.managedStorage;
+  protected readonly planPriceLabel = computed(() => this.formatPrice());
+  protected readonly managedStorageUsageLabel = computed(() => {
+    const managed = this.managedStorage();
+
+    if (!managed?.quota_bytes) {
+      return 'Managed storage is not allocated on this workspace.';
+    }
+
+    return `${this.formatBytes(managed.usage_bytes)} / ${this.formatBytes(managed.quota_bytes)}`;
+  });
   protected readonly usageCards = computed<UsageCard[]>(() =>
     this.subscriptionSummary.usage().map((metric) => ({
       ...metric,
@@ -63,9 +74,12 @@ export class DashboardPageComponent implements OnInit {
         ready: (metrics.get('database_connections')?.current ?? 0) > 0,
       },
       {
-        label: 'Attach user-owned storage',
-        detail: 'Artifacts should land directly in S3 or MinIO storage that the customer controls.',
-        ready: (metrics.get('storage_targets')?.current ?? 0) > 0,
+        label: 'Attach artifact storage',
+        detail:
+          'Use either a customer-owned bucket or the platform-managed storage tier before dispatching backups.',
+        ready:
+          (metrics.get('storage_targets')?.current ?? 0) > 0 ||
+          (this.managedStorage()?.ready ?? false),
       },
       {
         label: 'Activate a guarded backup policy',
@@ -114,5 +128,37 @@ export class DashboardPageComponent implements OnInit {
     }
 
     return `${metric.remaining ?? 0} ${metric.unit === 'days' ? 'days' : 'slots'} remaining before the free limit.`;
+  }
+
+  protected formatBytes(value: number): string {
+    if (value >= 1024 * 1024 * 1024) {
+      return `${(value / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+    }
+
+    if (value >= 1024 * 1024) {
+      return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    if (value >= 1024) {
+      return `${(value / 1024).toFixed(1)} KB`;
+    }
+
+    return `${value} B`;
+  }
+
+  private formatPrice(): string {
+    const plan = this.plan();
+    const amount = plan?.price_monthly_amount ?? 0;
+    const currency = plan?.currency ?? 'USD';
+
+    if (amount === 0) {
+      return '$0';
+    }
+
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    }).format(amount / 100);
   }
 }

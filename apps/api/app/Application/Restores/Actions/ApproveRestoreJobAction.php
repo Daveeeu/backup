@@ -3,6 +3,7 @@
 namespace App\Application\Restores\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\StorageTargets\Support\StorageTargetPayloadFactory;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Domain\Backups\Enums\BackupJobType;
 use App\Domain\Restores\Enums\RestoreJobStatus;
@@ -18,6 +19,7 @@ class ApproveRestoreJobAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly StorageTargetPayloadFactory $storageTargetPayloadFactory,
     ) {}
 
     /**
@@ -70,17 +72,7 @@ class ApproveRestoreJobAction
                         'encryption_version' => $restoreJob->artifact->encryption_version,
                         'metadata' => $restoreJob->artifact->metadata,
                     ],
-                    'storage_target' => [
-                        'id' => $restoreJob->artifact->storageTarget->getKey(),
-                        'name' => $restoreJob->artifact->storageTarget->name,
-                        'provider' => $restoreJob->artifact->storageTarget->provider->value,
-                        'bucket' => $restoreJob->artifact->storageTarget->bucket,
-                        'region' => $restoreJob->artifact->storageTarget->region,
-                        'endpoint' => $restoreJob->artifact->storageTarget->endpoint,
-                        'access_key' => $restoreJob->artifact->storageTarget->access_key,
-                        'secret_key' => $restoreJob->artifact->storageTarget->secret_key,
-                        'prefix' => $restoreJob->artifact->storageTarget->prefix,
-                    ],
+                    'storage_target' => $this->storageTargetPayloadFactory->forStorageTarget($restoreJob->artifact->storageTarget),
                     'restore_target' => [
                         'id' => $restoreJob->target->public_id,
                         'name' => $restoreJob->target->name,

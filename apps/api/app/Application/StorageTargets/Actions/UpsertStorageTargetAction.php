@@ -4,6 +4,7 @@ namespace App\Application\StorageTargets\Actions;
 
 use App\Application\Audit\AuditLogService;
 use App\Application\Subscriptions\Services\WorkspaceLimitEnforcer;
+use App\Domain\StorageTargets\Enums\StorageTargetSource;
 use App\Models\StorageTarget;
 use App\Models\User;
 use App\Models\Workspace;
@@ -39,13 +40,14 @@ class UpsertStorageTargetAction
                 $this->workspaceLimitEnforcer->ensureStorageTargetSlotAvailable($workspace);
             }
 
-            if ($isCreating && ! $workspace->storageTargets()->exists()) {
+            if ($isCreating && ! $workspace->storageTargets()->where('source', StorageTargetSource::UserProvided->value)->exists()) {
                 $isDefault = true;
             }
 
             $storageTarget->fill([
                 'workspace_id' => $workspace->getKey(),
                 'name' => trim((string) $attributes['name']),
+                'source' => StorageTargetSource::UserProvided,
                 'provider' => $attributes['provider'],
                 'bucket' => trim((string) $attributes['bucket']),
                 'region' => trim((string) $attributes['region']),
@@ -79,6 +81,7 @@ class UpsertStorageTargetAction
                 auditable: $storageTarget,
                 metadata: [
                     'storage_target_id' => $storageTarget->getKey(),
+                    'source' => $storageTarget->source->value,
                     'provider' => $storageTarget->provider->value,
                     'bucket' => $storageTarget->bucket,
                     'is_default' => $storageTarget->is_default,

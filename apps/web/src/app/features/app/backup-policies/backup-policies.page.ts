@@ -6,6 +6,8 @@ import { firstValueFrom, startWith } from 'rxjs';
 import {
   getApiErrorMessage,
   getValidationErrors,
+  isWorkspaceFeatureConsentRequired,
+  isWorkspaceFeatureUnavailable,
   isWorkspaceLimitExceeded,
 } from '../../../core/http/api-error.utils';
 import { NotificationService } from '../../../core/notifications/notification.service';
@@ -111,6 +113,12 @@ export class BackupPoliciesPageComponent implements OnInit {
     ),
     { initialValue: this.form.controls.retention_days.getRawValue() },
   );
+  private readonly storageTargetId = toSignal(
+    this.form.controls.storage_target_id.valueChanges.pipe(
+      startWith(this.form.controls.storage_target_id.getRawValue()),
+    ),
+    { initialValue: this.form.controls.storage_target_id.getRawValue() },
+  );
 
   protected readonly requiresCron = computed(() => this.scheduleType() === 'cron');
   protected readonly isEditing = computed(() => this.editingId() !== null);
@@ -145,7 +153,11 @@ export class BackupPoliciesPageComponent implements OnInit {
     this.subscriptionSummary.metric('artifact_retention_days'),
   );
   protected readonly plan = this.subscriptionSummary.plan;
+  protected readonly managedStorage = this.subscriptionSummary.managedStorage;
   protected readonly retentionLimit = computed(() => this.retentionMetric()?.limit ?? 3650);
+  protected readonly selectedStorageTarget = computed(
+    () => this.storageTargets().find((target) => target.id === this.storageTargetId()) ?? null,
+  );
   protected readonly activePolicyCreateBlocked = computed(() => {
     const metric = this.activePolicyMetric();
 
@@ -158,6 +170,15 @@ export class BackupPoliciesPageComponent implements OnInit {
   protected readonly retentionLimitExceeded = computed(
     () => Number(this.retentionDays()) > this.retentionLimit(),
   );
+  protected readonly managedStorageSelectionBlocked = computed(() => {
+    const target = this.selectedStorageTarget();
+
+    if (!target?.is_platform_managed) {
+      return false;
+    }
+
+    return !(this.managedStorage()?.ready ?? false);
+  });
 
   constructor() {
     this.form.controls.schedule_type.valueChanges
@@ -244,6 +265,14 @@ export class BackupPoliciesPageComponent implements OnInit {
       return;
     }
 
+    if (this.managedStorageSelectionBlocked()) {
+      this.formError.set(this.managedStoragePolicyMessage());
+      this.validationErrors.set({
+        storage_target_id: [this.managedStoragePolicyMessage()],
+      });
+      return;
+    }
+
     this.saving.set(true);
     this.formError.set(null);
     this.validationErrors.set({});
@@ -269,7 +298,11 @@ export class BackupPoliciesPageComponent implements OnInit {
       this.openCreate();
       this.panelOpen.set(false);
     } catch (error) {
-      if (isWorkspaceLimitExceeded(error)) {
+      if (
+        isWorkspaceLimitExceeded(error) ||
+        isWorkspaceFeatureUnavailable(error) ||
+        isWorkspaceFeatureConsentRequired(error)
+      ) {
         await this.subscriptionSummary.refresh();
       }
 
@@ -380,6 +413,12 @@ export class BackupPoliciesPageComponent implements OnInit {
     return this.storageTargets().find((item) => item.id === storageTargetId)?.name ?? 'Unknown';
   }
 
+  protected storageOptionLabel(target: StorageTarget): string {
+    const source = target.is_platform_managed ? 'platform-managed' : 'user-provided';
+
+    return `${target.name} · ${target.provider} · ${source}`;
+  }
+
   protected policyStateTone(policy: BackupPolicy): 'success' | 'warning' {
     return policy.is_active ? 'success' : 'warning';
   }
@@ -465,6 +504,20 @@ export class BackupPoliciesPageComponent implements OnInit {
 
   protected retentionLimitMessage(): string {
     return `${this.plan()?.name ?? 'Free'} allows backup retention up to ${this.retentionLimit()} days.`;
+  }
+
+  protected managedStoragePolicyMessage(): string {
+    const managed = this.managedStorage();
+
+    if (managed === null || !managed.available) {
+      return 'Platform-managed storage is not available on the current workspace plan.';
+    }
+
+    if (managed.requires_terms_acceptance) {
+      return 'Accept the current managed storage terms before assigning backup policies to the platform-managed destination.';
+    }
+
+    return 'Platform-managed storage is not ready for new policies right now.';
   }
 
   private async loadPage(): Promise<void> {

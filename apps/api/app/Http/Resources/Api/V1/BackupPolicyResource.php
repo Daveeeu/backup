@@ -43,6 +43,8 @@ class BackupPolicyResource extends JsonResource
             'storage_target' => $this->whenLoaded('storageTarget', fn () => [
                 'id' => $policy->storageTarget->getKey(),
                 'name' => $policy->storageTarget->name,
+                'source' => $policy->storageTarget->source->value,
+                'is_platform_managed' => $policy->storageTarget->isPlatformManaged(),
                 'provider' => $policy->storageTarget->provider->value,
                 'bucket' => $policy->storageTarget->bucket,
                 'prefix' => $policy->storageTarget->prefix,

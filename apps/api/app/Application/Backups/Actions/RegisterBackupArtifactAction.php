@@ -3,18 +3,29 @@
 namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\StorageTargets\Support\PlatformManagedStorageService;
+use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
+use App\Application\Subscriptions\Services\WorkspaceEntitlementService;
+use App\Application\Subscriptions\Services\WorkspaceUsageService;
 use App\Domain\Backups\Enums\BackupJobStatus;
+use App\Domain\StorageTargets\Enums\StorageTargetSource;
 use App\Models\Agent;
 use App\Models\BackupArtifact;
 use App\Models\BackupJob;
+use App\Models\StorageTarget;
+use App\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Throwable;
 
 class RegisterBackupArtifactAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly WorkspaceEntitlementService $entitlements,
+        private readonly WorkspaceUsageService $usageService,
+        private readonly PlatformManagedStorageService $platformManagedStorage,
     ) {}
 
     /**
@@ -27,12 +38,39 @@ class RegisterBackupArtifactAction
         }
 
         return DB::transaction(function () use ($agent, $job, $attributes): BackupArtifact {
+            $storageTarget = $this->resolveStorageTarget($job);
+            $storageSource = $storageTarget?->source
+                ?? StorageTargetSource::tryFrom((string) data_get($job->payload, 'storage_target.source'))
+                ?? StorageTargetSource::UserProvided;
             $artifact = BackupArtifact::query()->firstOrNew([
                 'backup_job_id' => $job->getKey(),
                 'storage_path' => trim((string) $attributes['storage_path']),
             ]);
 
             $isCreating = ! $artifact->exists;
+            $retentionExpiresAt = $artifact->retention_expires_at;
+
+            if ($storageSource === StorageTargetSource::PlatformManaged) {
+                $workspace = Workspace::query()->findOrFail($job->workspace_id);
+                $workspace = $this->entitlements->lockWorkspace($workspace);
+                $this->entitlements->ensureManagedStorageReady($workspace);
+
+                $currentBytes = $this->usageService->managedStorageUsageBytes($workspace, [
+                    'except_backup_artifact_id' => $artifact->exists ? $artifact->getKey() : null,
+                ]);
+                $requestedBytes = $currentBytes + (int) $attributes['size_bytes'];
+
+                try {
+                    $this->entitlements->ensureManagedStorageQuotaAvailable($workspace, $requestedBytes, $currentBytes);
+                } catch (WorkspaceLimitExceededException $exception) {
+                    $this->cleanupManagedUpload((string) $attributes['storage_path']);
+
+                    throw $exception;
+                }
+
+                $retentionDays = max((int) data_get($job->payload, 'policy.retention_days', 0), 1);
+                $retentionExpiresAt = now()->addDays($retentionDays);
+            }
 
             $artifact->fill([
                 'public_id' => $artifact->public_id ?: (string) Str::ulid(),
@@ -40,8 +78,9 @@ class RegisterBackupArtifactAction
                 'backup_job_id' => $job->getKey(),
                 'backup_policy_id' => $job->backup_policy_id,
                 'agent_id' => $agent->getKey(),
-                'storage_target_id' => data_get($job->payload, 'storage_target.id'),
+                'storage_target_id' => $storageTarget?->getKey(),
                 'name' => trim((string) $attributes['name']),
+                'storage_source' => $storageSource->value,
                 'storage_provider' => trim((string) $attributes['storage_provider']),
                 'storage_bucket' => trim((string) $attributes['storage_bucket']),
                 'storage_region' => $this->nullableTrim($attributes['storage_region'] ?? null),
@@ -54,6 +93,8 @@ class RegisterBackupArtifactAction
                 'encryption_version' => $this->nullableTrim($attributes['encryption_version'] ?? null),
                 'metadata' => $attributes['metadata'] ?? $artifact->metadata,
                 'uploaded_at' => $attributes['uploaded_at'] ?? now(),
+                'retention_expires_at' => $retentionExpiresAt,
+                'deletion_reason' => null,
             ]);
 
             $artifact->save();
@@ -68,6 +109,7 @@ class RegisterBackupArtifactAction
                 metadata: [
                     'job_public_id' => $job->public_id,
                     'artifact_public_id' => $artifact->public_id,
+                    'storage_source' => $artifact->storage_source,
                     'storage_path' => $artifact->storage_path,
                     'size_bytes' => $artifact->size_bytes,
                     'agent_public_id' => $agent->public_id,
@@ -87,5 +129,25 @@ class RegisterBackupArtifactAction
         $value = trim($value);
 
         return $value !== '' ? $value : null;
+    }
+
+    private function resolveStorageTarget(BackupJob $job): ?StorageTarget
+    {
+        $storageTargetId = (int) data_get($job->payload, 'storage_target.id', 0);
+
+        if ($storageTargetId <= 0) {
+            return null;
+        }
+
+        return StorageTarget::query()->find($storageTargetId);
+    }
+
+    private function cleanupManagedUpload(string $storagePath): void
+    {
+        try {
+            $this->platformManagedStorage->deleteObject($storagePath);
+        } catch (Throwable $throwable) {
+            report($throwable);
+        }
     }
 }

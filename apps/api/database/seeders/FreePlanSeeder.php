@@ -9,19 +9,25 @@ class FreePlanSeeder extends Seeder
 {
     public function run(): void
     {
-        $plan = config('subscriptions.plans.free', []);
+        $plans = config('subscriptions.plans', []);
+        $sortOrder = 10;
 
-        Plan::query()->updateOrCreate(
-            ['code' => Plan::CODE_FREE],
-            [
-                'name' => $plan['name'] ?? 'Free',
-                'description' => $plan['description'] ?? 'Starter workspace plan for onboarding and low-volume usage.',
-                'currency' => $plan['currency'] ?? 'USD',
-                'price_monthly_amount' => $plan['price_monthly_amount'] ?? 0,
-                'limits' => $plan['limits'] ?? [],
-                'is_active' => true,
-                'sort_order' => 10,
-            ],
-        );
+        foreach ($plans as $code => $plan) {
+            Plan::query()->updateOrCreate(
+                ['code' => (string) $code],
+                [
+                    'name' => $plan['name'] ?? ucfirst((string) $code),
+                    'description' => $plan['description'] ?? null,
+                    'currency' => $plan['currency'] ?? 'USD',
+                    'price_monthly_amount' => $plan['price_monthly_amount'] ?? 0,
+                    'features' => $plan['features'] ?? [],
+                    'limits' => $plan['limits'] ?? [],
+                    'is_active' => true,
+                    'sort_order' => $sortOrder,
+                ],
+            );
+
+            $sortOrder += 10;
+        }
     }
 }

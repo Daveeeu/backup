@@ -2,10 +2,11 @@
   <section class="resource-hero">
     <app-ui-panel variant="strong" padding="lg">
       <p class="eyebrow">Workspace storage</p>
-      <h2>User-owned artifact destinations for backup snapshots.</h2>
+      <h2>Blend customer-owned buckets with plan-gated managed storage.</h2>
       <p class="hero-copy">
-        Keep the SaaS control plane lightweight by pushing artifacts into the customer's own S3 or
-        MinIO-compatible bucket, while preserving workspace-scoped metadata and auditability.
+        Keep the control plane lightweight by sending artifacts either into the customer's own S3
+        or MinIO bucket, or into the platform-managed storage tier when the workspace entitlement,
+        quota and legal consent are all in place.
       </p>
     </app-ui-panel>
 
@@ -14,15 +15,15 @@
       <div class="hero-list">
         <div class="hero-list-item">
           <span class="hero-dot"></span>
-          <p>Encrypted access credentials at rest</p>
+          <p>User-provided storage stays available for every workspace</p>
         </div>
         <div class="hero-list-item">
           <span class="hero-dot"></span>
-          <p>Workspace-scoped default destination support</p>
+          <p>Platform-managed storage is entitlement, consent and quota aware</p>
         </div>
         <div class="hero-list-item">
           <span class="hero-dot"></span>
-          <p>On-demand connectivity verification before rollout</p>
+          <p>Artifacts still bypass the Laravel API and land directly in object storage</p>
         </div>
       </div>
     </app-ui-panel>
@@ -46,17 +47,93 @@
           </app-ui-button>
         </div>
 
+        @if (managedStorage(); as managed) {
+          <div
+            class="managed-storage-panel"
+            [class.locked]="!managed.available"
+            [class.attention]="managed.available && !managed.ready"
+          >
+            <div class="section-head compact-head">
+              <div>
+                <p class="eyebrow">Platform-managed storage</p>
+                <h4>{{ managedStorageHeadline() }}</h4>
+              </div>
+              <span class="limit-pill">
+                {{
+                  managed.ready
+                    ? 'Enabled'
+                    : managed.available
+                      ? 'Consent required'
+                      : 'Paid plans only'
+                }}
+              </span>
+            </div>
+
+            <p>{{ managedStorageDescription() }}</p>
+
+            @if (managed.quota_bytes !== null) {
+              <div class="progress-track">
+                <span class="progress-fill" [style.width.%]="managed.usage_percentage ?? 0"></span>
+              </div>
+              <p class="quota-copy">{{ managedStorageQuotaLabel() }}</p>
+            }
+
+            <div class="managed-meta-grid">
+              <div>
+                <span class="detail-label">Retention cap</span>
+                <span class="detail-value">
+                  {{
+                    managed.retention_limit_days !== null
+                      ? managed.retention_limit_days + ' days'
+                      : 'Plan default'
+                  }}
+                </span>
+              </div>
+              <div>
+                <span class="detail-label">Terms version</span>
+                <span class="detail-value">{{ managed.terms.version }}</span>
+              </div>
+            </div>
+
+            @if (managed.target) {
+              <div class="managed-target-inline">
+                <span class="tiny-pill available">Provisioned target</span>
+                <span>{{ managed.target.bucket }} / {{ managed.target.prefix || 'root' }}</span>
+              </div>
+            }
+
+            <div class="managed-actions">
+              @if (managed.available && managed.requires_terms_acceptance) {
+                <app-ui-button [loading]="acceptingManagedStorage()" (click)="acceptManagedStorageTerms()">
+                  Accept terms and enable
+                </app-ui-button>
+              }
+
+              @if (managed.terms.document_uri) {
+                <a
+                  class="inline-link"
+                  [href]="managed.terms.document_uri"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Review managed storage terms
+                </a>
+              }
+            </div>
+          </div>
+        }
+
         @if (storageMetric(); as metric) {
           <div class="limit-banner" [class.limit]="metric.reached">
             <div>
               <p class="eyebrow">Plan guardrail</p>
-              <h4>{{ metric.current }} / {{ metric.limit ?? 'Unlimited' }} storage targets used</h4>
+              <h4>{{ metric.current }} / {{ metric.limit ?? 'Unlimited' }} user-owned targets used</h4>
               <p>
                 {{
                   metric.reached
                     ? storageLimitMessage()
                     : (metric.remaining ?? 0) +
-                      ' storage slot(s) remain on the ' +
+                      ' user-owned storage slot(s) remain on the ' +
                       (plan()?.name ?? 'Free') +
                       ' plan.'
                 }}
@@ -95,10 +172,10 @@
         } @else if (items().length === 0) {
           <div class="empty-card">
             <p class="eyebrow">Empty state</p>
-            <h4>No storage targets yet.</h4>
+            <h4>No storage destinations yet.</h4>
             <p>
-              Add the first user-owned bucket destination to prepare artifact upload paths for
-              future backup jobs.
+              Add the first user-owned bucket destination or unlock platform-managed storage to
+              prepare artifact upload paths for future backup jobs.
             </p>
             <app-ui-button [disabled]="!canCreateNewTarget()" (click)="openCreate()">
               Create first target
@@ -115,6 +192,9 @@
                       @if (item.is_default) {
                         <span class="badge badge-primary">Default</span>
                       }
+                      <span class="badge" [class.badge-primary]="item.is_platform_managed">
+                        {{ sourceLabel(item) }}
+                      </span>
                     </div>
                     <p class="card-subtitle">
                       {{ providerLabel(item.provider) }} · {{ item.bucket }}
@@ -138,31 +218,45 @@
                 </div>
 
                 <div class="capability-row">
-                  <span class="tiny-pill" [class.available]="item.has_access_key"
-                    >Access key stored</span
-                  >
-                  <span class="tiny-pill" [class.available]="item.has_secret_key"
-                    >Secret key stored</span
-                  >
+                  @if (item.is_platform_managed) {
+                    <span class="tiny-pill available">Platform credentials injected at runtime</span>
+                    <span class="tiny-pill available">Quota and retention enforced</span>
+                  } @else {
+                    <span class="tiny-pill" [class.available]="item.has_access_key"
+                      >Access key stored</span
+                    >
+                    <span class="tiny-pill" [class.available]="item.has_secret_key"
+                      >Secret key stored</span
+                    >
+                  }
                 </div>
 
-                <div class="action-row">
-                  <app-ui-button
-                    variant="ghost"
-                    [loading]="isTesting(item.id)"
-                    (click)="testTarget(item)"
-                  >
-                    Test connection
-                  </app-ui-button>
-                  <app-ui-button variant="secondary" (click)="openEdit(item)"> Edit </app-ui-button>
-                  <app-ui-button
-                    variant="danger"
-                    [loading]="isDeleting(item.id)"
-                    (click)="deleteTarget(item)"
-                  >
-                    Delete
-                  </app-ui-button>
-                </div>
+                @if (item.is_mutable) {
+                  <div class="action-row">
+                    <app-ui-button
+                      variant="ghost"
+                      [loading]="isTesting(item.id)"
+                      (click)="testTarget(item)"
+                    >
+                      Test connection
+                    </app-ui-button>
+                    <app-ui-button variant="secondary" (click)="openEdit(item)">
+                      Edit
+                    </app-ui-button>
+                    <app-ui-button
+                      variant="danger"
+                      [loading]="isDeleting(item.id)"
+                      (click)="deleteTarget(item)"
+                    >
+                      Delete
+                    </app-ui-button>
+                  </div>
+                } @else {
+                  <p class="managed-note">
+                    Managed destinations are provisioned from the subscription settings and cannot
+                    be edited or deleted here.
+                  </p>
+                }
               </article>
             }
           </div>
@@ -180,7 +274,7 @@
                 {{
                   isEditing()
                     ? selectedTarget()?.name || 'Update storage target'
-                    : 'New storage target'
+                    : 'New user-owned storage target'
                 }}
               </h3>
             </div>
@@ -194,7 +288,7 @@
             @if (!isEditing() && storageMetric()?.reached) {
               <div class="guardrail-card">
                 <p class="eyebrow">Limit reached</p>
-                <h4>New storage targets are blocked on the free plan.</h4>
+                <h4>New user-owned storage targets are blocked on this plan.</h4>
                 <p>{{ storageLimitMessage() }}</p>
               </div>
             }

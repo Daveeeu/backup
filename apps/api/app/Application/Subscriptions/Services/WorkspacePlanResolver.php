@@ -3,6 +3,7 @@
 namespace App\Application\Subscriptions\Services;
 
 use App\Domain\Subscriptions\Enums\PlanLimitKey;
+use App\Domain\Subscriptions\Enums\PlanFeatureKey;
 use App\Models\Plan;
 use App\Models\Workspace;
 use App\Models\WorkspaceSubscription;
@@ -54,6 +55,13 @@ class WorkspacePlanResolver
         return max(0, (int) $value);
     }
 
+    public function resolveFeature(Plan $plan, PlanFeatureKey $feature): bool
+    {
+        $features = $this->normalizedFeatures($plan);
+
+        return (bool) ($features[$feature->value] ?? false);
+    }
+
     /**
      * @return array<string, int|string|null>
      */
@@ -77,5 +85,23 @@ class WorkspacePlanResolver
         }
 
         return $limits;
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    public function normalizedFeatures(Plan $plan): array
+    {
+        $configuredFeatures = config(sprintf('subscriptions.plans.%s.features', $plan->code), []);
+        $persistedFeatures = is_array($plan->features) ? $plan->features : [];
+        $features = array_merge($configuredFeatures, $persistedFeatures);
+
+        $normalized = [];
+
+        foreach (PlanFeatureKey::cases() as $feature) {
+            $normalized[$feature->value] = (bool) ($features[$feature->value] ?? false);
+        }
+
+        return $normalized;
     }
 }

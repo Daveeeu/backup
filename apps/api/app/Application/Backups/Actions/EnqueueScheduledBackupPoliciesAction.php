@@ -5,6 +5,7 @@ namespace App\Application\Backups\Actions;
 use App\Domain\Backups\Enums\BackupPolicyScheduleType;
 use App\Models\BackupPolicy;
 use Cron\CronExpression;
+use Throwable;
 
 class EnqueueScheduledBackupPoliciesAction
 {
@@ -37,7 +38,11 @@ class EnqueueScheduledBackupPoliciesAction
                     return;
                 }
 
-                $this->createBackupJob->scheduled($policy);
+                try {
+                    $this->createBackupJob->scheduled($policy);
+                } catch (Throwable $throwable) {
+                    report($throwable);
+                }
             });
     }
 }

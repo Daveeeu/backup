@@ -3,6 +3,8 @@
 namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\StorageTargets\Support\StorageTargetPayloadFactory;
+use App\Application\Subscriptions\Services\WorkspaceEntitlementService;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Domain\Backups\Enums\BackupJobType;
 use App\Models\BackupJob;
@@ -16,6 +18,8 @@ class CreateBackupJobAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly StorageTargetPayloadFactory $storageTargetPayloadFactory,
+        private readonly WorkspaceEntitlementService $entitlements,
     ) {}
 
     public function manual(BackupPolicy $policy, User $actor, Request $request): BackupJob
@@ -49,6 +53,11 @@ class CreateBackupJobAction
     ): BackupJob {
         return DB::transaction(function () use ($policy, $jobType, $actor, $request, $event): BackupJob {
             $policy->loadMissing(['agent', 'databaseConnection', 'storageTarget', 'workspace']);
+            $storageTarget = $policy->storageTarget;
+
+            if ($storageTarget->isPlatformManaged()) {
+                $this->entitlements->ensureManagedStorageReady($policy->workspace);
+            }
 
             $job = BackupJob::query()->create([
                 'public_id' => (string) Str::ulid(),
@@ -78,17 +87,7 @@ class CreateBackupJobAction
                         'password' => $policy->databaseConnection->password,
                         'ssl_mode' => $policy->databaseConnection->ssl_mode,
                     ],
-                    'storage_target' => [
-                        'id' => $policy->storageTarget->getKey(),
-                        'name' => $policy->storageTarget->name,
-                        'provider' => $policy->storageTarget->provider->value,
-                        'bucket' => $policy->storageTarget->bucket,
-                        'region' => $policy->storageTarget->region,
-                        'endpoint' => $policy->storageTarget->endpoint,
-                        'access_key' => $policy->storageTarget->access_key,
-                        'secret_key' => $policy->storageTarget->secret_key,
-                        'prefix' => $policy->storageTarget->prefix,
-                    ],
+                    'storage_target' => $this->storageTargetPayloadFactory->forStorageTarget($storageTarget),
                 ],
                 'queued_at' => now(),
             ]);

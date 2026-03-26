@@ -69,6 +69,11 @@ class Workspace extends Model
         return $this->hasMany(StorageTarget::class);
     }
 
+    public function featureConsents(): HasMany
+    {
+        return $this->hasMany(WorkspaceFeatureConsent::class);
+    }
+
     public function databaseConnections(): HasMany
     {
         return $this->hasMany(DatabaseConnection::class);

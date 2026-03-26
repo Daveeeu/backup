@@ -3,12 +3,13 @@
     <app-ui-panel variant="strong" padding="lg" class="hero-main">
       <p class="eyebrow">Workspace control plane</p>
       <h2>
-        Free-tier guardrails for
+        Subscription-aware backup control plane for
         {{ currentWorkspace()?.workspace?.name ?? 'your backup workspace' }}.
       </h2>
       <p class="hero-copy">
-        Usage limits stay visible before operators hit them, so agents, database sources, storage
-        targets, and active policy capacity remain predictable even before billing launches.
+        Usage guardrails, outbound-only agents and storage mode entitlements stay explicit before
+        operators hit them, so both customer-owned buckets and platform-managed backup storage
+        remain predictable even before billing launches.
       </p>
 
       <div class="hero-stats">
@@ -37,16 +38,73 @@
           </p>
         </div>
         <div class="price-pill">
-          <strong>$0</strong>
+          <strong>{{ planPriceLabel() }}</strong>
           <span>monthly</span>
         </div>
       </div>
 
       <div class="plan-meta">
         <span class="plan-chip">Outbound-only agents</span>
-        <span class="plan-chip">User-owned storage</span>
+        <span class="plan-chip">
+          {{ managedStorage()?.available ? 'Platform-managed storage' : 'User-owned storage' }}
+        </span>
         <span class="plan-chip">Approval-first restores</span>
       </div>
+
+      @if (managedStorage(); as managed) {
+        <div
+          class="managed-storage-card"
+          [class.locked]="!managed.available"
+          [class.attention]="managed.available && !managed.ready"
+        >
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Managed storage</p>
+              <h3>
+                {{
+                  managed.ready
+                    ? 'Platform-managed storage is live'
+                    : managed.available
+                      ? 'One last approval before activation'
+                      : 'Paid plan feature'
+                }}
+              </h3>
+            </div>
+            <span class="summary-pill">
+              {{
+                managed.ready
+                  ? 'Enabled'
+                  : managed.available
+                    ? 'Consent required'
+                    : 'Locked'
+              }}
+            </span>
+          </div>
+
+          @if (managed.quota_bytes !== null) {
+            <div class="progress-track compact">
+              <span class="progress-fill" [style.width.%]="managed.usage_percentage ?? 0"></span>
+            </div>
+            <p class="usage-detail">{{ managedStorageUsageLabel() }}</p>
+          }
+
+          <p class="plan-copy">
+            {{
+              managed.ready
+                ? 'Backups can land in the platform-managed object tier with quota and retention enforcement.'
+                : managed.available
+                  ? 'The workspace plan includes managed storage, but the current legal terms must be accepted before any policy can target it.'
+                  : 'Upgrade placeholders are still billing-free, but managed storage entitlement is already gated to paid-capable plan definitions.'
+            }}
+          </p>
+
+          @if (managed.terms.document_uri) {
+            <a class="inline-link" [href]="managed.terms.document_uri" target="_blank" rel="noreferrer">
+              Review managed storage terms
+            </a>
+          }
+        </div>
+      }
 
       <div class="upgrade-card" [class.attention]="limitState()?.has_reached_limit">
         <span class="upgrade-label">
@@ -204,7 +262,10 @@
           </div>
           <div class="signal-item">
             <span class="signal-pill">Storage direct</span>
-            <p>Artifacts stay out of the Laravel API and land in user-owned object storage.</p>
+            <p>
+              Artifacts stay out of the Laravel API and land either in customer-owned storage or
+              the plan-gated managed storage tier.
+            </p>
           </div>
           <div class="signal-item">
             <span class="signal-pill">Restore gated</span>

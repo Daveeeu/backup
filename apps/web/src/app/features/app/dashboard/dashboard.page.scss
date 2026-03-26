@@ -43,7 +43,8 @@
 .state-block p,
 .check-item p,
 .signal-item p,
-.alert-card p {
+.alert-card p,
+.managed-storage-card a {
   margin: 0;
   color: var(--text-secondary);
   line-height: 1.6;
@@ -57,6 +58,7 @@
 
 .hero-kpi,
 .upgrade-card,
+.managed-storage-card,
 .check-item,
 .signal-item,
 .alert-card {
@@ -68,6 +70,7 @@
 
 .hero-kpi,
 .upgrade-card,
+.managed-storage-card,
 .check-item,
 .signal-item,
 .alert-card,
@@ -81,6 +84,7 @@
 
 .hero-kpi:hover,
 .upgrade-card:hover,
+.managed-storage-card:hover,
 .check-item:hover,
 .signal-item:hover,
 .alert-card:hover,
@@ -178,6 +182,22 @@
   gap: 0.8rem;
 }
 
+.managed-storage-card {
+  display: grid;
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.managed-storage-card.locked {
+  border-color: rgba(148, 163, 184, 0.22);
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.08), rgba(255, 255, 255, 0.04));
+}
+
+.managed-storage-card.attention {
+  border-color: rgba(251, 191, 36, 0.22);
+  background: linear-gradient(180deg, rgba(251, 191, 36, 0.1), rgba(255, 255, 255, 0.04));
+}
+
 .upgrade-card.attention,
 .usage-card.danger,
 .alert-card {
@@ -217,6 +237,10 @@
   background: rgba(255, 255, 255, 0.07);
 }
 
+.progress-track.compact {
+  height: 0.58rem;
+}
+
 .progress-fill {
   position: absolute;
   inset: 0 auto 0 0;
@@ -247,6 +271,15 @@
 .signal-item {
   gap: 0.8rem;
   align-items: flex-start;
+}
+
+.inline-link {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.inline-link:hover {
+  color: var(--text-primary);
 }
 
 .check-item.ready {

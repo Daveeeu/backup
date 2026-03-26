@@ -2,6 +2,7 @@
 
 namespace App\Application\Subscriptions\Services;
 
+use App\Domain\StorageTargets\Enums\StorageTargetSource;
 use App\Domain\Subscriptions\Enums\PlanLimitKey;
 use App\Models\Workspace;
 
@@ -29,7 +30,9 @@ class WorkspaceUsageService
         return match ($metric) {
             PlanLimitKey::Agents => $workspace->agents()->count(),
             PlanLimitKey::DatabaseConnections => $workspace->databaseConnections()->count(),
-            PlanLimitKey::StorageTargets => $workspace->storageTargets()->count(),
+            PlanLimitKey::StorageTargets => $workspace->storageTargets()
+                ->where('source', StorageTargetSource::UserProvided->value)
+                ->count(),
             PlanLimitKey::ActiveBackupPolicies => $workspace->backupPolicies()
                 ->when(
                     isset($options['except_backup_policy_id']),
@@ -43,6 +46,23 @@ class WorkspaceUsageService
                     fn ($query) => $query->whereKeyNot((int) $options['except_backup_policy_id'])
                 )
                 ->max('retention_days') ?? 0),
+            PlanLimitKey::ManagedStorageQuotaGb => (int) ceil(
+                $this->managedStorageUsageBytes($workspace, $options) / (1024 * 1024 * 1024)
+            ),
         };
+    }
+
+    /**
+     * @param  array<string, int|string|null>  $options
+     */
+    public function managedStorageUsageBytes(Workspace $workspace, array $options = []): int
+    {
+        return (int) $workspace->backupArtifacts()
+            ->where('storage_source', StorageTargetSource::PlatformManaged->value)
+            ->when(
+                isset($options['except_backup_artifact_id']) && (int) $options['except_backup_artifact_id'] > 0,
+                fn ($query) => $query->whereKeyNot((int) $options['except_backup_artifact_id'])
+            )
+            ->sum('size_bytes');
     }
 }

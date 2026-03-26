@@ -199,6 +199,11 @@ h2 {
   background: rgba(251, 113, 133, 0.08);
 }
 
+.guardrail-card.subtle {
+  border-color: rgba(125, 211, 252, 0.2);
+  background: rgba(125, 211, 252, 0.08);
+}
+
 .state-block {
   justify-items: start;
   gap: 0.8rem;

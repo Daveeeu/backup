@@ -18,6 +18,7 @@ class Plan extends Model
         'description',
         'currency',
         'price_monthly_amount',
+        'features',
         'limits',
         'is_active',
         'sort_order',
@@ -27,6 +28,7 @@ class Plan extends Model
     {
         return [
             'is_active' => 'boolean',
+            'features' => 'array',
             'limits' => 'array',
         ];
     }

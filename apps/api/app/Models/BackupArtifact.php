@@ -6,10 +6,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class BackupArtifact extends Model
 {
     use HasFactory;
+    use SoftDeletes;
 
     protected $fillable = [
         'public_id',
@@ -19,6 +21,7 @@ class BackupArtifact extends Model
         'agent_id',
         'storage_target_id',
         'name',
+        'storage_source',
         'storage_provider',
         'storage_bucket',
         'storage_region',
@@ -31,6 +34,9 @@ class BackupArtifact extends Model
         'encryption_version',
         'metadata',
         'uploaded_at',
+        'retention_expires_at',
+        'deleted_at',
+        'deletion_reason',
     ];
 
     protected function casts(): array
@@ -39,6 +45,8 @@ class BackupArtifact extends Model
             'size_bytes' => 'integer',
             'metadata' => 'array',
             'uploaded_at' => 'datetime',
+            'retention_expires_at' => 'datetime',
+            'deleted_at' => 'datetime',
         ];
     }
 
