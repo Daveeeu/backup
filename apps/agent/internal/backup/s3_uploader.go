@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -103,6 +104,68 @@ func (uploader *S3Uploader) UploadFile(
 		UploadedAt:     time.Now().UTC(),
 		StorageETag:    strings.Trim(aws.ToString(output.ETag), `"`),
 		StorageVersion: storageVersion,
+	}, nil
+}
+
+func (uploader *S3Uploader) DownloadFile(
+	ctx context.Context,
+	target StorageTarget,
+	objectKey string,
+	destinationPath string,
+) (DownloadResult, error) {
+	client := uploader.client(target)
+
+	output, err := client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(target.Bucket),
+		Key:    aws.String(objectKey),
+	})
+	if err != nil {
+		return DownloadResult{}, &StepError{
+			Code:      "storage_download_failed",
+			Message:   "could not download the restore artifact from the configured S3-compatible bucket",
+			Retryable: true,
+			Err:       err,
+		}
+	}
+	defer output.Body.Close()
+
+	file, err := os.OpenFile(destinationPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return DownloadResult{}, &StepError{
+			Code:      "download_destination_open_failed",
+			Message:   "could not create the local restore artifact file",
+			Retryable: true,
+			Err:       err,
+		}
+	}
+	defer file.Close()
+
+	written, err := io.Copy(file, output.Body)
+	if err != nil {
+		return DownloadResult{}, &StepError{
+			Code:      "storage_download_copy_failed",
+			Message:   "could not persist the downloaded restore artifact",
+			Retryable: true,
+			Err:       err,
+		}
+	}
+
+	storageVersion := ""
+	if output.VersionId != nil {
+		storageVersion = aws.ToString(output.VersionId)
+	}
+
+	return DownloadResult{
+		Provider:       target.Provider,
+		Bucket:         target.Bucket,
+		Path:           objectKey,
+		Region:         defaultRegion(target.Region),
+		Endpoint:       strings.TrimSpace(target.Endpoint),
+		ContentType:    aws.ToString(output.ContentType),
+		DownloadedAt:   time.Now().UTC(),
+		StorageETag:    strings.Trim(aws.ToString(output.ETag), `"`),
+		StorageVersion: storageVersion,
+		SizeBytes:      written,
 	}, nil
 }
 

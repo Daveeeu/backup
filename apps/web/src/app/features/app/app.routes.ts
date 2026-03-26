@@ -38,4 +38,20 @@ export const APP_ROUTES: Routes = [
         (module) => module.BackupPoliciesPageComponent,
       ),
   },
+  {
+    path: 'backup-artifacts',
+    title: 'Backup Artifacts | Backup Platform Console',
+    loadComponent: () =>
+      import('./backup-artifacts/backup-artifacts.page').then(
+        (module) => module.BackupArtifactsPageComponent,
+      ),
+  },
+  {
+    path: 'restore-history',
+    title: 'Restore History | Backup Platform Console',
+    loadComponent: () =>
+      import('./restore-history/restore-history.page').then(
+        (module) => module.RestoreHistoryPageComponent,
+      ),
+  },
 ];

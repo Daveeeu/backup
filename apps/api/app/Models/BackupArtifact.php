@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BackupArtifact extends Model
 {
@@ -64,5 +65,10 @@ class BackupArtifact extends Model
     public function storageTarget(): BelongsTo
     {
         return $this->belongsTo(StorageTarget::class);
+    }
+
+    public function restoreJobs(): HasMany
+    {
+        return $this->hasMany(RestoreJob::class);
     }
 }

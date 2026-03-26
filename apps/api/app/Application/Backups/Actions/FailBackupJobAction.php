@@ -3,6 +3,7 @@
 namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\Restores\Actions\SyncRestoreJobExecutionStateAction;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Models\Agent;
 use App\Models\BackupJob;
@@ -14,6 +15,7 @@ class FailBackupJobAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly SyncRestoreJobExecutionStateAction $syncRestoreJobExecutionState,
     ) {}
 
     /**
@@ -53,6 +55,8 @@ class FailBackupJobAction
                     'retryable' => (bool) ($attributes['retryable'] ?? false),
                 ],
             );
+
+            $this->syncRestoreJobExecutionState->fail($job->fresh('restoreJob.workspace'), $agent, $attributes);
 
             return $job->fresh()->load(['policy', 'agent', 'attempts', 'artifacts']);
         });

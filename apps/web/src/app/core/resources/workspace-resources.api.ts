@@ -5,12 +5,15 @@ import { runtimeConfig } from '../config/runtime-config';
 import { ApiResponse } from '../http/api.models';
 import {
   AgentItem,
+  BackupArtifactItem,
   BackupJobItem,
   BackupPolicy,
   BackupPolicyPayload,
   ConnectionTestResult,
   DatabaseConnectionItem,
   DatabaseConnectionPayload,
+  RestoreJobItem,
+  RestoreJobPayload,
   StorageTarget,
   StorageTargetPayload,
 } from './workspace-resources.models';
@@ -173,6 +176,102 @@ export class WorkspaceResourcesApiService {
       `${this.apiBaseUrl}/workspaces/current/backup-jobs`,
       {
         params,
+      },
+    );
+  }
+
+  listBackupArtifacts(
+    options: {
+      limit?: number;
+      backupJobId?: string;
+      backupPolicyId?: number;
+    } = {},
+  ): Observable<ApiResponse<{ backup_artifacts: BackupArtifactItem[] }>> {
+    let params = new HttpParams();
+
+    if (options.limit) {
+      params = params.set('limit', options.limit);
+    }
+
+    if (options.backupJobId) {
+      params = params.set('backup_job_id', options.backupJobId);
+    }
+
+    if (options.backupPolicyId) {
+      params = params.set('backup_policy_id', options.backupPolicyId);
+    }
+
+    return this.http.get<ApiResponse<{ backup_artifacts: BackupArtifactItem[] }>>(
+      `${this.apiBaseUrl}/workspaces/current/backup-artifacts`,
+      {
+        params,
+      },
+    );
+  }
+
+  listRestoreJobs(
+    options: {
+      limit?: number;
+      status?: string;
+      backupArtifactId?: string;
+      agentId?: number;
+    } = {},
+  ): Observable<ApiResponse<{ restore_jobs: RestoreJobItem[] }>> {
+    let params = new HttpParams();
+
+    if (options.limit) {
+      params = params.set('limit', options.limit);
+    }
+
+    if (options.status) {
+      params = params.set('status', options.status);
+    }
+
+    if (options.backupArtifactId) {
+      params = params.set('backup_artifact_id', options.backupArtifactId);
+    }
+
+    if (options.agentId) {
+      params = params.set('agent_id', options.agentId);
+    }
+
+    return this.http.get<ApiResponse<{ restore_jobs: RestoreJobItem[] }>>(
+      `${this.apiBaseUrl}/workspaces/current/restore-jobs`,
+      {
+        params,
+      },
+    );
+  }
+
+  createRestoreJob(
+    payload: RestoreJobPayload,
+  ): Observable<ApiResponse<{ restore_job: RestoreJobItem }>> {
+    return this.http.post<ApiResponse<{ restore_job: RestoreJobItem }>>(
+      `${this.apiBaseUrl}/workspaces/current/restore-jobs`,
+      payload,
+    );
+  }
+
+  approveRestoreJob(
+    restoreJobId: string,
+    approvalNote: string | null,
+  ): Observable<ApiResponse<{ restore_job: RestoreJobItem }>> {
+    return this.http.post<ApiResponse<{ restore_job: RestoreJobItem }>>(
+      `${this.apiBaseUrl}/workspaces/current/restore-jobs/${restoreJobId}/approve`,
+      {
+        approval_note: approvalNote,
+      },
+    );
+  }
+
+  rejectRestoreJob(
+    restoreJobId: string,
+    reason: string,
+  ): Observable<ApiResponse<{ restore_job: RestoreJobItem }>> {
+    return this.http.post<ApiResponse<{ restore_job: RestoreJobItem }>>(
+      `${this.apiBaseUrl}/workspaces/current/restore-jobs/${restoreJobId}/reject`,
+      {
+        reason,
       },
     );
   }

@@ -69,6 +69,18 @@ export class AppShellComponent {
       badge: 'New',
       summary: 'Agent-bound schedules, manual dispatch and job history',
     },
+    {
+      label: 'Backup artifacts',
+      route: '/app/backup-artifacts',
+      badge: 'Safe',
+      summary: 'Snapshot inventory with restore requests gated behind approvals',
+    },
+    {
+      label: 'Restore history',
+      route: '/app/restore-history',
+      badge: 'Guarded',
+      summary: 'Approval queue, execution states and safety-focused restore audit trail',
+    },
   ];
   protected readonly upcoming: ComingSoonItem[] = [
     {
@@ -77,7 +89,7 @@ export class AppShellComponent {
     },
     {
       label: 'Audit trail',
-      summary: 'Operator actions, restore approvals, security events',
+      summary: 'Operator actions, restore approvals, and tenant-wide investigation views',
     },
   ];
 

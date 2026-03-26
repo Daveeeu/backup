@@ -12,7 +12,12 @@ import (
 )
 
 type fakeAdapter struct {
-	driver string
+	driver            string
+	restorePath       string
+	restoreDatabase   string
+	preparedDatabase  string
+	restoreTestCalls  int
+	prepareTargetRuns int
 }
 
 func (adapter *fakeAdapter) Driver() string {
@@ -27,10 +32,30 @@ func (adapter *fakeAdapter) Dump(ctx context.Context, target DatabaseTarget, des
 	return os.WriteFile(destinationPath, []byte("create table widgets(id int);"), 0o600)
 }
 
+func (adapter *fakeAdapter) TestRestoreConnection(ctx context.Context, target RestoreTarget) error {
+	adapter.restoreTestCalls++
+	return nil
+}
+
+func (adapter *fakeAdapter) PrepareRestoreTarget(ctx context.Context, target RestoreTarget) error {
+	adapter.preparedDatabase = target.Database
+	adapter.prepareTargetRuns++
+	return nil
+}
+
+func (adapter *fakeAdapter) Restore(ctx context.Context, target RestoreTarget, sourcePath string) error {
+	adapter.restorePath = sourcePath
+	adapter.restoreDatabase = target.Database
+	return nil
+}
+
 type fakeUploader struct {
 	lastSourcePath string
 	lastObjectKey  string
 	testCalls      int
+	downloadSource string
+	downloadPath   string
+	downloadBody   []byte
 }
 
 func (uploader *fakeUploader) TestConnection(ctx context.Context, target StorageTarget) error {
@@ -58,6 +83,36 @@ func (uploader *fakeUploader) UploadFile(
 		ContentType: contentType,
 		UploadedAt:  time.Now().UTC(),
 		StorageETag: "etag-123",
+	}, nil
+}
+
+func (uploader *fakeUploader) DownloadFile(
+	ctx context.Context,
+	target StorageTarget,
+	objectKey string,
+	destinationPath string,
+) (DownloadResult, error) {
+	uploader.downloadSource = objectKey
+	uploader.downloadPath = destinationPath
+
+	body := uploader.downloadBody
+	if len(body) == 0 {
+		body = []byte("downloaded artifact")
+	}
+
+	if err := os.WriteFile(destinationPath, body, 0o600); err != nil {
+		return DownloadResult{}, err
+	}
+
+	return DownloadResult{
+		Provider:     target.Provider,
+		Bucket:       target.Bucket,
+		Path:         objectKey,
+		Region:       "eu-central-1",
+		Endpoint:     target.Endpoint,
+		DownloadedAt: time.Now().UTC(),
+		StorageETag:  "etag-download-123",
+		SizeBytes:    int64(len(body)),
 	}, nil
 }
 

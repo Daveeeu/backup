@@ -2,6 +2,7 @@
 
 namespace App\Application\Backups\Actions;
 
+use App\Application\Restores\Actions\SyncRestoreJobExecutionStateAction;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Models\Agent;
 use App\Models\BackupJob;
@@ -11,6 +12,10 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 class UpdateBackupJobProgressAction
 {
+    public function __construct(
+        private readonly SyncRestoreJobExecutionStateAction $syncRestoreJobExecutionState,
+    ) {}
+
     /**
      * @param  array{progress_percentage: int, status_message?: string|null, result?: array<string, mixed>|null}  $attributes
      */
@@ -34,6 +39,8 @@ class UpdateBackupJobProgressAction
                 'result' => $attributes['result'] ?? $attempt->result,
                 'last_heartbeat_at' => now(),
             ])->save();
+
+            $this->syncRestoreJobExecutionState->updateProgress($job->fresh('restoreJob.workspace'), $attributes);
 
             return $job->fresh()->load(['policy', 'agent', 'attempts', 'artifacts']);
         });

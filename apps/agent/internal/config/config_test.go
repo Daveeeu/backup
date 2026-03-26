@@ -48,6 +48,22 @@ func TestLoadUsesDefaults(t *testing.T) {
 		t.Fatalf("expected default backup upload timeout, got %s", cfg.BackupUploadTimeout)
 	}
 
+	if cfg.RestoreConnectTimeout != 10*time.Second {
+		t.Fatalf("expected default restore connect timeout, got %s", cfg.RestoreConnectTimeout)
+	}
+
+	if cfg.RestoreDownloadTimeout != 15*time.Minute {
+		t.Fatalf("expected default restore download timeout, got %s", cfg.RestoreDownloadTimeout)
+	}
+
+	if cfg.RestoreProcessTimeout != 15*time.Minute {
+		t.Fatalf("expected default restore process timeout, got %s", cfg.RestoreProcessTimeout)
+	}
+
+	if cfg.RestoreExecuteTimeout != 30*time.Minute {
+		t.Fatalf("expected default restore execute timeout, got %s", cfg.RestoreExecuteTimeout)
+	}
+
 	if cfg.HTTPTimeout != 10*time.Second {
 		t.Fatalf("expected default http timeout, got %s", cfg.HTTPTimeout)
 	}

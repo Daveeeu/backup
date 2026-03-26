@@ -61,7 +61,7 @@ make down
 ## Notes
 
 - The agent foundation is outbound-first. It is prepared for a future control-plane channel over WebSocket, SSE, or gRPC without requiring inbound ports on customer infrastructure.
-- The API is configured for PostgreSQL, Redis, queue workers, and S3-compatible storage via environment variables.
+- The API is configured for PostgreSQL, Redis, queue workers, S3-compatible storage, and approval-gated restore workflows via environment variables.
 - The web app ships with a dark-first dashboard shell and runtime config placeholder via `public/runtime-config.js`.
 
 ## Documentation

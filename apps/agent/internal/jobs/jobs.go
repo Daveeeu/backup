@@ -34,6 +34,9 @@ type Payload struct {
 	Policy             PolicyPayload      `json:"policy"`
 	DatabaseConnection DatabaseConnection `json:"database_connection"`
 	StorageTarget      StorageTarget      `json:"storage_target"`
+	Artifact           BackupArtifact     `json:"artifact"`
+	RestoreTarget      RestoreTarget      `json:"restore_target"`
+	RestoreRequest     RestoreRequest     `json:"restore_request"`
 }
 
 type PolicySummary struct {
@@ -74,6 +77,42 @@ type StorageTarget struct {
 	AccessKey string `json:"access_key"`
 	SecretKey string `json:"secret_key"`
 	Prefix    string `json:"prefix"`
+}
+
+type BackupArtifact struct {
+	ID                   string         `json:"id"`
+	Name                 string         `json:"name"`
+	StorageProvider      string         `json:"storage_provider"`
+	StorageBucket        string         `json:"storage_bucket"`
+	StorageRegion        string         `json:"storage_region,omitempty"`
+	StorageEndpoint      string         `json:"storage_endpoint,omitempty"`
+	StoragePath          string         `json:"storage_path"`
+	SizeBytes            int64          `json:"size_bytes"`
+	ChecksumSHA256       string         `json:"checksum_sha256"`
+	CompressionAlgorithm string         `json:"compression_algorithm,omitempty"`
+	EncryptionAlgorithm  string         `json:"encryption_algorithm,omitempty"`
+	EncryptionVersion    string         `json:"encryption_version,omitempty"`
+	Metadata             map[string]any `json:"metadata,omitempty"`
+}
+
+type RestoreTarget struct {
+	ID                  string `json:"id"`
+	Name                string `json:"name"`
+	Driver              string `json:"driver"`
+	Host                string `json:"host"`
+	Port                int    `json:"port"`
+	MaintenanceDatabase string `json:"maintenance_database"`
+	Database            string `json:"database"`
+	Username            string `json:"username"`
+	Password            string `json:"password"`
+	SSLMode             string `json:"ssl_mode"`
+	OverwriteExisting   bool   `json:"overwrite_existing"`
+}
+
+type RestoreRequest struct {
+	ID          string `json:"id"`
+	TargetMode  string `json:"target_mode"`
+	RequestedAt string `json:"requested_at"`
 }
 
 type Artifact struct {
@@ -141,6 +180,7 @@ func AsWorkflowError(err error) *WorkflowError {
 
 type workflowExecutor interface {
 	RunBackup(ctx context.Context, input backup.Input, reporter backup.StepReporter) (backup.ArtifactMetadata, error)
+	RunRestore(ctx context.Context, input backup.RestoreInput, reporter backup.StepReporter) (map[string]any, error)
 	TestConnection(ctx context.Context, input backup.Input, reporter backup.StepReporter) (map[string]any, error)
 }
 
@@ -153,15 +193,21 @@ func NewRunner(cfg config.Config, logger *slog.Logger) *Runner {
 	return NewRunnerWithExecutor(
 		logger,
 		backup.NewExecutor(backup.Options{
-			BufferDir:            cfg.BufferDir,
-			HTTPTimeout:          cfg.HTTPTimeout,
-			ConnectTimeout:       cfg.BackupConnectTimeout,
-			DumpTimeout:          cfg.BackupDumpTimeout,
-			ProcessTimeout:       cfg.BackupProcessTimeout,
-			UploadTimeout:        cfg.BackupUploadTimeout,
-			EncryptionPassphrase: cfg.EncryptionPassphrase,
-			PGDumpBinary:         cfg.PGDumpBinary,
-			MySQLDumpBinary:      cfg.MySQLDumpBinary,
+			BufferDir:              cfg.BufferDir,
+			HTTPTimeout:            cfg.HTTPTimeout,
+			ConnectTimeout:         cfg.BackupConnectTimeout,
+			DumpTimeout:            cfg.BackupDumpTimeout,
+			ProcessTimeout:         cfg.BackupProcessTimeout,
+			UploadTimeout:          cfg.BackupUploadTimeout,
+			RestoreConnectTimeout:  cfg.RestoreConnectTimeout,
+			RestoreDownloadTimeout: cfg.RestoreDownloadTimeout,
+			RestoreProcessTimeout:  cfg.RestoreProcessTimeout,
+			RestoreExecuteTimeout:  cfg.RestoreExecuteTimeout,
+			EncryptionPassphrase:   cfg.EncryptionPassphrase,
+			PGDumpBinary:           cfg.PGDumpBinary,
+			MySQLDumpBinary:        cfg.MySQLDumpBinary,
+			PsqlBinary:             cfg.PsqlBinary,
+			MySQLBinary:            cfg.MySQLBinary,
 		}, logger),
 	)
 }
@@ -186,11 +232,7 @@ func (runner *Runner) Execute(ctx context.Context, job Job, reporter ProgressRep
 	case TypeVerifyBackup:
 		return runner.executeVerifyBackup(ctx, job, reporter)
 	case TypeRestoreDB:
-		return ExecutionResult{}, &WorkflowError{
-			Code:      "not_implemented",
-			Message:   "restore_database is reserved but not implemented in this foundation build",
-			Retryable: false,
-		}
+		return runner.executeRestoreDatabase(ctx, job, reporter)
 	default:
 		return ExecutionResult{}, &WorkflowError{
 			Code:      "unsupported_job_type",
@@ -219,24 +261,54 @@ func validate(job Job) error {
 		}
 	}
 
-	if err := requireFields(map[string]string{
-		"database_connection.driver":   job.Payload.DatabaseConnection.Driver,
-		"database_connection.host":     job.Payload.DatabaseConnection.Host,
-		"database_connection.database": job.Payload.DatabaseConnection.Database,
-		"database_connection.username": job.Payload.DatabaseConnection.Username,
-		"storage_target.provider":      job.Payload.StorageTarget.Provider,
-		"storage_target.bucket":        job.Payload.StorageTarget.Bucket,
-		"storage_target.access_key":    job.Payload.StorageTarget.AccessKey,
-		"storage_target.secret_key":    job.Payload.StorageTarget.SecretKey,
-	}); err != nil {
-		return err
-	}
+	switch job.Type {
+	case TypeBackupDatabase, TypeTestConnection, TypeVerifyBackup:
+		if err := requireFields(map[string]string{
+			"database_connection.driver":   job.Payload.DatabaseConnection.Driver,
+			"database_connection.host":     job.Payload.DatabaseConnection.Host,
+			"database_connection.database": job.Payload.DatabaseConnection.Database,
+			"database_connection.username": job.Payload.DatabaseConnection.Username,
+			"storage_target.provider":      job.Payload.StorageTarget.Provider,
+			"storage_target.bucket":        job.Payload.StorageTarget.Bucket,
+			"storage_target.access_key":    job.Payload.StorageTarget.AccessKey,
+			"storage_target.secret_key":    job.Payload.StorageTarget.SecretKey,
+		}); err != nil {
+			return err
+		}
 
-	if job.Payload.DatabaseConnection.Port <= 0 || job.Payload.DatabaseConnection.Port > 65535 {
-		return &WorkflowError{
-			Code:      "invalid_database_port",
-			Message:   "database_connection.port must be a valid network port",
-			Retryable: false,
+		if job.Payload.DatabaseConnection.Port <= 0 || job.Payload.DatabaseConnection.Port > 65535 {
+			return &WorkflowError{
+				Code:      "invalid_database_port",
+				Message:   "database_connection.port must be a valid network port",
+				Retryable: false,
+			}
+		}
+	case TypeRestoreDB:
+		if err := requireFields(map[string]string{
+			"artifact.id":                 job.Payload.Artifact.ID,
+			"artifact.storage_path":       job.Payload.Artifact.StoragePath,
+			"artifact.checksum_sha256":    job.Payload.Artifact.ChecksumSHA256,
+			"storage_target.provider":     job.Payload.StorageTarget.Provider,
+			"storage_target.bucket":       job.Payload.StorageTarget.Bucket,
+			"storage_target.access_key":   job.Payload.StorageTarget.AccessKey,
+			"storage_target.secret_key":   job.Payload.StorageTarget.SecretKey,
+			"restore_target.driver":       job.Payload.RestoreTarget.Driver,
+			"restore_target.host":         job.Payload.RestoreTarget.Host,
+			"restore_target.database":     job.Payload.RestoreTarget.Database,
+			"restore_target.username":     job.Payload.RestoreTarget.Username,
+			"restore_target.password":     job.Payload.RestoreTarget.Password,
+			"restore_request.id":          job.Payload.RestoreRequest.ID,
+			"restore_request.target_mode": job.Payload.RestoreRequest.TargetMode,
+		}); err != nil {
+			return err
+		}
+
+		if job.Payload.RestoreTarget.Port <= 0 || job.Payload.RestoreTarget.Port > 65535 {
+			return &WorkflowError{
+				Code:      "invalid_restore_target_port",
+				Message:   "restore_target.port must be a valid network port",
+				Retryable: false,
+			}
 		}
 	}
 
@@ -367,6 +439,39 @@ func (runner *Runner) executeVerifyBackup(
 	}, nil
 }
 
+func (runner *Runner) executeRestoreDatabase(
+	ctx context.Context,
+	job Job,
+	reporter ProgressReporter,
+) (ExecutionResult, error) {
+	result, err := runner.executor.RunRestore(
+		ctx,
+		runner.restoreInput(job),
+		backup.StepReporterFunc(func(stepCtx context.Context, update backup.StepUpdate) error {
+			return reporter.ReportProgress(stepCtx, job, update.Progress, update.StatusMessage, map[string]any{
+				"step":    update.Step,
+				"details": update.Details,
+			})
+		}),
+	)
+	if err != nil {
+		return ExecutionResult{}, runner.mapWorkflowError(err)
+	}
+
+	runner.logger.Info(
+		"restore_database workflow completed",
+		slog.String("job_id", job.ID),
+		slog.String("artifact_id", job.Payload.Artifact.ID),
+		slog.String("target_driver", job.Payload.RestoreTarget.Driver),
+		slog.String("target_database", job.Payload.RestoreTarget.Database),
+	)
+
+	return ExecutionResult{
+		StatusMessage: "Restore completed successfully.",
+		Result:        result,
+	}, nil
+}
+
 func (runner *Runner) backupInput(job Job) backup.Input {
 	return backup.Input{
 		JobID: job.ID,
@@ -397,6 +502,49 @@ func (runner *Runner) backupInput(job Job) backup.Input {
 	}
 }
 
+func (runner *Runner) restoreInput(job Job) backup.RestoreInput {
+	return backup.RestoreInput{
+		JobID: job.ID,
+		Artifact: backup.ArtifactSource{
+			ID:                   job.Payload.Artifact.ID,
+			Name:                 job.Payload.Artifact.Name,
+			StorageProvider:      firstNonEmpty(job.Payload.Artifact.StorageProvider, job.Payload.StorageTarget.Provider),
+			StorageBucket:        firstNonEmpty(job.Payload.Artifact.StorageBucket, job.Payload.StorageTarget.Bucket),
+			StorageRegion:        firstNonEmpty(job.Payload.Artifact.StorageRegion, job.Payload.StorageTarget.Region),
+			StorageEndpoint:      firstNonEmpty(job.Payload.Artifact.StorageEndpoint, job.Payload.StorageTarget.Endpoint),
+			StoragePath:          job.Payload.Artifact.StoragePath,
+			SizeBytes:            job.Payload.Artifact.SizeBytes,
+			ChecksumSHA256:       job.Payload.Artifact.ChecksumSHA256,
+			CompressionAlgorithm: job.Payload.Artifact.CompressionAlgorithm,
+			EncryptionAlgorithm:  job.Payload.Artifact.EncryptionAlgorithm,
+			EncryptionVersion:    job.Payload.Artifact.EncryptionVersion,
+			Metadata:             job.Payload.Artifact.Metadata,
+		},
+		Storage: backup.StorageTarget{
+			Provider:  firstNonEmpty(job.Payload.Artifact.StorageProvider, job.Payload.StorageTarget.Provider),
+			Bucket:    firstNonEmpty(job.Payload.Artifact.StorageBucket, job.Payload.StorageTarget.Bucket),
+			Region:    firstNonEmpty(job.Payload.Artifact.StorageRegion, job.Payload.StorageTarget.Region),
+			Endpoint:  firstNonEmpty(job.Payload.Artifact.StorageEndpoint, job.Payload.StorageTarget.Endpoint),
+			AccessKey: job.Payload.StorageTarget.AccessKey,
+			SecretKey: job.Payload.StorageTarget.SecretKey,
+			Prefix:    job.Payload.StorageTarget.Prefix,
+		},
+		Target: backup.RestoreTarget{
+			ID:                  job.Payload.RestoreTarget.ID,
+			Name:                job.Payload.RestoreTarget.Name,
+			Driver:              job.Payload.RestoreTarget.Driver,
+			Host:                job.Payload.RestoreTarget.Host,
+			Port:                job.Payload.RestoreTarget.Port,
+			MaintenanceDatabase: job.Payload.RestoreTarget.MaintenanceDatabase,
+			Database:            job.Payload.RestoreTarget.Database,
+			Username:            job.Payload.RestoreTarget.Username,
+			Password:            job.Payload.RestoreTarget.Password,
+			SSLMode:             job.Payload.RestoreTarget.SSLMode,
+			OverwriteExisting:   job.Payload.RestoreTarget.OverwriteExisting,
+		},
+	}
+}
+
 func (runner *Runner) mapWorkflowError(err error) error {
 	var stepErr *backup.StepError
 	if errors.As(err, &stepErr) {
@@ -412,4 +560,14 @@ func (runner *Runner) mapWorkflowError(err error) error {
 
 func timeFormat() string {
 	return "2006-01-02T15:04:05Z07:00"
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return value
+		}
+	}
+
+	return ""
 }

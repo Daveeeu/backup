@@ -3,6 +3,7 @@
 namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\Restores\Actions\SyncRestoreJobExecutionStateAction;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Models\Agent;
 use App\Models\BackupJob;
@@ -14,6 +15,7 @@ class MarkBackupJobStartedAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly SyncRestoreJobExecutionStateAction $syncRestoreJobExecutionState,
     ) {}
 
     public function __invoke(Agent $agent, BackupJob $job): BackupJob
@@ -58,6 +60,8 @@ class MarkBackupJobStartedAction
                     'agent_public_id' => $agent->public_id,
                 ],
             );
+
+            $this->syncRestoreJobExecutionState->markRunning($job->fresh('restoreJob.workspace'), $agent);
 
             return $job->fresh()->load(['policy', 'agent', 'attempts', 'artifacts']);
         });

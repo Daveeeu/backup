@@ -3,6 +3,7 @@
 namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\Restores\Actions\SyncRestoreJobExecutionStateAction;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Domain\Backups\Enums\BackupJobType;
 use App\Models\Agent;
@@ -16,6 +17,7 @@ class CompleteBackupJobAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly SyncRestoreJobExecutionStateAction $syncRestoreJobExecutionState,
     ) {}
 
     /**
@@ -69,6 +71,8 @@ class CompleteBackupJobAction
                     'artifact_count' => $artifacts->count(),
                 ],
             );
+
+            $this->syncRestoreJobExecutionState->complete($job->fresh('restoreJob.workspace'), $agent, $attributes);
 
             return $job->fresh()->load(['policy', 'agent', 'attempts', 'artifacts']);
         });

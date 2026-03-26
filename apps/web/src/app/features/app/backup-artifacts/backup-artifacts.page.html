@@ -1,0 +1,410 @@
+<div class="artifacts-page">
+  <section class="hero-grid">
+    <app-ui-panel variant="strong" padding="lg">
+      <div class="hero-copy">
+        <p class="eyebrow">Artifact inventory</p>
+        <h2>Start restores from verified snapshots without normalizing dangerous defaults.</h2>
+        <p class="hero-text">
+          Every restore request is framed as a fresh-database operation, queued
+          behind approval, and separated from any one-click overwrite path.
+        </p>
+      </div>
+
+      <div class="metric-row">
+        <div class="metric-card">
+          <span class="metric-label">Available snapshots</span>
+          <strong>{{ artifactCount() }}</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Encrypted artifacts</span>
+          <strong>{{ encryptedArtifactCount() }}</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Pending approvals</span>
+          <strong>{{ pendingApprovalCount() }}</strong>
+        </div>
+      </div>
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg">
+      <p class="eyebrow">Safety posture</p>
+      <div class="capability-list">
+        <div class="capability-item">
+          <span class="capability-dot"></span>
+          <p>Restore requests target a fresh database by default.</p>
+        </div>
+        <div class="capability-item">
+          <span class="capability-dot"></span>
+          <p>Approval is required before any agent receives a restore job.</p>
+        </div>
+        <div class="capability-item">
+          <span class="capability-dot"></span>
+          <p>The control plane stores metadata only. Agents pull artifacts directly from storage.</p>
+        </div>
+      </div>
+    </app-ui-panel>
+  </section>
+
+  @if (loading()) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block">
+        <app-ui-spinner size="lg" />
+        <p>Loading artifact inventory, agents, and pending restore approvals.</p>
+      </div>
+    </app-ui-panel>
+  } @else if (pageError(); as error) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block error">
+        <p>{{ error }}</p>
+        <app-ui-button variant="secondary" (click)="reload()">Retry</app-ui-button>
+      </div>
+    </app-ui-panel>
+  } @else {
+    <section class="operations-grid">
+      <div class="artifact-column">
+        <app-ui-panel variant="soft" padding="lg">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Workspace snapshots</p>
+              <h3>Backup artifacts</h3>
+            </div>
+
+            <a class="inline-link" routerLink="/app/restore-history">
+              Restore history
+            </a>
+          </div>
+
+          @if (artifacts().length === 0) {
+            <div class="empty-card">
+              <p class="eyebrow">Empty state</p>
+              <h4>No backup artifacts yet.</h4>
+              <p>
+                The first successful backup will show up here, then operators can
+                start approval-gated restore requests from it.
+              </p>
+            </div>
+          } @else {
+            <div class="artifact-stack">
+              @for (artifact of artifacts(); track artifact.id) {
+                <article
+                  class="artifact-card"
+                  [class.active]="selectedArtifactId() === artifact.id"
+                >
+                  <div class="card-head">
+                    <div class="card-title">
+                      <div class="title-row">
+                        <h4>{{ artifact.name }}</h4>
+                        <app-ui-status-badge
+                          [label]="artifactDriver(artifact)"
+                          [tone]="artifactDriver(artifact) === 'postgres' ? 'accent' : 'warning'"
+                          size="sm"
+                        />
+                        <app-ui-status-badge
+                          [label]="artifact.encryption_version ? 'Encrypted' : 'Plain'"
+                          [tone]="artifactTone(artifact)"
+                          size="sm"
+                        />
+                      </div>
+
+                      <p class="card-subtitle">{{ artifact.storage_path }}</p>
+                    </div>
+                  </div>
+
+                  <div class="meta-grid">
+                    <div>
+                      <span class="meta-label">Source database</span>
+                      <span class="meta-value">
+                        {{ artifactDatabaseName(artifact) }}
+                      </span>
+                    </div>
+                    <div>
+                      <span class="meta-label">Uploaded</span>
+                      <span class="meta-value">{{ formatTimestamp(artifact.uploaded_at) }}</span>
+                    </div>
+                    <div>
+                      <span class="meta-label">Artifact size</span>
+                      <span class="meta-value">{{ formatBytes(artifact.size_bytes) }}</span>
+                    </div>
+                    <div>
+                      <span class="meta-label">Checksum</span>
+                      <span class="meta-value">{{ shortChecksum(artifact.checksum_sha256) }}</span>
+                    </div>
+                  </div>
+
+                  <div class="card-foot">
+                    <div class="dispatch-copy">
+                      <span class="meta-label">Storage</span>
+                      <span class="meta-value">
+                        {{ artifact.storage_provider }} · {{ artifact.storage_bucket }}
+                      </span>
+                    </div>
+
+                    <app-ui-button
+                      [disabled]="!canRequestRestore()"
+                      (click)="openRequest(artifact)"
+                    >
+                      Start restore request
+                    </app-ui-button>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        </app-ui-panel>
+      </div>
+
+      <div class="side-column">
+        @if (formOpen()) {
+          @if (selectedArtifact(); as artifact) {
+            <app-ui-panel variant="strong" padding="lg">
+              <div class="section-head">
+                <div>
+                  <p class="eyebrow">Restore request</p>
+                  <h3>{{ artifact.name }}</h3>
+                </div>
+
+                <app-ui-button variant="ghost" (click)="closeRequest()">
+                  Close
+                </app-ui-button>
+              </div>
+
+              <div class="danger-banner">
+                <p class="danger-title">Dangerous operation</p>
+                <p>
+                  This flow is intentionally approval-gated. The initial release only
+                  allows fresh-database restores, not in-place overwrite.
+                </p>
+              </div>
+
+              <form class="request-form" [formGroup]="form" (ngSubmit)="submit()">
+                <div class="summary-strip">
+                  <div>
+                    <span class="meta-label">Driver</span>
+                    <span class="meta-value">{{ artifactDriver(artifact) }}</span>
+                  </div>
+                  <div>
+                    <span class="meta-label">Snapshot size</span>
+                    <span class="meta-value">{{ formatBytes(artifact.size_bytes) }}</span>
+                  </div>
+                </div>
+
+                <label class="field">
+                  <span class="field-label">Agent</span>
+                  <select class="glass-input" formControlName="agent_id">
+                    <option [value]="0" disabled>Select restore agent</option>
+                    @for (agent of agents(); track agent.id) {
+                      <option [value]="agent.internal_id">
+                        {{ agent.name }} · {{ agent.status }}
+                      </option>
+                    }
+                  </select>
+                  @if (fieldError('agent_id'); as error) {
+                    <span class="field-error">{{ error }}</span>
+                  }
+                </label>
+
+                <label class="field">
+                  <span class="field-label">Request label</span>
+                  <input
+                    class="glass-input"
+                    type="text"
+                    formControlName="target_name"
+                    placeholder="Fresh staging refresh"
+                  />
+                  @if (fieldError('target_name'); as error) {
+                    <span class="field-error">{{ error }}</span>
+                  }
+                </label>
+
+                <div class="field-grid">
+                  <label class="field">
+                    <span class="field-label">Target host</span>
+                    <input
+                      class="glass-input"
+                      type="text"
+                      formControlName="target_host"
+                      placeholder="postgres.restore.internal"
+                    />
+                    @if (fieldError('target_host'); as error) {
+                      <span class="field-error">{{ error }}</span>
+                    }
+                  </label>
+
+                  <label class="field">
+                    <span class="field-label">Target port</span>
+                    <input
+                      class="glass-input"
+                      type="number"
+                      min="1"
+                      max="65535"
+                      formControlName="target_port"
+                    />
+                    @if (fieldError('target_port'); as error) {
+                      <span class="field-error">{{ error }}</span>
+                    }
+                  </label>
+                </div>
+
+                <div class="field-grid">
+                  <label class="field">
+                    <span class="field-label">Fresh database name</span>
+                    <input
+                      class="glass-input"
+                      type="text"
+                      formControlName="target_database"
+                      placeholder="restore_target"
+                    />
+                    @if (fieldError('target_database'); as error) {
+                      <span class="field-error">{{ error }}</span>
+                    }
+                  </label>
+
+                  <label class="field">
+                    <span class="field-label">Maintenance database</span>
+                    <input
+                      class="glass-input"
+                      type="text"
+                      formControlName="maintenance_database"
+                      placeholder="postgres"
+                    />
+                  </label>
+                </div>
+
+                <div class="field-grid">
+                  <label class="field">
+                    <span class="field-label">Target username</span>
+                    <input
+                      class="glass-input"
+                      type="text"
+                      formControlName="target_username"
+                      placeholder="restore_admin"
+                    />
+                    @if (fieldError('target_username'); as error) {
+                      <span class="field-error">{{ error }}</span>
+                    }
+                  </label>
+
+                  <label class="field">
+                    <span class="field-label">Target password</span>
+                    <input
+                      class="glass-input"
+                      type="password"
+                      formControlName="target_password"
+                      placeholder="Enter privileged restore credential"
+                    />
+                    @if (fieldError('target_password'); as error) {
+                      <span class="field-error">{{ error }}</span>
+                    }
+                  </label>
+                </div>
+
+                <label class="field">
+                  <span class="field-label">SSL mode</span>
+                  <input
+                    class="glass-input"
+                    type="text"
+                    formControlName="target_ssl_mode"
+                    placeholder="prefer"
+                  />
+                </label>
+
+                <label class="field">
+                  <span class="field-label">Approval context</span>
+                  <textarea
+                    class="glass-input"
+                    rows="4"
+                    formControlName="request_note"
+                    placeholder="Explain why this restore is needed, who approved the window, and why the target is isolated."
+                  ></textarea>
+                </label>
+
+                <label class="confirm-card">
+                  <input type="checkbox" formControlName="confirm_fresh_database" />
+                  <span>
+                    <strong>I confirm this request targets a fresh database.</strong>
+                    <small>
+                      No in-place production overwrite is requested or implied in this flow.
+                    </small>
+                  </span>
+                </label>
+                @if (fieldError('confirm_fresh_database'); as error) {
+                  <span class="field-error">{{ error }}</span>
+                }
+
+                @if (formError(); as error) {
+                  <p class="form-error">{{ error }}</p>
+                }
+
+                <div class="form-actions">
+                  <app-ui-button type="submit" [loading]="submitting()">
+                    Request approval
+                  </app-ui-button>
+                  <app-ui-button variant="secondary" (click)="closeRequest()">
+                    Cancel
+                  </app-ui-button>
+                </div>
+              </form>
+            </app-ui-panel>
+          }
+        } @else {
+          <app-ui-panel variant="strong" padding="lg">
+            <p class="eyebrow">Restore guardrails</p>
+            <h3>Choose a snapshot to open the approval-gated request flow.</h3>
+            <p class="hero-text">
+              Operators can prepare the request here, but viewers cannot. Final
+              execution still requires an admin or owner approval step.
+            </p>
+
+            <div class="capability-list">
+              <div class="capability-item">
+                <span class="capability-dot"></span>
+                <p>Fresh database only in the initial restore release.</p>
+              </div>
+              <div class="capability-item">
+                <span class="capability-dot"></span>
+                <p>Agent pulls the artifact directly from the tenant storage bucket.</p>
+              </div>
+              <div class="capability-item">
+                <span class="capability-dot"></span>
+                <p>Approval queue is visible from the restore history module.</p>
+              </div>
+            </div>
+          </app-ui-panel>
+        }
+
+        <app-ui-panel variant="soft" padding="lg">
+          <div class="section-head compact">
+            <div>
+              <p class="eyebrow">Pending queue</p>
+              <h3>Awaiting approval</h3>
+            </div>
+          </div>
+
+          @if (pendingRestores().length === 0) {
+            <div class="empty-card tight">
+              <p>No restore requests are waiting for approval.</p>
+            </div>
+          } @else {
+            <div class="queue-stack">
+              @for (restore of pendingRestores(); track restore.id) {
+                <article class="queue-card">
+                  <div class="title-row">
+                    <strong>{{ restore.backup_artifact?.name ?? restore.id }}</strong>
+                    <app-ui-status-badge label="Requested" tone="warning" size="sm" />
+                  </div>
+                  <p class="card-subtitle">
+                    {{ restore.restore_target?.database }} on
+                    {{ restore.restore_target?.host }}
+                  </p>
+                  <p class="queue-meta">
+                    Requested {{ formatTimestamp(restore.requested_at) }}
+                  </p>
+                </article>
+              }
+            </div>
+          }
+        </app-ui-panel>
+      </div>
+    </section>
+  }
+</div>

@@ -9,6 +9,13 @@ export type BackupJobStatus =
   | 'succeeded'
   | 'failed'
   | 'cancelled';
+export type RestoreJobStatus =
+  | 'requested'
+  | 'approved'
+  | 'running'
+  | 'succeeded'
+  | 'failed'
+  | 'rejected';
 export type BackupJobType =
   | 'backup_database'
   | 'test_connection'
@@ -131,6 +138,106 @@ export interface BackupJobItem {
   updated_at: string;
 }
 
+export interface BackupArtifactItem {
+  id: string;
+  name: string;
+  storage_provider: string;
+  storage_bucket: string;
+  storage_region: string | null;
+  storage_endpoint: string | null;
+  storage_path: string;
+  size_bytes: number;
+  checksum_sha256: string;
+  compression_algorithm: string | null;
+  encryption_algorithm: string | null;
+  encryption_version: string | null;
+  metadata: Record<string, unknown>;
+  job?: {
+    id: string;
+    status: BackupJobStatus;
+    job_type: BackupJobType;
+  } | null;
+  policy?: {
+    id: number;
+    name: string;
+  } | null;
+  agent?: {
+    id: string;
+    name: string;
+  } | null;
+  uploaded_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RestoreTargetItem {
+  id: string;
+  name: string;
+  driver: DatabaseConnectionDriver;
+  host: string;
+  port: number;
+  maintenance_database: string | null;
+  database: string;
+  username: string;
+  ssl_mode: string | null;
+  overwrite_existing: boolean;
+  metadata: Record<string, unknown>;
+}
+
+export interface RestoreJobItem {
+  id: string;
+  status: RestoreJobStatus;
+  progress_percentage: number;
+  target_mode: string;
+  overwrite_existing: boolean;
+  request_note: string | null;
+  approval_note: string | null;
+  rejection_reason: string | null;
+  status_message: string | null;
+  error_message: string | null;
+  result: Record<string, unknown>;
+  log_excerpt: string | null;
+  backup_artifact?: BackupArtifactItem | null;
+  restore_target?: RestoreTargetItem | null;
+  agent?: {
+    id: string;
+    internal_id: number;
+    name: string;
+    status: AgentStatus;
+  } | null;
+  requested_by?: {
+    id: number;
+    name: string;
+    email: string;
+  } | null;
+  approved_by?: {
+    id: number;
+    name: string;
+    email: string;
+  } | null;
+  rejected_by?: {
+    id: number;
+    name: string;
+    email: string;
+  } | null;
+  execution_job?: {
+    id: string;
+    status: BackupJobStatus;
+    job_type: BackupJobType;
+    progress_percentage: number;
+    status_message: string | null;
+    error_message: string | null;
+  } | null;
+  requested_at: string | null;
+  approved_at: string | null;
+  rejected_at: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  failed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface StorageTargetPayload {
   name: string;
   provider: StorageTargetProvider;
@@ -166,6 +273,21 @@ export interface BackupPolicyPayload {
   compression_enabled: boolean;
   encryption_enabled: boolean;
   is_active: boolean;
+}
+
+export interface RestoreJobPayload {
+  backup_artifact_id: string;
+  agent_id: number;
+  target_name: string;
+  target_host: string;
+  target_port: number;
+  target_database: string;
+  maintenance_database: string | null;
+  target_username: string;
+  target_password: string;
+  target_ssl_mode: string | null;
+  request_note: string | null;
+  confirm_fresh_database: true;
 }
 
 export interface ConnectionTestResult {

@@ -2,14 +2,22 @@ package backup
 
 import "context"
 
-type Adapter interface {
+type BackupAdapter interface {
 	Driver() string
 	TestConnection(ctx context.Context, target DatabaseTarget) error
 	Dump(ctx context.Context, target DatabaseTarget, destinationPath string) error
 }
 
 type RestoreAdapter interface {
-	Restore(ctx context.Context, target DatabaseTarget, sourcePath string) error
+	Driver() string
+	TestRestoreConnection(ctx context.Context, target RestoreTarget) error
+	PrepareRestoreTarget(ctx context.Context, target RestoreTarget) error
+	Restore(ctx context.Context, target RestoreTarget, sourcePath string) error
+}
+
+type Adapter interface {
+	BackupAdapter
+	RestoreAdapter
 }
 
 type Uploader interface {
@@ -22,4 +30,10 @@ type Uploader interface {
 		contentType string,
 		metadata map[string]string,
 	) (UploadResult, error)
+	DownloadFile(
+		ctx context.Context,
+		target StorageTarget,
+		objectKey string,
+		destinationPath string,
+	) (DownloadResult, error)
 }

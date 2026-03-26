@@ -1,0 +1,219 @@
+<div class="history-page">
+  <section class="hero-grid">
+    <app-ui-panel variant="strong" padding="lg">
+      <div class="hero-copy">
+        <p class="eyebrow">Restore history</p>
+        <h2>Review every approval gate, runtime state, and operator note before trusting a restore path.</h2>
+        <p class="hero-text">
+          This surface is optimized for safety. Requested restores stay visible
+          until an admin or owner explicitly approves or rejects them.
+        </p>
+      </div>
+
+      <div class="metric-row">
+        <div class="metric-card">
+          <span class="metric-label">Requested</span>
+          <strong>{{ requestedCount() }}</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Running</span>
+          <strong>{{ runningCount() }}</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Succeeded</span>
+          <strong>{{ succeededCount() }}</strong>
+        </div>
+      </div>
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg">
+      <p class="eyebrow">Approval model</p>
+      <div class="capability-list">
+        <div class="capability-item">
+          <span class="capability-dot"></span>
+          <p>Operators can request restores, but only admins or owners can approve them.</p>
+        </div>
+        <div class="capability-item">
+          <span class="capability-dot"></span>
+          <p>Fresh-database restore is the default target mode in this first release.</p>
+        </div>
+        <div class="capability-item">
+          <span class="capability-dot"></span>
+          <p>Every stage writes back status, progress, and a concise log excerpt.</p>
+        </div>
+      </div>
+    </app-ui-panel>
+  </section>
+
+  @if (loading()) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block">
+        <app-ui-spinner size="lg" />
+        <p>Loading restore approvals and execution history.</p>
+      </div>
+    </app-ui-panel>
+  } @else if (pageError(); as error) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block error">
+        <p>{{ error }}</p>
+        <app-ui-button variant="secondary" (click)="reload()">Retry</app-ui-button>
+      </div>
+    </app-ui-panel>
+  } @else {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Filter</p>
+          <h3>Restore queue and history</h3>
+        </div>
+
+        <a class="inline-link" routerLink="/app/backup-artifacts">
+          New restore request
+        </a>
+      </div>
+
+      <div class="filter-row">
+        @for (filter of filters; track filter.value) {
+          <button
+            type="button"
+            class="filter-chip"
+            [class.active]="statusFilter() === filter.value"
+            (click)="statusFilter.set(filter.value)"
+          >
+            {{ filter.label }}
+          </button>
+        }
+      </div>
+
+      @if (filteredJobs().length === 0) {
+        <div class="empty-card">
+          <p class="eyebrow">Empty state</p>
+          <h4>No restore jobs match the current filter.</h4>
+          <p>
+            Start from the backup artifact inventory to open a fresh restore request.
+          </p>
+        </div>
+      } @else {
+        <div class="history-stack">
+          @for (job of filteredJobs(); track job.id) {
+            <article class="job-card">
+              <div class="card-head">
+                <div class="card-title">
+                  <div class="title-row">
+                    <h4>{{ job.backup_artifact?.name ?? job.id }}</h4>
+                    <app-ui-status-badge
+                      [label]="job.status"
+                      [tone]="statusTone(job.status)"
+                      size="sm"
+                    />
+                  </div>
+                  <p class="card-subtitle">
+                    {{ job.restore_target?.database }} on {{ job.restore_target?.host }}
+                  </p>
+                </div>
+
+                <span class="progress-chip">{{ progressLabel(job) }}</span>
+              </div>
+
+              <div class="meta-grid">
+                <div>
+                  <span class="meta-label">Approval state</span>
+                  <span class="meta-value">{{ actorLabel(job) }}</span>
+                </div>
+                <div>
+                  <span class="meta-label">Agent</span>
+                  <span class="meta-value">{{ job.agent?.name ?? 'Not assigned' }}</span>
+                </div>
+                <div>
+                  <span class="meta-label">Requested</span>
+                  <span class="meta-value">{{ formatTimestamp(job.requested_at) }}</span>
+                </div>
+                <div>
+                  <span class="meta-label">Execution job</span>
+                  <span class="meta-value">{{ job.execution_job?.id ?? 'Not queued yet' }}</span>
+                </div>
+              </div>
+
+              <div class="summary-strip">
+                <div>
+                  <span class="meta-label">Status message</span>
+                  <span class="meta-value">{{ job.status_message ?? 'No status message yet' }}</span>
+                </div>
+                <div>
+                  <span class="meta-label">Error</span>
+                  <span class="meta-value">{{ job.error_message ?? 'No error recorded' }}</span>
+                </div>
+              </div>
+
+              @if (job.request_note) {
+                <div class="note-card">
+                  <span class="meta-label">Request note</span>
+                  <p>{{ job.request_note }}</p>
+                </div>
+              }
+
+              @if (job.approval_note) {
+                <div class="note-card accent">
+                  <span class="meta-label">Approval note</span>
+                  <p>{{ job.approval_note }}</p>
+                </div>
+              }
+
+              @if (job.rejection_reason) {
+                <div class="note-card danger">
+                  <span class="meta-label">Rejection reason</span>
+                  <p>{{ job.rejection_reason }}</p>
+                </div>
+              }
+
+              @if (job.log_excerpt) {
+                <div class="log-card">
+                  <span class="meta-label">Log excerpt</span>
+                  <pre>{{ job.log_excerpt }}</pre>
+                </div>
+              }
+
+              @if (canApprove() && job.status === 'requested') {
+                <div class="decision-row">
+                  <app-ui-button variant="secondary" (click)="openDecision(job, 'approve')">
+                    Approve
+                  </app-ui-button>
+                  <app-ui-button variant="danger" (click)="openDecision(job, 'reject')">
+                    Reject
+                  </app-ui-button>
+                </div>
+
+                @if (decisionJobId() === job.id) {
+                  <div class="decision-card" [class.danger]="decisionMode() === 'reject'">
+                    <p class="decision-title">
+                      {{ decisionMode() === 'approve' ? 'Approval note' : 'Rejection reason' }}
+                    </p>
+                    <textarea
+                      class="glass-input"
+                      rows="4"
+                      [ngModel]="decisionNote()"
+                      (ngModelChange)="decisionNote.set($event)"
+                      [ngModelOptions]="{ standalone: true }"
+                    ></textarea>
+                    <div class="form-actions">
+                      <app-ui-button
+                        [variant]="decisionMode() === 'approve' ? 'primary' : 'danger'"
+                        [loading]="deciding()"
+                        (click)="submitDecision(job)"
+                      >
+                        {{ decisionMode() === 'approve' ? 'Confirm approval' : 'Confirm rejection' }}
+                      </app-ui-button>
+                      <app-ui-button variant="ghost" (click)="cancelDecision()">
+                        Cancel
+                      </app-ui-button>
+                    </div>
+                  </div>
+                }
+              }
+            </article>
+          }
+        </div>
+      }
+    </app-ui-panel>
+  }
+</div>

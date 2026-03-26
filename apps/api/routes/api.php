@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\DatabaseConnections\DatabaseConnectionController
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MetaController;
+use App\Http\Controllers\Api\V1\Restores\WorkspaceRestoreJobController;
 use App\Http\Controllers\Api\V1\StorageTargets\StorageTargetController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentRegistrationController;
@@ -60,6 +61,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/workspaces/current/backup-policies/{backupPolicyId}/run', [BackupPolicyController::class, 'run']);
         Route::get('/workspaces/current/backup-jobs', [BackupJobController::class, 'index']);
         Route::get('/workspaces/current/backup-artifacts', [WorkspaceBackupArtifactController::class, 'index']);
+        Route::get('/workspaces/current/restore-jobs', [WorkspaceRestoreJobController::class, 'index']);
+        Route::post('/workspaces/current/restore-jobs', [WorkspaceRestoreJobController::class, 'store']);
+        Route::post('/workspaces/current/restore-jobs/{restoreJobPublicId}/approve', [WorkspaceRestoreJobController::class, 'approve']);
+        Route::post('/workspaces/current/restore-jobs/{restoreJobPublicId}/reject', [WorkspaceRestoreJobController::class, 'reject']);
         Route::get('/workspaces/current/storage-targets', [StorageTargetController::class, 'index']);
         Route::post('/workspaces/current/storage-targets', [StorageTargetController::class, 'store']);
         Route::get('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'show']);

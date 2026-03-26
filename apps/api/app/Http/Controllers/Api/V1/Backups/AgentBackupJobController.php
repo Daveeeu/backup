@@ -194,7 +194,7 @@ class AgentBackupJobController extends Controller
     private function jobForAgent(Agent $agent, string $jobPublicId): BackupJob
     {
         return $agent->backupJobs()
-            ->with(['policy', 'agent', 'attempts', 'artifacts'])
+            ->with(['policy', 'agent', 'attempts', 'artifacts', 'restoreJob'])
             ->where('public_id', $jobPublicId)
             ->firstOrFail();
     }

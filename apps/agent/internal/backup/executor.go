@@ -42,8 +42,8 @@ func NewExecutor(options Options, logger *slog.Logger) *Executor {
 		options,
 		logger,
 		map[string]Adapter{
-			"postgres": NewPostgresAdapter(options.PGDumpBinary),
-			"mysql":    NewMySQLAdapter(options.MySQLDumpBinary),
+			"postgres": NewPostgresAdapter(options.PGDumpBinary, options.PsqlBinary),
+			"mysql":    NewMySQLAdapter(options.MySQLDumpBinary, options.MySQLBinary),
 		},
 		NewS3Uploader(options.HTTPTimeout),
 	)
@@ -161,6 +161,7 @@ func (executor *Executor) RunBackup(
 		}, func(stepCtx context.Context) error {
 			return executor.runLocalStep(
 				stepCtx,
+				executor.options.ProcessTimeout,
 				"compress_timeout",
 				"backup compression exceeded the configured timeout",
 				func() error {
@@ -209,6 +210,7 @@ func (executor *Executor) RunBackup(
 
 			err := executor.runLocalStep(
 				stepCtx,
+				executor.options.ProcessTimeout,
 				"encrypt_timeout",
 				"backup encryption exceeded the configured timeout",
 				func() error {
@@ -263,6 +265,7 @@ func (executor *Executor) RunBackup(
 
 		err := executor.runLocalStep(
 			stepCtx,
+			executor.options.ProcessTimeout,
 			"checksum_timeout",
 			"checksum calculation exceeded the configured timeout",
 			func() error {
@@ -332,7 +335,16 @@ func (executor *Executor) RunBackup(
 	}
 	artifactMetadata["content_type"] = uploadResult.ContentType
 
-	if err := executor.cleanupWithStep(ctx, reporter, input.JobID, workDir); err != nil {
+	if err := executor.cleanupWithStep(
+		ctx,
+		reporter,
+		input.JobID,
+		"cleanup",
+		98,
+		"Cleaning temporary backup files from the agent.",
+		workDir,
+		executor.options.ProcessTimeout,
+	); err != nil {
 		artifactMetadata["cleanup_status"] = "warning"
 		artifactMetadata["cleanup_error"] = err.Error()
 
@@ -448,7 +460,7 @@ func (executor *Executor) withStep(
 	callback func(stepCtx context.Context) error,
 ) error {
 	executor.logger.Info(
-		"backup pipeline step started",
+		"workflow step started",
 		slog.String("job_id", update.JobID),
 		slog.String("step", update.Step),
 		slog.String("status_message", update.StatusMessage),
@@ -457,7 +469,7 @@ func (executor *Executor) withStep(
 
 	if err := callback(ctx); err != nil {
 		executor.logger.Error(
-			"backup pipeline step failed",
+			"workflow step failed",
 			slog.String("job_id", update.JobID),
 			slog.String("step", update.Step),
 			slog.String("status_message", update.StatusMessage),
@@ -468,7 +480,7 @@ func (executor *Executor) withStep(
 	}
 
 	executor.logger.Info(
-		"backup pipeline step completed",
+		"workflow step completed",
 		slog.String("job_id", update.JobID),
 		slog.String("step", update.Step),
 		slog.Int("progress", update.Progress),
@@ -485,7 +497,7 @@ func (executor *Executor) withStep(
 func (executor *Executor) cleanup(workDir string) {
 	if err := os.RemoveAll(workDir); err != nil {
 		executor.logger.Warn(
-			"failed to clean temporary backup work directory",
+			"failed to clean temporary workflow work directory",
 			slog.String("work_dir", workDir),
 			slog.Any("error", err),
 		)
@@ -494,7 +506,7 @@ func (executor *Executor) cleanup(workDir string) {
 	}
 
 	executor.logger.Info(
-		"temporary backup work directory cleaned",
+		"temporary workflow work directory cleaned",
 		slog.String("work_dir", workDir),
 	)
 }
@@ -503,20 +515,24 @@ func (executor *Executor) cleanupWithStep(
 	ctx context.Context,
 	reporter StepReporter,
 	jobID string,
+	step string,
+	progress int,
+	statusMessage string,
 	workDir string,
+	timeout time.Duration,
 ) error {
 	update := StepUpdate{
 		JobID:         jobID,
-		Step:          "cleanup",
-		Progress:      98,
-		StatusMessage: "Cleaning temporary backup files from the agent.",
+		Step:          step,
+		Progress:      progress,
+		StatusMessage: statusMessage,
 		Details: map[string]any{
 			"work_dir": workDir,
 		},
 	}
 
 	executor.logger.Info(
-		"backup pipeline step started",
+		"workflow step started",
 		slog.String("job_id", update.JobID),
 		slog.String("step", update.Step),
 		slog.String("status_message", update.StatusMessage),
@@ -525,6 +541,7 @@ func (executor *Executor) cleanupWithStep(
 
 	if err := executor.runLocalStep(
 		ctx,
+		timeout,
 		"cleanup_timeout",
 		"temporary file cleanup exceeded the configured timeout",
 		func() error {
@@ -535,7 +552,7 @@ func (executor *Executor) cleanupWithStep(
 	}
 
 	executor.logger.Info(
-		"backup pipeline step completed",
+		"workflow step completed",
 		slog.String("job_id", update.JobID),
 		slog.String("step", update.Step),
 		slog.Int("progress", update.Progress),
@@ -551,11 +568,11 @@ func (executor *Executor) cleanupWithStep(
 
 func (executor *Executor) runLocalStep(
 	ctx context.Context,
+	timeout time.Duration,
 	code string,
 	message string,
 	callback func() error,
 ) error {
-	timeout := executor.options.ProcessTimeout
 	if timeout <= 0 {
 		return callback()
 	}

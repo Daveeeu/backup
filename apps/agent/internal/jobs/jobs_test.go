@@ -49,6 +49,30 @@ func (executor *fakeExecutor) RunBackup(
 	}, nil
 }
 
+func (executor *fakeExecutor) RunRestore(
+	ctx context.Context,
+	input backup.RestoreInput,
+	reporter backup.StepReporter,
+) (map[string]any, error) {
+	if reporter != nil {
+		if err := reporter.ReportStep(ctx, backup.StepUpdate{
+			Step:          "download",
+			Progress:      25,
+			StatusMessage: "Artifact downloaded.",
+			Details:       map[string]any{},
+		}); err != nil {
+			return nil, err
+		}
+	}
+
+	return map[string]any{
+		"workflow":        "restore_database",
+		"artifact_id":     input.Artifact.ID,
+		"target_database": input.Target.Database,
+		"cleanup_status":  "completed",
+	}, nil
+}
+
 func (executor *fakeExecutor) TestConnection(
 	ctx context.Context,
 	input backup.Input,
@@ -138,5 +162,69 @@ func TestRunnerRejectsUnsupportedJobTypes(t *testing.T) {
 	}))
 	if err == nil {
 		t.Fatal("expected unsupported job type error")
+	}
+}
+
+func TestRunnerExecutesRestoreDatabaseWorkflow(t *testing.T) {
+	runner := NewRunnerWithExecutor(
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		&fakeExecutor{},
+	)
+	job := Job{
+		ID:   "job_restore_01",
+		Type: TypeRestoreDB,
+		Payload: Payload{
+			StorageTarget: StorageTarget{
+				Provider:  "minio",
+				Bucket:    "workspace-backups",
+				AccessKey: "storage-access",
+				SecretKey: "storage-secret",
+			},
+			Artifact: BackupArtifact{
+				ID:             "art_01",
+				StoragePath:    "workspace/demo/backups/backup.sql.gz.enc",
+				ChecksumSHA256: strings.Repeat("a", 64),
+			},
+			RestoreTarget: RestoreTarget{
+				Driver:   "postgres",
+				Host:     "localhost",
+				Port:     5432,
+				Database: "restore_target",
+				Username: "restore",
+				Password: "secret",
+			},
+			RestoreRequest: RestoreRequest{
+				ID:         "restore_01",
+				TargetMode: "create_database",
+			},
+		},
+	}
+
+	progressCalls := 0
+
+	result, err := runner.Execute(context.Background(), job, ProgressReporterFunc(func(
+		ctx context.Context,
+		job Job,
+		progress int,
+		statusMessage string,
+		result map[string]any,
+	) error {
+		progressCalls++
+		return nil
+	}))
+	if err != nil {
+		t.Fatalf("Execute() returned error: %v", err)
+	}
+
+	if progressCalls != 1 {
+		t.Fatalf("expected 1 progress update, got %d", progressCalls)
+	}
+
+	if result.Result["target_database"] != "restore_target" {
+		t.Fatalf("expected restore target database in result, got %#v", result.Result)
+	}
+
+	if len(result.Artifacts) != 0 {
+		t.Fatalf("expected no artifacts for restore workflow, got %#v", result.Artifacts)
 	}
 }

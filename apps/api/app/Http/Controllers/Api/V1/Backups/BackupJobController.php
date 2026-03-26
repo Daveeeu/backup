@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Backups;
 
 use App\Http\Controllers\Controller;
+use App\Domain\Backups\Enums\BackupJobType;
 use App\Http\Resources\Api\V1\BackupJobResource;
 use App\Models\BackupJob;
 use App\Models\Workspace;
@@ -26,6 +27,7 @@ class BackupJobController extends Controller
 
         $query = $workspace->backupJobs()
             ->with(['policy', 'agent', 'attempts', 'artifacts'])
+            ->where('job_type', BackupJobType::BackupDatabase)
             ->latest();
 
         if ($backupPolicyId > 0) {

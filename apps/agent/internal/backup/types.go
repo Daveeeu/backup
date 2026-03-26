@@ -6,15 +6,21 @@ import (
 )
 
 type Options struct {
-	BufferDir            string
-	HTTPTimeout          time.Duration
-	ConnectTimeout       time.Duration
-	DumpTimeout          time.Duration
-	ProcessTimeout       time.Duration
-	UploadTimeout        time.Duration
-	EncryptionPassphrase string
-	PGDumpBinary         string
-	MySQLDumpBinary      string
+	BufferDir              string
+	HTTPTimeout            time.Duration
+	ConnectTimeout         time.Duration
+	DumpTimeout            time.Duration
+	ProcessTimeout         time.Duration
+	UploadTimeout          time.Duration
+	RestoreConnectTimeout  time.Duration
+	RestoreDownloadTimeout time.Duration
+	RestoreProcessTimeout  time.Duration
+	RestoreExecuteTimeout  time.Duration
+	EncryptionPassphrase   string
+	PGDumpBinary           string
+	MySQLDumpBinary        string
+	PsqlBinary             string
+	MySQLBinary            string
 }
 
 type Input struct {
@@ -49,6 +55,43 @@ type StorageTarget struct {
 	AccessKey string
 	SecretKey string
 	Prefix    string
+}
+
+type RestoreInput struct {
+	JobID    string
+	Artifact ArtifactSource
+	Storage  StorageTarget
+	Target   RestoreTarget
+}
+
+type ArtifactSource struct {
+	ID                   string
+	Name                 string
+	StorageProvider      string
+	StorageBucket        string
+	StorageRegion        string
+	StorageEndpoint      string
+	StoragePath          string
+	SizeBytes            int64
+	ChecksumSHA256       string
+	CompressionAlgorithm string
+	EncryptionAlgorithm  string
+	EncryptionVersion    string
+	Metadata             map[string]any
+}
+
+type RestoreTarget struct {
+	ID                  string
+	Name                string
+	Driver              string
+	Host                string
+	Port                int
+	MaintenanceDatabase string
+	Database            string
+	Username            string
+	Password            string
+	SSLMode             string
+	OverwriteExisting   bool
 }
 
 type ArtifactMetadata struct {
@@ -95,6 +138,19 @@ type UploadResult struct {
 	UploadedAt     time.Time
 	StorageETag    string
 	StorageVersion string
+}
+
+type DownloadResult struct {
+	Provider       string
+	Bucket         string
+	Path           string
+	Region         string
+	Endpoint       string
+	ContentType    string
+	DownloadedAt   time.Time
+	StorageETag    string
+	StorageVersion string
+	SizeBytes      int64
 }
 
 type StepError struct {
