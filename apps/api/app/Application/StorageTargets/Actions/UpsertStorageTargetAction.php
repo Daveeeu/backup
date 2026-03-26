@@ -3,6 +3,7 @@
 namespace App\Application\StorageTargets\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\Subscriptions\Services\WorkspaceLimitEnforcer;
 use App\Models\StorageTarget;
 use App\Models\User;
 use App\Models\Workspace;
@@ -13,6 +14,7 @@ class UpsertStorageTargetAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly WorkspaceLimitEnforcer $workspaceLimitEnforcer,
     ) {}
 
     /**
@@ -32,6 +34,10 @@ class UpsertStorageTargetAction
         return DB::transaction(function () use ($actor, $workspace, $attributes, $request, $storageTarget): StorageTarget {
             $isCreating = ! $storageTarget->exists;
             $isDefault = (bool) ($attributes['is_default'] ?? false);
+
+            if ($isCreating) {
+                $this->workspaceLimitEnforcer->ensureStorageTargetSlotAvailable($workspace);
+            }
 
             if ($isCreating && ! $workspace->storageTargets()->exists()) {
                 $isDefault = true;

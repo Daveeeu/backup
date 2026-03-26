@@ -48,6 +48,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/workspaces', [WorkspaceController::class, 'store']);
         Route::get('/workspaces/current', [CurrentWorkspaceController::class, 'show']);
+        Route::get('/workspaces/current/subscription-summary', [CurrentWorkspaceController::class, 'subscriptionSummary']);
         Route::put('/workspaces/current', [CurrentWorkspaceController::class, 'update']);
         Route::get('/workspaces/current/members', [WorkspaceMemberController::class, 'index']);
         Route::post('/workspaces/current/agent-registrations', [WorkspaceAgentRegistrationController::class, 'store']);

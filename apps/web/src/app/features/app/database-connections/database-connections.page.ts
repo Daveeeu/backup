@@ -1,7 +1,11 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { getApiErrorMessage, getValidationErrors } from '../../../core/http/api-error.utils';
+import {
+  getApiErrorMessage,
+  getValidationErrors,
+  isWorkspaceLimitExceeded,
+} from '../../../core/http/api-error.utils';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { WorkspaceResourcesApiService } from '../../../core/resources/workspace-resources.api';
 import {
@@ -9,6 +13,7 @@ import {
   DatabaseConnectionItem,
   DatabaseConnectionPayload,
 } from '../../../core/resources/workspace-resources.models';
+import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
 import { UiSpinnerComponent } from '../../../shared/ui/spinner/ui-spinner.component';
@@ -29,6 +34,9 @@ export class DatabaseConnectionsPageComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly api = inject(WorkspaceResourcesApiService);
   private readonly notifications = inject(NotificationService);
+  private readonly subscriptionSummary = inject(
+    WorkspaceSubscriptionSummaryService,
+  );
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -59,6 +67,13 @@ export class DatabaseConnectionsPageComponent implements OnInit {
     () =>
       this.items().find((item) => item.id === this.editingId()) ?? null,
   );
+  protected readonly databaseMetric = computed(() =>
+    this.subscriptionSummary.metric('database_connections'),
+  );
+  protected readonly plan = this.subscriptionSummary.plan;
+  protected readonly canCreateNewConnection = computed(
+    () => this.isEditing() || !(this.databaseMetric()?.reached ?? false),
+  );
 
   protected readonly form = this.formBuilder.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2)]],
@@ -73,12 +88,18 @@ export class DatabaseConnectionsPageComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.applyPasswordValidators(false);
-    await this.loadDatabaseConnections();
+    await Promise.all([
+      this.loadDatabaseConnections(),
+      this.subscriptionSummary.refresh(),
+    ]);
     this.openCreate();
   }
 
   protected async reload(): Promise<void> {
-    await this.loadDatabaseConnections();
+    await Promise.all([
+      this.loadDatabaseConnections(),
+      this.subscriptionSummary.refresh(),
+    ]);
   }
 
   protected openCreate(): void {
@@ -126,6 +147,11 @@ export class DatabaseConnectionsPageComponent implements OnInit {
   }
 
   protected async submit(): Promise<void> {
+    if (!this.isEditing() && !this.canCreateNewConnection()) {
+      this.formError.set(this.databaseLimitMessage());
+      return;
+    }
+
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -154,10 +180,17 @@ export class DatabaseConnectionsPageComponent implements OnInit {
         );
       }
 
-      await this.loadDatabaseConnections();
+      await Promise.all([
+        this.loadDatabaseConnections(),
+        this.subscriptionSummary.refresh(),
+      ]);
       this.openCreate();
       this.panelOpen.set(false);
     } catch (error) {
+      if (isWorkspaceLimitExceeded(error)) {
+        await this.subscriptionSummary.refresh();
+      }
+
       this.formError.set(
         getApiErrorMessage(
           error,
@@ -212,7 +245,10 @@ export class DatabaseConnectionsPageComponent implements OnInit {
         'Database connection deleted',
         'The workspace source definition was removed.',
       );
-      await this.loadDatabaseConnections();
+      await Promise.all([
+        this.loadDatabaseConnections(),
+        this.subscriptionSummary.refresh(),
+      ]);
 
       if (this.editingId() === connection.id) {
         this.openCreate();
@@ -270,6 +306,17 @@ export class DatabaseConnectionsPageComponent implements OnInit {
 
   protected isDeleting(connectionId: number): boolean {
     return this.deletingId() === connectionId;
+  }
+
+  protected databaseLimitMessage(): string {
+    const metric = this.databaseMetric();
+    const planName = this.plan()?.name ?? 'Free';
+
+    if (!metric?.limit) {
+      return `${planName} workspace capacity for database connections is currently unavailable.`;
+    }
+
+    return `${planName} allows up to ${metric.limit} database connections per workspace. Delete an unused source or wait for paid plan upgrades before adding more.`;
   }
 
   private async loadDatabaseConnections(): Promise<void> {

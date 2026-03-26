@@ -6,6 +6,7 @@ import { firstValueFrom, startWith } from 'rxjs';
 import {
   getApiErrorMessage,
   getValidationErrors,
+  isWorkspaceLimitExceeded,
 } from '../../../core/http/api-error.utils';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { WorkspaceResourcesApiService } from '../../../core/resources/workspace-resources.api';
@@ -20,6 +21,7 @@ import {
   DatabaseConnectionItem,
   StorageTarget,
 } from '../../../core/resources/workspace-resources.models';
+import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
 import { UiSpinnerComponent } from '../../../shared/ui/spinner/ui-spinner.component';
@@ -43,6 +45,9 @@ export class BackupPoliciesPageComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly api = inject(WorkspaceResourcesApiService);
   private readonly notifications = inject(NotificationService);
+  private readonly subscriptionSummary = inject(
+    WorkspaceSubscriptionSummaryService,
+  );
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -96,6 +101,18 @@ export class BackupPoliciesPageComponent implements OnInit {
     ),
     { initialValue: this.form.controls.schedule_type.getRawValue() },
   );
+  private readonly activeToggle = toSignal(
+    this.form.controls.is_active.valueChanges.pipe(
+      startWith(this.form.controls.is_active.getRawValue()),
+    ),
+    { initialValue: this.form.controls.is_active.getRawValue() },
+  );
+  private readonly retentionDays = toSignal(
+    this.form.controls.retention_days.valueChanges.pipe(
+      startWith(this.form.controls.retention_days.getRawValue()),
+    ),
+    { initialValue: this.form.controls.retention_days.getRawValue() },
+  );
 
   protected readonly requiresCron = computed(() => this.scheduleType() === 'cron');
   protected readonly isEditing = computed(() => this.editingId() !== null);
@@ -125,6 +142,28 @@ export class BackupPoliciesPageComponent implements OnInit {
           .filter((id): id is number => id !== undefined),
       ).size,
   );
+  protected readonly activePolicyMetric = computed(() =>
+    this.subscriptionSummary.metric('active_backup_policies'),
+  );
+  protected readonly retentionMetric = computed(() =>
+    this.subscriptionSummary.metric('artifact_retention_days'),
+  );
+  protected readonly plan = this.subscriptionSummary.plan;
+  protected readonly retentionLimit = computed(
+    () => this.retentionMetric()?.limit ?? 3650,
+  );
+  protected readonly activePolicyCreateBlocked = computed(() => {
+    const metric = this.activePolicyMetric();
+
+    if (!metric?.reached || !this.activeToggle()) {
+      return false;
+    }
+
+    return !(this.isEditing() && this.selectedPolicy()?.is_active);
+  });
+  protected readonly retentionLimitExceeded = computed(
+    () => Number(this.retentionDays()) > this.retentionLimit(),
+  );
 
   constructor() {
     this.form.controls.schedule_type.valueChanges
@@ -153,7 +192,7 @@ export class BackupPoliciesPageComponent implements OnInit {
       backup_type: 'full',
       schedule_type: 'manual',
       cron_expression: '',
-      retention_days: 7,
+      retention_days: Math.min(7, this.retentionLimit()),
       compression_enabled: true,
       encryption_enabled: false,
       is_active: true,
@@ -198,6 +237,19 @@ export class BackupPoliciesPageComponent implements OnInit {
       return;
     }
 
+    if (this.activePolicyCreateBlocked()) {
+      this.formError.set(this.activePolicyLimitMessage());
+      return;
+    }
+
+    if (this.retentionLimitExceeded()) {
+      this.formError.set(this.retentionLimitMessage());
+      this.validationErrors.set({
+        retention_days: [this.retentionLimitMessage()],
+      });
+      return;
+    }
+
     this.saving.set(true);
     this.formError.set(null);
     this.validationErrors.set({});
@@ -225,6 +277,10 @@ export class BackupPoliciesPageComponent implements OnInit {
       this.openCreate();
       this.panelOpen.set(false);
     } catch (error) {
+      if (isWorkspaceLimitExceeded(error)) {
+        await this.subscriptionSummary.refresh();
+      }
+
       this.formError.set(
         getApiErrorMessage(
           error,
@@ -312,6 +368,10 @@ export class BackupPoliciesPageComponent implements OnInit {
       return field === 'retention_days'
         ? 'Use a retention window between 1 and 3650 days.'
         : 'Choose a valid workspace resource.';
+    }
+
+    if (field === 'retention_days' && this.retentionLimitExceeded()) {
+      return this.retentionLimitMessage();
     }
 
     return this.validationErrors()[field]?.[0] ?? null;
@@ -404,6 +464,21 @@ export class BackupPoliciesPageComponent implements OnInit {
     return this.runningPolicyId() === policyId;
   }
 
+  protected activePolicyLimitMessage(): string {
+    const metric = this.activePolicyMetric();
+    const planName = this.plan()?.name ?? 'Free';
+
+    if (!metric?.limit) {
+      return `${planName} cannot activate additional backup policies right now.`;
+    }
+
+    return `${planName} allows up to ${metric.limit} active backup policies. Create the policy as inactive or pause an existing rule first.`;
+  }
+
+  protected retentionLimitMessage(): string {
+    return `${this.plan()?.name ?? 'Free'} allows backup retention up to ${this.retentionLimit()} days.`;
+  }
+
   private async loadPage(): Promise<void> {
     this.loading.set(true);
     this.pageError.set(null);
@@ -421,6 +496,7 @@ export class BackupPoliciesPageComponent implements OnInit {
         firstValueFrom(this.api.listAgents()),
         firstValueFrom(this.api.listDatabaseConnections()),
         firstValueFrom(this.api.listStorageTargets()),
+        this.subscriptionSummary.refresh(),
       ]);
 
       this.policies.set(policiesResponse.data.backup_policies);

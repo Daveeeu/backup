@@ -28,12 +28,12 @@ class CreateWorkspaceAction
     {
         return DB::transaction(function () use ($user, $attributes, $request): Workspace {
             $freePlan = Plan::query()
-                ->where('code', Plan::CODE_FREE)
+                ->where('code', (string) config('subscriptions.default_plan_code', Plan::CODE_FREE))
                 ->where('is_active', true)
                 ->first();
 
             if ($freePlan === null) {
-                throw new RuntimeException('The free plan is not configured.');
+                throw new RuntimeException('The default workspace plan is not configured.');
             }
 
             $workspace = Workspace::query()->create([

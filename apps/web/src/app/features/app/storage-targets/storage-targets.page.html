@@ -38,10 +38,31 @@
             <h3>Storage targets</h3>
           </div>
 
-          <app-ui-button variant="secondary" (click)="openCreate()">
+          <app-ui-button
+            variant="secondary"
+            [disabled]="!canCreateNewTarget()"
+            (click)="openCreate()"
+          >
             New target
           </app-ui-button>
         </div>
+
+        @if (storageMetric(); as metric) {
+          <div class="limit-banner" [class.limit]="metric.reached">
+            <div>
+              <p class="eyebrow">Plan guardrail</p>
+              <h4>{{ metric.current }} / {{ metric.limit ?? 'Unlimited' }} storage targets used</h4>
+              <p>
+                {{
+                  metric.reached
+                    ? storageLimitMessage()
+                    : (metric.remaining ?? 0) + ' storage slot(s) remain on the ' + (plan()?.name ?? 'Free') + ' plan.'
+                }}
+              </p>
+            </div>
+            <span class="limit-pill">{{ plan()?.name ?? 'Free' }}</span>
+          </div>
+        }
 
         @if (loading()) {
           <div class="state-block">
@@ -63,7 +84,12 @@
               Add the first user-owned bucket destination to prepare artifact
               upload paths for future backup jobs.
             </p>
-            <app-ui-button (click)="openCreate()">Create first target</app-ui-button>
+            <app-ui-button
+              [disabled]="!canCreateNewTarget()"
+              (click)="openCreate()"
+            >
+              Create first target
+            </app-ui-button>
           </div>
         } @else {
           <div class="card-stack">
@@ -148,6 +174,14 @@
           </div>
 
           <form class="resource-form" [formGroup]="form" (ngSubmit)="submit()">
+            @if (!isEditing() && storageMetric()?.reached) {
+              <div class="guardrail-card">
+                <p class="eyebrow">Limit reached</p>
+                <h4>New storage targets are blocked on the free plan.</h4>
+                <p>{{ storageLimitMessage() }}</p>
+              </div>
+            }
+
             <label class="field">
               <span class="field-label">Display name</span>
               <input class="glass-input" type="text" formControlName="name" placeholder="Primary production bucket" />
@@ -226,7 +260,11 @@
                   New target
                 </app-ui-button>
               }
-              <app-ui-button type="submit" [loading]="saving()">
+              <app-ui-button
+                type="submit"
+                [disabled]="!isEditing() && !canCreateNewTarget()"
+                [loading]="saving()"
+              >
                 {{ isEditing() ? 'Save changes' : 'Create target' }}
               </app-ui-button>
             </div>

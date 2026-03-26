@@ -21,6 +21,12 @@ export type BackupJobType =
   | 'test_connection'
   | 'verify_backup'
   | 'restore_database';
+export type WorkspaceUsageMetricKey =
+  | 'agents'
+  | 'database_connections'
+  | 'storage_targets'
+  | 'active_backup_policies'
+  | 'artifact_retention_days';
 
 export interface StorageTarget {
   id: number;
@@ -236,6 +242,48 @@ export interface RestoreJobItem {
   failed_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface WorkspaceUsageMetric {
+  key: WorkspaceUsageMetricKey;
+  label: string;
+  description: string;
+  unit: 'count' | 'days';
+  current: number;
+  limit: number | null;
+  remaining: number | null;
+  reached: boolean;
+  utilization_percentage: number | null;
+}
+
+export interface WorkspaceSubscriptionSummary {
+  workspace_id: number;
+  plan: {
+    code: string;
+    name: string;
+    description: string;
+    currency: string | null;
+    price_monthly_amount: number;
+    is_free: boolean;
+    limits: Record<string, number | string | null>;
+  };
+  subscription: {
+    status: string;
+    current_period_start: string | null;
+    current_period_end: string | null;
+    trial_ends_at: string | null;
+  };
+  usage: WorkspaceUsageMetric[];
+  limit_state: {
+    has_reached_limit: boolean;
+    reached_metrics: WorkspaceUsageMetricKey[];
+  };
+  upgrade: {
+    billing_enabled: boolean;
+    title: string;
+    description: string;
+    cta_label: string;
+  };
 }
 
 export interface StorageTargetPayload {

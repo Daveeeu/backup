@@ -166,6 +166,37 @@ class WorkspaceResourceSettingsTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_free_plan_blocks_creating_storage_targets_beyond_limit(): void
+    {
+        [$user] = $this->createWorkspaceUser(WorkspaceRole::Operator);
+
+        Sanctum::actingAs($user);
+
+        foreach ([1, 2] as $index) {
+            $this->postJson('/api/v1/workspaces/current/storage-targets', [
+                'name' => "Storage {$index}",
+                'provider' => 's3',
+                'bucket' => "bucket-{$index}",
+                'region' => 'eu-central-1',
+                'access_key' => 'ACCESSKEY',
+                'secret_key' => 'SECRETKEY',
+            ])->assertCreated();
+        }
+
+        $this->postJson('/api/v1/workspaces/current/storage-targets', [
+            'name' => 'Storage overflow',
+            'provider' => 'minio',
+            'bucket' => 'bucket-overflow',
+            'region' => 'eu-central-1',
+            'endpoint' => 'https://minio.example.test',
+            'access_key' => 'ACCESSKEY',
+            'secret_key' => 'SECRETKEY',
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('meta.code', 'workspace_limit_exceeded')
+            ->assertJsonPath('meta.metric', 'storage_targets');
+    }
+
     public function test_operator_can_crud_database_connections_and_password_stays_masked(): void
     {
         [$user, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Operator);
@@ -269,6 +300,40 @@ class WorkspaceResourceSettingsTest extends TestCase
             'actor_id' => $user->getKey(),
             'event' => 'database_connection.connection_tested',
         ]);
+    }
+
+    public function test_free_plan_blocks_creating_database_connections_beyond_limit(): void
+    {
+        [$user] = $this->createWorkspaceUser(WorkspaceRole::Operator);
+
+        Sanctum::actingAs($user);
+
+        foreach ([1, 2, 3] as $index) {
+            $this->postJson('/api/v1/workspaces/current/database-connections', [
+                'name' => "Database {$index}",
+                'driver' => 'postgres',
+                'host' => "db-{$index}.internal",
+                'port' => 5432,
+                'database' => "app_{$index}",
+                'username' => 'backup_user',
+                'password' => 'secret-password',
+                'ssl_mode' => 'prefer',
+            ])->assertCreated();
+        }
+
+        $this->postJson('/api/v1/workspaces/current/database-connections', [
+            'name' => 'Database overflow',
+            'driver' => 'mysql',
+            'host' => 'db-overflow.internal',
+            'port' => 3306,
+            'database' => 'overflow',
+            'username' => 'backup_user',
+            'password' => 'secret-password',
+            'ssl_mode' => 'preferred',
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('meta.code', 'workspace_limit_exceeded')
+            ->assertJsonPath('meta.metric', 'database_connections');
     }
 
     /**

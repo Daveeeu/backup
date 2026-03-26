@@ -1,7 +1,11 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
-import { getApiErrorMessage, getValidationErrors } from '../../../core/http/api-error.utils';
+import {
+  getApiErrorMessage,
+  getValidationErrors,
+  isWorkspaceLimitExceeded,
+} from '../../../core/http/api-error.utils';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { WorkspaceResourcesApiService } from '../../../core/resources/workspace-resources.api';
 import {
@@ -9,6 +13,7 @@ import {
   StorageTargetPayload,
   StorageTargetProvider,
 } from '../../../core/resources/workspace-resources.models';
+import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
 import { UiSpinnerComponent } from '../../../shared/ui/spinner/ui-spinner.component';
@@ -29,6 +34,9 @@ export class StorageTargetsPageComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly api = inject(WorkspaceResourcesApiService);
   private readonly notifications = inject(NotificationService);
+  private readonly subscriptionSummary = inject(
+    WorkspaceSubscriptionSummaryService,
+  );
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -59,6 +67,13 @@ export class StorageTargetsPageComponent implements OnInit {
     () =>
       this.items().find((item) => item.id === this.editingId()) ?? null,
   );
+  protected readonly storageMetric = computed(() =>
+    this.subscriptionSummary.metric('storage_targets'),
+  );
+  protected readonly plan = this.subscriptionSummary.plan;
+  protected readonly canCreateNewTarget = computed(
+    () => this.isEditing() || !(this.storageMetric()?.reached ?? false),
+  );
 
   protected readonly form = this.formBuilder.nonNullable.group({
     name: ['', [Validators.required, Validators.minLength(2)]],
@@ -74,12 +89,18 @@ export class StorageTargetsPageComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.applySecretValidators(false);
-    await this.loadStorageTargets();
+    await Promise.all([
+      this.loadStorageTargets(),
+      this.subscriptionSummary.refresh(),
+    ]);
     this.openCreate();
   }
 
   protected async reload(): Promise<void> {
-    await this.loadStorageTargets();
+    await Promise.all([
+      this.loadStorageTargets(),
+      this.subscriptionSummary.refresh(),
+    ]);
   }
 
   protected openCreate(): void {
@@ -129,6 +150,11 @@ export class StorageTargetsPageComponent implements OnInit {
   }
 
   protected async submit(): Promise<void> {
+    if (!this.isEditing() && !this.canCreateNewTarget()) {
+      this.formError.set(this.storageLimitMessage());
+      return;
+    }
+
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -157,10 +183,17 @@ export class StorageTargetsPageComponent implements OnInit {
         );
       }
 
-      await this.loadStorageTargets();
+      await Promise.all([
+        this.loadStorageTargets(),
+        this.subscriptionSummary.refresh(),
+      ]);
       this.openCreate();
       this.panelOpen.set(false);
     } catch (error) {
+      if (isWorkspaceLimitExceeded(error)) {
+        await this.subscriptionSummary.refresh();
+      }
+
       this.formError.set(
         getApiErrorMessage(
           error,
@@ -212,7 +245,10 @@ export class StorageTargetsPageComponent implements OnInit {
         'Storage target deleted',
         'The workspace destination was removed.',
       );
-      await this.loadStorageTargets();
+      await Promise.all([
+        this.loadStorageTargets(),
+        this.subscriptionSummary.refresh(),
+      ]);
 
       if (this.editingId() === storageTarget.id) {
         this.openCreate();
@@ -265,6 +301,17 @@ export class StorageTargetsPageComponent implements OnInit {
 
   protected isDeleting(storageTargetId: number): boolean {
     return this.deletingId() === storageTargetId;
+  }
+
+  protected storageLimitMessage(): string {
+    const metric = this.storageMetric();
+    const planName = this.plan()?.name ?? 'Free';
+
+    if (!metric?.limit) {
+      return `${planName} workspace capacity for storage targets is currently unavailable.`;
+    }
+
+    return `${planName} allows up to ${metric.limit} storage targets per workspace. Delete an unused target or wait for upgrades to unlock more capacity.`;
   }
 
   private async loadStorageTargets(): Promise<void> {

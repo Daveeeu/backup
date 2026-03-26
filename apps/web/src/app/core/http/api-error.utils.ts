@@ -33,3 +33,17 @@ export function getValidationErrors(error: unknown): Record<string, string[]> {
 
   return apiError?.errors ?? {};
 }
+
+export function getApiErrorMeta(error: unknown): Record<string, unknown> | null {
+  if (!(error instanceof HttpErrorResponse)) {
+    return null;
+  }
+
+  const apiError = error.error as Partial<ApiErrorResponse> | undefined;
+
+  return apiError?.meta ?? null;
+}
+
+export function isWorkspaceLimitExceeded(error: unknown): boolean {
+  return getApiErrorMeta(error)?.['code'] === 'workspace_limit_exceeded';
+}

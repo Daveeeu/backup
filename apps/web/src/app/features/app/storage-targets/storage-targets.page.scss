@@ -107,7 +107,9 @@ h2 {
 
 .state-block,
 .empty-card,
-.resource-card {
+.resource-card,
+.limit-banner,
+.guardrail-card {
   padding: 1rem 1.05rem;
   border-radius: 1.1rem;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -123,6 +125,33 @@ h2 {
 .state-block.error {
   border-color: rgba(251, 113, 133, 0.2);
   background: rgba(251, 113, 133, 0.08);
+}
+
+.limit-banner,
+.guardrail-card {
+  display: grid;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.limit-banner.limit,
+.guardrail-card {
+  border-color: rgba(251, 113, 133, 0.22);
+  background: rgba(251, 113, 133, 0.08);
+}
+
+.limit-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-height: 2rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
 }
 
 .empty-card h4 {

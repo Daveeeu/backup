@@ -38,10 +38,31 @@
             <h3>Database connections</h3>
           </div>
 
-          <app-ui-button variant="secondary" (click)="openCreate()">
+          <app-ui-button
+            variant="secondary"
+            [disabled]="!canCreateNewConnection()"
+            (click)="openCreate()"
+          >
             New connection
           </app-ui-button>
         </div>
+
+        @if (databaseMetric(); as metric) {
+          <div class="limit-banner" [class.limit]="metric.reached">
+            <div>
+              <p class="eyebrow">Plan guardrail</p>
+              <h4>{{ metric.current }} / {{ metric.limit ?? 'Unlimited' }} database sources used</h4>
+              <p>
+                {{
+                  metric.reached
+                    ? databaseLimitMessage()
+                    : (metric.remaining ?? 0) + ' source slot(s) remain on the ' + (plan()?.name ?? 'Free') + ' plan.'
+                }}
+              </p>
+            </div>
+            <span class="limit-pill">{{ plan()?.name ?? 'Free' }}</span>
+          </div>
+        }
 
         @if (loading()) {
           <div class="state-block">
@@ -63,7 +84,12 @@
               Define the first PostgreSQL or MySQL source to prepare the
               workspace for future backup and restore workflows.
             </p>
-            <app-ui-button (click)="openCreate()">Create first connection</app-ui-button>
+            <app-ui-button
+              [disabled]="!canCreateNewConnection()"
+              (click)="openCreate()"
+            >
+              Create first connection
+            </app-ui-button>
           </div>
         } @else {
           <div class="card-stack">
@@ -141,6 +167,14 @@
           </div>
 
           <form class="resource-form" [formGroup]="form" (ngSubmit)="submit()">
+            @if (!isEditing() && databaseMetric()?.reached) {
+              <div class="guardrail-card">
+                <p class="eyebrow">Limit reached</p>
+                <h4>New database connections are blocked on the free plan.</h4>
+                <p>{{ databaseLimitMessage() }}</p>
+              </div>
+            }
+
             <label class="field">
               <span class="field-label">Display name</span>
               <input class="glass-input" type="text" formControlName="name" placeholder="Primary production PostgreSQL" />
@@ -219,7 +253,11 @@
                   New connection
                 </app-ui-button>
               }
-              <app-ui-button type="submit" [loading]="saving()">
+              <app-ui-button
+                type="submit"
+                [disabled]="!isEditing() && !canCreateNewConnection()"
+                [loading]="saving()"
+              >
                 {{ isEditing() ? 'Save changes' : 'Create connection' }}
               </app-ui-button>
             </div>

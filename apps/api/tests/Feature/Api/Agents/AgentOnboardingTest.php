@@ -129,6 +129,94 @@ class AgentOnboardingTest extends TestCase
         ])->assertStatus(422);
     }
 
+    public function test_free_plan_blocks_agent_registration_token_generation_and_registration_beyond_limit(): void
+    {
+        [$user, $workspace] = $this->createWorkspaceOperator(WorkspaceRole::Owner);
+
+        Agent::query()->create([
+            'public_id' => (string) Str::ulid(),
+            'workspace_id' => $workspace->getKey(),
+            'name' => 'agent-01',
+            'status' => AgentStatus::Pending,
+            'fingerprint' => 'sha256:limit-agent-01',
+            'hostname' => 'agent-01.internal',
+            'platform' => 'linux/amd64',
+            'version' => '0.1.0',
+            'labels' => [],
+            'metadata' => [],
+            'registered_at' => now(),
+        ]);
+        Agent::query()->create([
+            'public_id' => (string) Str::ulid(),
+            'workspace_id' => $workspace->getKey(),
+            'name' => 'agent-02',
+            'status' => AgentStatus::Pending,
+            'fingerprint' => 'sha256:limit-agent-02',
+            'hostname' => 'agent-02.internal',
+            'platform' => 'linux/amd64',
+            'version' => '0.1.0',
+            'labels' => [],
+            'metadata' => [],
+            'registered_at' => now(),
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/workspaces/current/agent-registrations', [
+            'name' => 'Overflow agent',
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('meta.code', 'workspace_limit_exceeded')
+            ->assertJsonPath('meta.metric', 'agents');
+
+        Agent::query()->delete();
+
+        $plainTextToken = $this->postJson('/api/v1/workspaces/current/agent-registrations', [
+            'name' => 'Deferred agent',
+        ])->assertCreated()->json('data.plain_text_token');
+
+        Agent::query()->create([
+            'public_id' => (string) Str::ulid(),
+            'workspace_id' => $workspace->getKey(),
+            'name' => 'agent-03',
+            'status' => AgentStatus::Pending,
+            'fingerprint' => 'sha256:limit-agent-03',
+            'hostname' => 'agent-03.internal',
+            'platform' => 'linux/amd64',
+            'version' => '0.1.0',
+            'labels' => [],
+            'metadata' => [],
+            'registered_at' => now(),
+        ]);
+        Agent::query()->create([
+            'public_id' => (string) Str::ulid(),
+            'workspace_id' => $workspace->getKey(),
+            'name' => 'agent-04',
+            'status' => AgentStatus::Pending,
+            'fingerprint' => 'sha256:limit-agent-04',
+            'hostname' => 'agent-04.internal',
+            'platform' => 'linux/amd64',
+            'version' => '0.1.0',
+            'labels' => [],
+            'metadata' => [],
+            'registered_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/agents/register', [
+            'registration_token' => $plainTextToken,
+            'name' => 'agent-overflow-register',
+            'hostname' => 'agent-overflow-register.internal',
+            'platform' => 'linux/amd64',
+            'version' => '0.1.0',
+            'fingerprint' => 'sha256:limit-agent-register',
+            'key_algorithm' => 'ed25519',
+            'public_key' => base64_encode(random_bytes(32)),
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('meta.code', 'workspace_limit_exceeded')
+            ->assertJsonPath('meta.metric', 'agents');
+    }
+
     public function test_expired_registration_token_is_rejected(): void
     {
         [$user, $workspace] = $this->createWorkspaceOperator(WorkspaceRole::Owner);

@@ -1,85 +1,208 @@
 <div class="dashboard-page">
-  <section class="dashboard-hero">
+  <section class="hero-grid">
     <app-ui-panel variant="strong" padding="lg" class="hero-main">
-      <p class="eyebrow">Workspace overview</p>
+      <p class="eyebrow">Workspace control plane</p>
       <h2>
-        Operational confidence for
+        Free-tier guardrails for
         {{ currentWorkspace()?.workspace?.name ?? 'your backup workspace' }}.
       </h2>
       <p class="hero-copy">
-        This dashboard foundation is ready for backup runs, restore workflows,
-        agent telemetry, and usage-aware subscription surfaces without changing
-        the shell architecture later.
+        Usage limits stay visible before operators hit them, so agents,
+        database sources, storage targets, and active policy capacity remain
+        predictable even before billing launches.
       </p>
 
-      <div class="hero-grid">
+      <div class="hero-stats">
         <div class="hero-kpi">
-          <span class="hero-kpi-label">Active operator</span>
-          <span class="hero-kpi-value">{{ user()?.name }}</span>
+          <span class="hero-kpi-label">Current plan</span>
+          <strong>{{ plan()?.name ?? 'Free' }}</strong>
         </div>
         <div class="hero-kpi">
-          <span class="hero-kpi-label">Current role</span>
-          <span class="hero-kpi-value">
-            {{ currentWorkspace()?.role ?? 'Not selected' }}
+          <span class="hero-kpi-label">Workspace role</span>
+          <strong>{{ currentWorkspace()?.role ?? 'Not selected' }}</strong>
+        </div>
+        <div class="hero-kpi">
+          <span class="hero-kpi-label">Operator</span>
+          <strong>{{ user()?.name ?? 'Unknown' }}</strong>
+        </div>
+      </div>
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg" class="plan-panel">
+      <p class="eyebrow">Plan summary</p>
+      <div class="plan-price-row">
+        <div>
+          <h3>{{ plan()?.name ?? 'Free' }}</h3>
+          <p class="plan-copy">
+            {{ plan()?.description || 'Starter workspace plan for safe SaaS onboarding.' }}
+          </p>
+        </div>
+        <div class="price-pill">
+          <strong>$0</strong>
+          <span>monthly</span>
+        </div>
+      </div>
+
+      <div class="plan-meta">
+        <span class="plan-chip">Outbound-only agents</span>
+        <span class="plan-chip">User-owned storage</span>
+        <span class="plan-chip">Approval-first restores</span>
+      </div>
+
+      <div class="upgrade-card" [class.attention]="limitState()?.has_reached_limit">
+        <span class="upgrade-label">
+          {{
+            limitState()?.has_reached_limit
+              ? 'Capacity attention needed'
+              : 'Upgrade placeholder'
+          }}
+        </span>
+        <p>
+          {{
+            limitState()?.has_reached_limit
+              ? 'One or more free plan limits are already reached. Billing is still disabled, so treat this as an operational guardrail rather than a purchase path.'
+              : summary()?.upgrade?.description || 'Billing is not enabled yet. Paid plans can be surfaced later without changing this workspace model.'
+          }}
+        </p>
+        <app-ui-button variant="secondary" [disabled]="true">
+          {{ summary()?.upgrade?.cta_label || 'Upgrade coming soon' }}
+        </app-ui-button>
+      </div>
+    </app-ui-panel>
+  </section>
+
+  @if (loading() && !summary()) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block">
+        <app-ui-spinner size="lg" />
+        <p>Loading workspace usage and free plan guardrails.</p>
+      </div>
+    </app-ui-panel>
+  } @else if (summaryError() && !summary()) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block error">
+        <p>{{ summaryError() }}</p>
+        <app-ui-button variant="secondary" (click)="reloadSummary()">
+          Retry
+        </app-ui-button>
+      </div>
+    </app-ui-panel>
+  } @else {
+    <section class="usage-grid">
+      @for (metric of usageCards(); track metric.key) {
+        <app-ui-panel
+          padding="lg"
+          class="usage-card"
+          [class.warning]="metric.state === 'warning'"
+          [class.danger]="metric.state === 'danger'"
+        >
+          <div class="usage-head">
+            <div>
+              <p class="eyebrow">{{ metric.label }}</p>
+              <h3>{{ usageValue(metric) }}</h3>
+            </div>
+            <span class="usage-state">
+              {{
+                metric.reached
+                  ? 'Reached'
+                  : metric.remaining === 0
+                    ? 'Full'
+                    : metric.unit === 'days'
+                      ? metric.current + ' days'
+                      : metric.current + ' used'
+              }}
+            </span>
+          </div>
+
+          <div class="progress-track">
+            <span
+              class="progress-fill"
+              [style.width.%]="metric.utilization_percentage ?? 0"
+            ></span>
+          </div>
+
+          <p class="usage-copy">{{ metric.description }}</p>
+          <p class="usage-detail">{{ metric.detail }}</p>
+        </app-ui-panel>
+      }
+    </section>
+
+    <section class="insight-grid">
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Onboarding state</p>
+            <h3>
+              {{
+                hasCompletedOnboarding()
+                  ? 'Foundation ready for guarded rollout'
+                  : 'Finish the first workspace setup path'
+              }}
+            </h3>
+          </div>
+          <span class="summary-pill">
+            {{ onboardingReadyCount() }}/{{ onboardingChecks().length }} ready
           </span>
         </div>
-        <div class="hero-kpi">
-          <span class="hero-kpi-label">API endpoint</span>
-          <span class="hero-kpi-value">{{ runtimeConfig.apiBaseUrl }}</span>
+
+        <div class="check-list">
+          @for (item of onboardingChecks(); track item.label) {
+            <div class="check-item" [class.ready]="item.ready">
+              <span class="check-dot"></span>
+              <div>
+                <strong>{{ item.label }}</strong>
+                <p>{{ item.detail }}</p>
+              </div>
+            </div>
+          }
         </div>
-      </div>
-    </app-ui-panel>
-
-    <app-ui-panel variant="soft" padding="lg" class="hero-side">
-      <p class="eyebrow">Immediate next step</p>
-      <h3>Connect a first agent and validate the outbound control loop.</h3>
-      <p class="panel-copy">
-        Once an agent session is connected, this shell can expand into scheduled
-        backup runs, restore approvals, and audit-safe job history.
-      </p>
-    </app-ui-panel>
-  </section>
-
-  <section class="metrics-grid">
-    @for (metric of metrics(); track metric.label) {
-      <app-ui-panel
-        padding="lg"
-        [variant]="metric.tone === 'success' ? 'strong' : 'soft'"
-      >
-        <p class="eyebrow">{{ metric.label }}</p>
-        <h3>{{ metric.value }}</h3>
-        <p class="panel-copy">{{ metric.detail }}</p>
       </app-ui-panel>
-    }
-  </section>
 
-  <section class="content-grid">
-    <app-ui-panel variant="soft" padding="lg">
-      <p class="eyebrow">Execution roadmap</p>
-      <h3>What to wire next</h3>
+      <app-ui-panel variant="strong" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Operational guardrails</p>
+            <h3>
+              {{
+                reachedMetricLabels().length > 0
+                  ? 'Free plan limits already reached'
+                  : 'Capacity is still available'
+              }}
+            </h3>
+          </div>
+          <span class="summary-pill api-pill">{{ runtimeConfig.apiBaseUrl }}</span>
+        </div>
 
-      <div class="list">
-        @for (priority of priorities; track priority) {
-          <div class="list-item">
-            <span class="list-dot"></span>
-            <p>{{ priority }}</p>
+        @if (reachedMetricLabels().length > 0) {
+          <div class="alert-card">
+            <strong>Watch these caps</strong>
+            <p>{{ reachedMetricLabels().join(', ') }}</p>
+          </div>
+        } @else {
+          <div class="alert-card calm">
+            <strong>Guardrails are healthy</strong>
+            <p>
+              The current workspace still has headroom before the free plan
+              blocks new infrastructure definitions.
+            </p>
           </div>
         }
-      </div>
-    </app-ui-panel>
 
-    <app-ui-panel variant="strong" padding="lg">
-      <p class="eyebrow">Platform signals</p>
-      <h3>Foundation status</h3>
-
-      <div class="signal-list">
-        @for (signal of platformSignals; track signal) {
+        <div class="signal-list">
           <div class="signal-item">
-            <span class="signal-pill">Ready</span>
-            <p>{{ signal }}</p>
+            <span class="signal-pill">Safe by default</span>
+            <p>Billing is absent, but plan-aware enforcement is already active.</p>
           </div>
-        }
-      </div>
-    </app-ui-panel>
-  </section>
+          <div class="signal-item">
+            <span class="signal-pill">Storage direct</span>
+            <p>Artifacts stay out of the Laravel API and land in user-owned object storage.</p>
+          </div>
+          <div class="signal-item">
+            <span class="signal-pill">Restore gated</span>
+            <p>Dangerous restore flows still require explicit approval before execution.</p>
+          </div>
+        </div>
+      </app-ui-panel>
+    </section>
+  }
 </div>

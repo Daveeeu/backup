@@ -47,7 +47,7 @@ class BackupOrchestrationTest extends TestCase
             'storage_target_id' => $storageTarget->getKey(),
             'backup_type' => 'full',
             'schedule_type' => 'manual',
-            'retention_days' => 14,
+            'retention_days' => 7,
             'compression_enabled' => true,
             'encryption_enabled' => true,
             'is_active' => true,
@@ -65,7 +65,7 @@ class BackupOrchestrationTest extends TestCase
             'id' => $backupPolicyId,
             'workspace_id' => $workspace->getKey(),
             'agent_id' => $agent->getKey(),
-            'retention_days' => 14,
+            'retention_days' => 7,
             'encryption_enabled' => true,
         ]);
 
@@ -77,7 +77,7 @@ class BackupOrchestrationTest extends TestCase
             'backup_type' => 'full',
             'schedule_type' => 'cron',
             'cron_expression' => '0 * * * *',
-            'retention_days' => 21,
+            'retention_days' => 7,
             'compression_enabled' => true,
             'encryption_enabled' => false,
             'is_active' => true,
@@ -150,6 +150,102 @@ class BackupOrchestrationTest extends TestCase
         $this->assertDatabaseCount('backup_jobs', 1);
 
         Carbon::setTestNow();
+    }
+
+    public function test_free_plan_limits_active_backup_policies_and_retention_days(): void
+    {
+        [$user, $workspace] = $this->createWorkspaceOperator(WorkspaceRole::Operator);
+        $databaseConnection = $this->createDatabaseConnection($workspace);
+        $storageTarget = $this->createStorageTarget($workspace);
+        $agent = $this->createAgent($workspace);
+
+        BackupPolicy::query()->create([
+            'workspace_id' => $workspace->getKey(),
+            'agent_id' => $agent->getKey(),
+            'database_connection_id' => $databaseConnection->getKey(),
+            'storage_target_id' => $storageTarget->getKey(),
+            'name' => 'Policy A',
+            'backup_type' => 'full',
+            'schedule_type' => 'manual',
+            'retention_days' => 7,
+            'compression_enabled' => true,
+            'encryption_enabled' => false,
+            'is_active' => true,
+        ]);
+        BackupPolicy::query()->create([
+            'workspace_id' => $workspace->getKey(),
+            'agent_id' => $agent->getKey(),
+            'database_connection_id' => $databaseConnection->getKey(),
+            'storage_target_id' => $storageTarget->getKey(),
+            'name' => 'Policy B',
+            'backup_type' => 'full',
+            'schedule_type' => 'manual',
+            'retention_days' => 7,
+            'compression_enabled' => true,
+            'encryption_enabled' => false,
+            'is_active' => true,
+        ]);
+        BackupPolicy::query()->create([
+            'workspace_id' => $workspace->getKey(),
+            'agent_id' => $agent->getKey(),
+            'database_connection_id' => $databaseConnection->getKey(),
+            'storage_target_id' => $storageTarget->getKey(),
+            'name' => 'Policy C',
+            'backup_type' => 'full',
+            'schedule_type' => 'manual',
+            'retention_days' => 7,
+            'compression_enabled' => true,
+            'encryption_enabled' => false,
+            'is_active' => true,
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/workspaces/current/backup-policies', [
+            'name' => 'Policy overflow',
+            'agent_id' => $agent->getKey(),
+            'database_connection_id' => $databaseConnection->getKey(),
+            'storage_target_id' => $storageTarget->getKey(),
+            'backup_type' => 'full',
+            'schedule_type' => 'manual',
+            'retention_days' => 7,
+            'compression_enabled' => true,
+            'encryption_enabled' => false,
+            'is_active' => true,
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('meta.code', 'workspace_limit_exceeded')
+            ->assertJsonPath('meta.metric', 'active_backup_policies');
+
+        $this->postJson('/api/v1/workspaces/current/backup-policies', [
+            'name' => 'Policy draft',
+            'agent_id' => $agent->getKey(),
+            'database_connection_id' => $databaseConnection->getKey(),
+            'storage_target_id' => $storageTarget->getKey(),
+            'backup_type' => 'full',
+            'schedule_type' => 'manual',
+            'retention_days' => 7,
+            'compression_enabled' => true,
+            'encryption_enabled' => false,
+            'is_active' => false,
+        ])->assertCreated();
+
+        $this->postJson('/api/v1/workspaces/current/backup-policies', [
+            'name' => 'Retention overflow',
+            'agent_id' => $agent->getKey(),
+            'database_connection_id' => $databaseConnection->getKey(),
+            'storage_target_id' => $storageTarget->getKey(),
+            'backup_type' => 'full',
+            'schedule_type' => 'manual',
+            'retention_days' => 14,
+            'compression_enabled' => true,
+            'encryption_enabled' => false,
+            'is_active' => false,
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('meta.code', 'workspace_limit_exceeded')
+            ->assertJsonPath('meta.metric', 'artifact_retention_days')
+            ->assertJsonPath('errors.retention_days.0', 'The Free plan allows backup artifact retention up to 7 days. The requested retention was 14 days.');
     }
 
     public function test_agent_can_poll_start_progress_and_complete_a_backup_job(): void

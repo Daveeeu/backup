@@ -106,7 +106,9 @@ h2 {
 .job-card,
 .empty-card,
 .state-block,
-.summary-strip {
+.summary-strip,
+.limit-card,
+.guardrail-card {
   padding: 1rem 1.05rem;
   border-radius: 1.15rem;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -176,6 +178,25 @@ h2 {
 .empty-card.accent {
   border-color: rgba(125, 211, 252, 0.18);
   background: rgba(125, 211, 252, 0.08);
+}
+
+.limit-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.limit-card,
+.guardrail-card {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.limit-card.limit,
+.guardrail-card {
+  border-color: rgba(251, 113, 133, 0.22);
+  background: rgba(251, 113, 133, 0.08);
 }
 
 .state-block {
@@ -345,6 +366,7 @@ h2 {
 
 @media (max-width: 760px) {
   .metric-row,
+  .limit-strip,
   .field-grid,
   .toggle-grid,
   .meta-grid,

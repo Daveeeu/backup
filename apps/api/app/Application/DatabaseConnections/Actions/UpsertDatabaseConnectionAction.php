@@ -3,6 +3,7 @@
 namespace App\Application\DatabaseConnections\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\Subscriptions\Services\WorkspaceLimitEnforcer;
 use App\Models\DatabaseConnection;
 use App\Models\User;
 use App\Models\Workspace;
@@ -13,6 +14,7 @@ class UpsertDatabaseConnectionAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly WorkspaceLimitEnforcer $workspaceLimitEnforcer,
     ) {}
 
     /**
@@ -31,6 +33,10 @@ class UpsertDatabaseConnectionAction
 
         return DB::transaction(function () use ($actor, $workspace, $attributes, $request, $databaseConnection): DatabaseConnection {
             $isCreating = ! $databaseConnection->exists;
+
+            if ($isCreating) {
+                $this->workspaceLimitEnforcer->ensureDatabaseConnectionSlotAvailable($workspace);
+            }
 
             $databaseConnection->fill([
                 'workspace_id' => $workspace->getKey(),

@@ -1,5 +1,6 @@
 <?php
 
+use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
 use App\Support\Http\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -45,6 +46,15 @@ return Application::configure(basePath: dirname(__DIR__))
             return ApiResponse::error(
                 message: $exception->getMessage() !== '' ? $exception->getMessage() : 'This action is unauthorized.',
                 status: Response::HTTP_FORBIDDEN,
+            );
+        });
+
+        $exceptions->render(function (WorkspaceLimitExceededException $exception, Request $request) {
+            return ApiResponse::error(
+                message: $exception->getMessage(),
+                status: $exception->status(),
+                errors: $exception->errors(),
+                meta: $exception->meta(),
             );
         });
 

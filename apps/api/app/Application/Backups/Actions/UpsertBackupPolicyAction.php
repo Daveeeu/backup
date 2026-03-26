@@ -3,6 +3,7 @@
 namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\Subscriptions\Services\WorkspaceLimitEnforcer;
 use App\Models\BackupPolicy;
 use App\Models\User;
 use App\Models\Workspace;
@@ -13,6 +14,7 @@ class UpsertBackupPolicyAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly WorkspaceLimitEnforcer $workspaceLimitEnforcer,
     ) {}
 
     /**
@@ -31,6 +33,17 @@ class UpsertBackupPolicyAction
 
         return DB::transaction(function () use ($actor, $workspace, $attributes, $request, $backupPolicy): BackupPolicy {
             $isCreating = ! $backupPolicy->exists;
+            $willBeActive = (bool) ($attributes['is_active'] ?? true);
+
+            $this->workspaceLimitEnforcer->ensureActiveBackupPolicySlotAvailable(
+                workspace: $workspace,
+                willBeActive: $willBeActive,
+                backupPolicy: $backupPolicy->exists ? $backupPolicy : null,
+            );
+            $this->workspaceLimitEnforcer->ensureArtifactRetentionWithinLimit(
+                workspace: $workspace,
+                retentionDays: (int) $attributes['retention_days'],
+            );
 
             $backupPolicy->fill([
                 'workspace_id' => $workspace->getKey(),
@@ -44,7 +57,7 @@ class UpsertBackupPolicyAction
                 'retention_days' => (int) $attributes['retention_days'],
                 'compression_enabled' => (bool) ($attributes['compression_enabled'] ?? false),
                 'encryption_enabled' => (bool) ($attributes['encryption_enabled'] ?? false),
-                'is_active' => (bool) ($attributes['is_active'] ?? true),
+                'is_active' => $willBeActive,
             ]);
 
             if ($backupPolicy->schedule_type->value === 'manual') {

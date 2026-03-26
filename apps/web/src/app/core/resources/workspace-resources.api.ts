@@ -16,6 +16,7 @@ import {
   RestoreJobPayload,
   StorageTarget,
   StorageTargetPayload,
+  WorkspaceSubscriptionSummary,
 } from './workspace-resources.models';
 
 @Injectable({
@@ -28,6 +29,14 @@ export class WorkspaceResourcesApiService {
   listAgents(): Observable<ApiResponse<{ agents: AgentItem[] }>> {
     return this.http.get<ApiResponse<{ agents: AgentItem[] }>>(
       `${this.apiBaseUrl}/workspaces/current/agents`,
+    );
+  }
+
+  getSubscriptionSummary(): Observable<
+    ApiResponse<{ summary: WorkspaceSubscriptionSummary | null }>
+  > {
+    return this.http.get<ApiResponse<{ summary: WorkspaceSubscriptionSummary | null }>>(
+      `${this.apiBaseUrl}/workspaces/current/subscription-summary`,
     );
   }
 

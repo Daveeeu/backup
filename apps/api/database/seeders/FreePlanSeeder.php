@@ -9,19 +9,16 @@ class FreePlanSeeder extends Seeder
 {
     public function run(): void
     {
+        $plan = config('subscriptions.plans.free', []);
+
         Plan::query()->updateOrCreate(
             ['code' => Plan::CODE_FREE],
             [
-                'name' => 'Free',
-                'description' => 'Starter workspace plan for onboarding and low-volume usage.',
-                'currency' => 'USD',
-                'price_monthly_amount' => 0,
-                'limits' => [
-                    'members' => 3,
-                    'agents' => 2,
-                    'backup_sources' => 5,
-                    'retention_days' => 7,
-                ],
+                'name' => $plan['name'] ?? 'Free',
+                'description' => $plan['description'] ?? 'Starter workspace plan for onboarding and low-volume usage.',
+                'currency' => $plan['currency'] ?? 'USD',
+                'price_monthly_amount' => $plan['price_monthly_amount'] ?? 0,
+                'limits' => $plan['limits'] ?? [],
                 'is_active' => true,
                 'sort_order' => 10,
             ],

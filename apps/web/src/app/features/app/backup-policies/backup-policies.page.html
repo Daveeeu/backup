@@ -77,6 +77,39 @@
             </app-ui-button>
           </div>
 
+          <div class="limit-strip">
+            @if (activePolicyMetric(); as metric) {
+              <div class="limit-card" [class.limit]="metric.reached">
+                <p class="eyebrow">Active policy cap</p>
+                <h4>{{ metric.current }} / {{ metric.limit ?? 'Unlimited' }}</h4>
+                <p>
+                  {{
+                    metric.reached
+                      ? activePolicyLimitMessage()
+                      : (metric.remaining ?? 0) + ' active policy slot(s) remain on the ' + (plan()?.name ?? 'Free') + ' plan.'
+                  }}
+                </p>
+              </div>
+            }
+
+            @if (retentionMetric(); as metric) {
+              <div
+                class="limit-card"
+                [class.limit]="retentionLimitExceeded() || metric.reached"
+              >
+                <p class="eyebrow">Retention ceiling</p>
+                <h4>{{ retentionLimit() }} days</h4>
+                <p>
+                  {{
+                    retentionLimitExceeded() || metric.reached
+                      ? retentionLimitMessage()
+                      : 'Retention stays capped by the current free workspace plan.'
+                  }}
+                </p>
+              </div>
+            }
+          </div>
+
           @if (!canCreatePolicies()) {
             <div class="empty-card accent">
               <p class="eyebrow">Dependencies</p>
@@ -251,6 +284,20 @@
             </div>
 
             <form class="policy-form" [formGroup]="form" (ngSubmit)="submit()">
+              @if (activePolicyCreateBlocked() || retentionLimitExceeded()) {
+                <div class="guardrail-card">
+                  <p class="eyebrow">Plan guardrail</p>
+                  <h4>Free plan enforcement is blocking this policy setup.</h4>
+                  <p>
+                    {{
+                      activePolicyCreateBlocked()
+                        ? activePolicyLimitMessage()
+                        : retentionLimitMessage()
+                    }}
+                  </p>
+                </div>
+              }
+
               <label class="field">
                 <span class="field-label">Policy name</span>
                 <input
@@ -346,7 +393,7 @@
                     class="glass-input"
                     type="number"
                     min="1"
-                    max="3650"
+                    [attr.max]="retentionLimit()"
                     formControlName="retention_days"
                   />
                   @if (fieldError('retention_days'); as error) {
@@ -418,7 +465,7 @@
 
                 <app-ui-button
                   type="submit"
-                  [disabled]="!canCreatePolicies()"
+                  [disabled]="!canCreatePolicies() || activePolicyCreateBlocked() || retentionLimitExceeded()"
                   [loading]="saving()"
                 >
                   {{ isEditing() ? 'Save changes' : 'Create policy' }}

@@ -4,6 +4,7 @@ namespace App\Application\Agents\Actions;
 
 use App\Application\Agents\Support\AgentSecretHasher;
 use App\Application\Audit\AuditLogService;
+use App\Application\Subscriptions\Services\WorkspaceLimitEnforcer;
 use App\Models\AgentRegistration;
 use App\Models\User;
 use App\Models\Workspace;
@@ -16,6 +17,7 @@ class GenerateAgentRegistrationTokenAction
     public function __construct(
         private readonly AgentSecretHasher $secretHasher,
         private readonly AuditLogService $auditLogService,
+        private readonly WorkspaceLimitEnforcer $workspaceLimitEnforcer,
     ) {}
 
     /**
@@ -29,6 +31,8 @@ class GenerateAgentRegistrationTokenAction
         Request $request,
     ): array {
         return DB::transaction(function () use ($actor, $workspace, $attributes, $request): array {
+            $this->workspaceLimitEnforcer->ensureAgentSlotAvailable($workspace);
+
             $publicId = (string) Str::ulid();
             $secret = Str::random(64);
             $expiresAt = now()->addMinutes(

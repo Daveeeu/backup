@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Application\Subscriptions\Services\WorkspaceSubscriptionSummaryService;
 use App\Application\Workspaces\Actions\SwitchWorkspaceAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Workspaces\SwitchCurrentWorkspaceRequest;
@@ -58,6 +59,25 @@ class CurrentWorkspaceController extends Controller
                 ]),
             ],
             message: 'Workspace context updated.',
+        );
+    }
+
+    public function subscriptionSummary(
+        Request $request,
+        WorkspaceSubscriptionSummaryService $workspaceSubscriptionSummary,
+    ): JsonResponse {
+        $user = $request->user()->load('currentWorkspace.currentSubscription.plan');
+        $workspace = $user->currentWorkspace;
+
+        return ApiResponse::success(
+            data: [
+                'summary' => $workspace !== null
+                    ? $workspaceSubscriptionSummary($workspace)
+                    : null,
+            ],
+            message: $workspace !== null
+                ? 'Workspace subscription summary retrieved.'
+                : 'No active workspace selected.',
         );
     }
 }

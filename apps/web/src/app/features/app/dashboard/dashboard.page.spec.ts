@@ -2,12 +2,71 @@ import { TestBed } from '@angular/core/testing';
 import { DashboardPageComponent } from './dashboard.page';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
 
 describe('DashboardPageComponent', () => {
   beforeEach(async () => {
+    const summarySignal = signal({
+      workspace_id: 1,
+      plan: {
+        code: 'free',
+        name: 'Free',
+        description: 'Starter workspace plan',
+        currency: 'USD',
+        price_monthly_amount: 0,
+        is_free: true,
+        limits: {},
+      },
+      subscription: {
+        status: 'active',
+        current_period_start: null,
+        current_period_end: null,
+        trial_ends_at: null,
+      },
+      usage: [
+        {
+          key: 'agents',
+          label: 'Agents',
+          description: 'Connected agents',
+          unit: 'count' as const,
+          current: 1,
+          limit: 2,
+          remaining: 1,
+          reached: false,
+          utilization_percentage: 50,
+        },
+      ],
+      limit_state: {
+        has_reached_limit: false,
+        reached_metrics: [],
+      },
+      upgrade: {
+        billing_enabled: false,
+        title: 'Upgrade placeholder',
+        description: 'Billing disabled',
+        cta_label: 'Upgrade coming soon',
+      },
+    });
+
     await TestBed.configureTestingModule({
       imports: [DashboardPageComponent],
-      providers: [provideHttpClient(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideRouter([]),
+        {
+          provide: WorkspaceSubscriptionSummaryService,
+          useValue: {
+            summary: summarySignal.asReadonly(),
+            loading: signal(false).asReadonly(),
+            error: signal(null).asReadonly(),
+            plan: signal(summarySignal().plan).asReadonly(),
+            limitState: signal(summarySignal().limit_state).asReadonly(),
+            usage: signal(summarySignal().usage).asReadonly(),
+            refresh: async () => summarySignal(),
+          },
+        },
+      ],
     }).compileComponents();
   });
 
@@ -18,7 +77,7 @@ describe('DashboardPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
 
     expect(compiled.querySelector('h2')?.textContent).toContain(
-      'Operational confidence',
+      'Free-tier guardrails',
     );
   });
 });

@@ -4,6 +4,7 @@ namespace App\Application\Agents\Actions;
 
 use App\Application\Agents\Support\AgentSecretHasher;
 use App\Application\Audit\AuditLogService;
+use App\Application\Subscriptions\Services\WorkspaceLimitEnforcer;
 use App\Domain\Agents\Enums\AgentStatus;
 use App\Models\Agent;
 use App\Models\AgentIdentity;
@@ -18,6 +19,7 @@ class RegisterAgentAction
     public function __construct(
         private readonly AgentSecretHasher $secretHasher,
         private readonly AuditLogService $auditLogService,
+        private readonly WorkspaceLimitEnforcer $workspaceLimitEnforcer,
     ) {}
 
     /**
@@ -38,6 +40,7 @@ class RegisterAgentAction
     {
         return DB::transaction(function () use ($attributes, $request): array {
             [$registration] = $this->resolveRegistration($attributes['registration_token']);
+            $this->workspaceLimitEnforcer->ensureAgentSlotAvailable($registration->workspace);
 
             if (Agent::query()->where('fingerprint', trim($attributes['fingerprint']))->exists()) {
                 throw ValidationException::withMessages([
