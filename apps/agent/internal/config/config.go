@@ -26,6 +26,7 @@ type Config struct {
 	RestoreExecuteTimeout  time.Duration
 	HTTPTimeout            time.Duration
 	LogLevel               string
+	HealthAddress          string
 	BufferDir              string
 	StateDir               string
 	EncryptionPassphrase   string
@@ -109,6 +110,7 @@ func Load() (Config, error) {
 		RestoreExecuteTimeout:  restoreExecuteTimeout,
 		HTTPTimeout:            httpTimeout,
 		LogLevel:               stringFromEnv("AGENT_LOG_LEVEL", "info"),
+		HealthAddress:          stringFromEnv("AGENT_HEALTH_ADDRESS", "127.0.0.1:8081"),
 		BufferDir:              stringFromEnv("AGENT_BUFFER_DIR", filepath.Join(os.TempDir(), "backup-agent", "buffer")),
 		StateDir:               stringFromEnv("AGENT_STATE_DIR", filepath.Join(os.TempDir(), "backup-agent", "state")),
 		EncryptionPassphrase:   strings.TrimSpace(os.Getenv("AGENT_ENCRYPTION_PASSPHRASE")),

@@ -1,9 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import {
-  RouterLink,
-  RouterLinkActive,
-  RouterOutlet,
-} from '@angular/router';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthSessionService } from '../auth/auth-session.service';
 import { NotificationService } from '../notifications/notification.service';
 import { UiButtonComponent } from '../../shared/ui/button/ui-button.component';
@@ -96,11 +92,7 @@ export class AppShellComponent {
   protected readonly user = this.auth.user;
   protected readonly currentWorkspace = this.auth.currentWorkspace;
   protected readonly memberships = computed(() =>
-    this.auth
-      .memberships()
-      .filter(
-        (membership) => membership.workspace !== undefined,
-      ),
+    this.auth.memberships().filter((membership) => membership.workspace !== undefined),
   );
   protected readonly workspaceSwitching = this.auth.workspaceSwitching;
   protected readonly userInitials = computed(() => {

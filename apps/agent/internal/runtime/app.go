@@ -11,6 +11,7 @@ import (
 
 	"backup-agent/internal/config"
 	"backup-agent/internal/controlplane"
+	"backup-agent/internal/health"
 	"backup-agent/internal/identity"
 	"backup-agent/internal/jobs"
 	"backup-agent/pkg/version"
@@ -22,32 +23,63 @@ type App struct {
 	controlPlane *controlplane.Client
 	stateStore   *identity.Store
 	jobRunner    *jobs.Runner
+	healthState  *health.State
+	healthServer *health.Server
 }
 
 func New(cfg config.Config, logger *slog.Logger) *App {
-	return &App{
+	healthState := health.NewState(version.String())
+
+	app := &App{
 		config:       cfg,
 		logger:       logger,
 		controlPlane: controlplane.New(cfg, logger),
 		stateStore:   identity.NewStore(cfg.StateDir),
 		jobRunner:    jobs.NewRunner(cfg, logger),
+		healthState:  healthState,
 	}
+
+	if cfg.HealthAddress != "" {
+		app.healthServer = health.NewServer(cfg.HealthAddress, healthState, logger)
+	}
+
+	return app
 }
 
 func (app *App) Run(ctx context.Context) error {
+	if app.healthServer != nil {
+		app.healthServer.Start()
+		defer func() {
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+
+			if err := app.healthServer.Shutdown(shutdownCtx); err != nil && !errors.Is(err, context.Canceled) {
+				app.logger.Warn("agent health server shutdown failed", slog.Any("error", err))
+			}
+		}()
+	}
+
 	if err := app.prepareFilesystem(); err != nil {
+		app.healthState.MarkError(err)
+
 		return err
 	}
 
 	descriptor, err := app.descriptor()
 	if err != nil {
+		app.healthState.MarkError(err)
+
 		return err
 	}
 
 	state, err := app.ensureRegistration(ctx, descriptor)
 	if err != nil {
+		app.healthState.MarkError(err)
+
 		return err
 	}
+
+	app.healthState.MarkRegistered(state.AgentID, state.Workspace.Slug)
 
 	app.logger.Info(
 		"agent ready",
@@ -83,12 +115,18 @@ func (app *App) runControlLoop(
 	descriptor controlplane.Descriptor,
 ) error {
 	if err := app.controlPlane.CheckIn(ctx, state, descriptor); err != nil {
+		app.healthState.MarkError(err)
+
 		if !app.handleRetryable("initial heartbeat", err) {
 			return err
 		}
+	} else {
+		app.healthState.MarkHeartbeat()
 	}
 
 	if err := app.pollAndProcessJobs(ctx, state); err != nil {
+		app.healthState.MarkError(err)
+
 		if !app.handleRetryable("initial job poll", err) {
 			return err
 		}
@@ -114,12 +152,18 @@ func (app *App) runControlLoop(
 			return nil
 		case <-heartbeatTicker.C:
 			if err := app.controlPlane.CheckIn(ctx, state, descriptor); err != nil {
+				app.healthState.MarkError(err)
+
 				if !app.handleRetryable("heartbeat", err) {
 					return err
 				}
+			} else {
+				app.healthState.MarkHeartbeat()
 			}
 		case <-jobPollTicker.C:
 			if err := app.pollAndProcessJobs(ctx, state); err != nil {
+				app.healthState.MarkError(err)
+
 				if !app.handleRetryable("job poll", err) {
 					return err
 				}
@@ -139,6 +183,7 @@ func (app *App) pollAndProcessJobs(ctx context.Context, state identity.State) er
 			"no queued jobs available",
 			slog.String("agent_id", state.AgentID),
 		)
+		app.healthState.MarkJobPoll()
 
 		return nil
 	}
@@ -151,6 +196,8 @@ func (app *App) pollAndProcessJobs(ctx context.Context, state identity.State) er
 
 	for _, job := range queuedJobs {
 		if err := app.processJob(ctx, state, job); err != nil {
+			app.healthState.MarkError(err)
+
 			if app.handleRetryable("job execution", err) {
 				continue
 			}
@@ -158,6 +205,8 @@ func (app *App) pollAndProcessJobs(ctx context.Context, state identity.State) er
 			return err
 		}
 	}
+
+	app.healthState.MarkJobPoll()
 
 	return nil
 }
@@ -184,6 +233,8 @@ func (app *App) processJob(ctx context.Context, state identity.State, job jobs.J
 		return app.controlPlane.ReportJobProgress(ctx, state, job.ID, progress, statusMessage, result)
 	}))
 	if err != nil {
+		app.healthState.MarkError(err)
+
 		if controlplane.IsRetryable(err) {
 			return err
 		}
@@ -276,6 +327,8 @@ func (app *App) processJob(ctx context.Context, state identity.State, job jobs.J
 	}
 
 	if err := app.controlPlane.CompleteJob(ctx, state, job.ID, result.StatusMessage, result.Result); err != nil {
+		app.healthState.MarkError(err)
+
 		return err
 	}
 
@@ -326,6 +379,7 @@ func (app *App) ensureRegistration(
 			"loaded persisted agent state",
 			slog.String("agent_id", state.AgentID),
 		)
+		app.healthState.MarkRegistered(state.AgentID, state.Workspace.Slug)
 
 		return state, nil
 	}
@@ -371,6 +425,8 @@ func (app *App) ensureRegistration(
 	}
 
 	if err := app.stateStore.Save(state); err != nil {
+		app.healthState.MarkError(err)
+
 		return identity.State{}, err
 	}
 
@@ -379,6 +435,8 @@ func (app *App) ensureRegistration(
 		slog.String("agent_id", state.AgentID),
 		slog.String("credential_id", state.Credential.ID),
 	)
+
+	app.healthState.MarkRegistered(state.AgentID, state.Workspace.Slug)
 
 	return state, nil
 }

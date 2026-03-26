@@ -124,9 +124,12 @@ services:
       - ./apps/agent/.env
     environment:
       AGENT_SERVER_URL: http://api:8000
+      AGENT_HEALTH_ADDRESS: 0.0.0.0:8081
     volumes:
       - ./apps/agent:/workspace/apps/agent
       - agent-go-cache:/go/pkg/mod
+    ports:
+      - "${AGENT_HEALTH_PORT:-8081}:8081"
     command: >
       sh -lc "go mod tidy &&
       go run ./cmd/agent"

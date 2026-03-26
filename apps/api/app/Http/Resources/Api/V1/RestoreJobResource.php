@@ -27,7 +27,7 @@ class RestoreJobResource extends JsonResource
             'rejection_reason' => $restoreJob->rejection_reason,
             'status_message' => $restoreJob->status_message,
             'error_message' => $restoreJob->error_message,
-            'result' => $restoreJob->result ?? new \stdClass(),
+            'result' => $restoreJob->result ?? new \stdClass,
             'log_excerpt' => $restoreJob->log_excerpt,
             'backup_artifact' => $this->whenLoaded(
                 'artifact',
@@ -44,7 +44,7 @@ class RestoreJobResource extends JsonResource
                 'username' => $restoreJob->target->username,
                 'ssl_mode' => $restoreJob->target->ssl_mode,
                 'overwrite_existing' => $restoreJob->target->overwrite_existing,
-                'metadata' => $restoreJob->target->metadata ?? new \stdClass(),
+                'metadata' => $restoreJob->target->metadata ?? new \stdClass,
             ]),
             'agent' => $this->whenLoaded('agent', fn () => [
                 'id' => $restoreJob->agent->public_id,

@@ -1,30 +1,34 @@
 # API
 
-Laravel 11 REST control plane for tenant management, backup orchestration, restore workflows, auditability, and agent coordination.
+Laravel 11 control plane for tenancy, auth, backup policies, artifacts, restore approvals, usage enforcement, and audit logging.
 
-## Current foundation
+## Notable runtime features
 
-- Versioned API routes under `/api/v1`
-- Health and metadata endpoints
-- Multi-tenant auth, workspaces, and workspace-scoped agent onboarding
-- PostgreSQL, Redis, and S3-compatible storage env defaults
-- Queue-ready Laravel configuration
-- Extension points for `Domain`, `Application`, and `Infrastructure`
+- versioned REST API under `/api/v1`
+- liveness and readiness endpoints
+- rate-limited auth, agent, workspace read, and workspace write routes
+- security headers middleware and sensitive-input redaction
+- plan-aware workspace limit enforcement
+- structured artifact metadata persistence without file streaming
 
-## Useful commands
+## Commands
 
 ```bash
 composer install
+composer lint
+composer test
 php artisan serve --host=0.0.0.0 --port=8000
-php artisan test
 ```
 
-## Environment
+## Docker
 
-Copy `.env.example` to `.env` and adjust:
+- Production image: [`Dockerfile`](/Users/jandl.david/Developer/backup/apps/api/Dockerfile)
+- nginx config: [`docker/nginx.conf`](/Users/jandl.david/Developer/backup/apps/api/docker/nginx.conf)
+- supervisor config: [`docker/supervisord.conf`](/Users/jandl.david/Developer/backup/apps/api/docker/supervisord.conf)
+- Runtime PHP settings: [`docker/php.ini`](/Users/jandl.david/Developer/backup/apps/api/docker/php.ini)
 
-- PostgreSQL connection
-- Redis connection
-- S3 / MinIO credentials and endpoint
-- Allowed CORS origins for the Angular console
-- Agent registration token TTL and offline detection thresholds
+## Health
+
+- `/api/v1/health`
+- `/api/v1/health/live`
+- `/api/v1/health/ready`

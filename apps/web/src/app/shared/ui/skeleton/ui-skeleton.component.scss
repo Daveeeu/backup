@@ -1,0 +1,36 @@
+:host {
+  display: inline-flex;
+  width: 100%;
+}
+
+.ui-skeleton {
+  display: block;
+  width: 100%;
+  min-height: 0.9rem;
+  border-radius: 999px;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.04) 0%,
+      rgba(255, 255, 255, 0.12) 32%,
+      rgba(255, 255, 255, 0.04) 64%
+    ),
+    rgba(255, 255, 255, 0.04);
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.6s linear infinite;
+}
+
+.ui-skeleton.card {
+  min-height: 8rem;
+  border-radius: 1.4rem;
+}
+
+.ui-skeleton.chip {
+  min-height: 2rem;
+}
+
+.ui-skeleton.circle {
+  min-height: 3rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}

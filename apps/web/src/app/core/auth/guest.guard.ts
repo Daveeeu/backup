@@ -6,7 +6,5 @@ export const guestGuard: CanMatchFn = () => {
   const session = inject(AuthSessionService);
   const router = inject(Router);
 
-  return session.isAuthenticated()
-    ? router.createUrlTree(['/app'])
-    : true;
+  return session.isAuthenticated() ? router.createUrlTree(['/app']) : true;
 };

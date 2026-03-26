@@ -20,7 +20,7 @@ class AgentBackupJobResource extends JsonResource
             'id' => $job->public_id,
             'job_type' => $job->job_type->value,
             'status' => $job->status->value,
-            'payload' => $job->payload ?? new \stdClass(),
+            'payload' => $job->payload ?? new \stdClass,
             'queued_at' => $job->queued_at?->toIso8601String(),
             'dispatched_at' => $job->dispatched_at?->toIso8601String(),
             'policy' => $job->policy === null ? null : [

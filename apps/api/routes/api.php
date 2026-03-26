@@ -1,12 +1,12 @@
 <?php
 
-use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\AgentHeartbeatController;
 use App\Http\Controllers\Api\V1\AgentProvisioningController;
+use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\Backups\AgentBackupJobController;
-use App\Http\Controllers\Api\V1\Backups\WorkspaceBackupArtifactController;
 use App\Http\Controllers\Api\V1\Backups\BackupJobController;
 use App\Http\Controllers\Api\V1\Backups\BackupPolicyController;
+use App\Http\Controllers\Api\V1\Backups\WorkspaceBackupArtifactController;
 use App\Http\Controllers\Api\V1\CurrentWorkspaceController;
 use App\Http\Controllers\Api\V1\DatabaseConnections\DatabaseConnectionController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', HealthController::class);
+    Route::get('/health/live', [HealthController::class, 'live']);
+    Route::get('/health/ready', [HealthController::class, 'ready']);
     Route::get('/meta', MetaController::class);
     Route::post('/agents/register', [AgentProvisioningController::class, 'store'])->middleware('throttle:agent-register');
     Route::post('/agents/check-in', [AgentHeartbeatController::class, 'store'])->middleware('throttle:agent-check-in');
@@ -39,46 +41,52 @@ Route::prefix('v1')->group(function () {
             ->middleware(['signed', 'throttle:6,1'])
             ->name('verification.verify');
 
-        Route::middleware('auth:sanctum')->group(function () {
+        Route::middleware(['auth:sanctum', 'throttle:workspace-read'])->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
+        });
+
+        Route::middleware(['auth:sanctum', 'throttle:workspace-write'])->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);
         });
     });
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'throttle:workspace-write'])->group(function () {
         Route::post('/workspaces', [WorkspaceController::class, 'store']);
-        Route::get('/workspaces/current', [CurrentWorkspaceController::class, 'show']);
-        Route::get('/workspaces/current/subscription-summary', [CurrentWorkspaceController::class, 'subscriptionSummary']);
         Route::put('/workspaces/current', [CurrentWorkspaceController::class, 'update']);
-        Route::get('/workspaces/current/members', [WorkspaceMemberController::class, 'index']);
         Route::post('/workspaces/current/agent-registrations', [WorkspaceAgentRegistrationController::class, 'store']);
-        Route::get('/workspaces/current/agents', [WorkspaceAgentController::class, 'index']);
-        Route::get('/workspaces/current/agents/{agentPublicId}', [WorkspaceAgentController::class, 'show']);
-        Route::get('/workspaces/current/backup-policies', [BackupPolicyController::class, 'index']);
         Route::post('/workspaces/current/backup-policies', [BackupPolicyController::class, 'store']);
-        Route::get('/workspaces/current/backup-policies/{backupPolicyId}', [BackupPolicyController::class, 'show']);
         Route::put('/workspaces/current/backup-policies/{backupPolicyId}', [BackupPolicyController::class, 'update']);
         Route::delete('/workspaces/current/backup-policies/{backupPolicyId}', [BackupPolicyController::class, 'destroy']);
         Route::post('/workspaces/current/backup-policies/{backupPolicyId}/run', [BackupPolicyController::class, 'run']);
-        Route::get('/workspaces/current/backup-jobs', [BackupJobController::class, 'index']);
-        Route::get('/workspaces/current/backup-artifacts', [WorkspaceBackupArtifactController::class, 'index']);
-        Route::get('/workspaces/current/restore-jobs', [WorkspaceRestoreJobController::class, 'index']);
         Route::post('/workspaces/current/restore-jobs', [WorkspaceRestoreJobController::class, 'store']);
         Route::post('/workspaces/current/restore-jobs/{restoreJobPublicId}/approve', [WorkspaceRestoreJobController::class, 'approve']);
         Route::post('/workspaces/current/restore-jobs/{restoreJobPublicId}/reject', [WorkspaceRestoreJobController::class, 'reject']);
-        Route::get('/workspaces/current/storage-targets', [StorageTargetController::class, 'index']);
         Route::post('/workspaces/current/storage-targets', [StorageTargetController::class, 'store']);
-        Route::get('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'show']);
         Route::put('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'update']);
         Route::delete('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'destroy']);
         Route::post('/workspaces/current/storage-targets/{storageTargetId}/test', [StorageTargetController::class, 'test'])
             ->middleware('throttle:resource-connection-test');
-        Route::get('/workspaces/current/database-connections', [DatabaseConnectionController::class, 'index']);
         Route::post('/workspaces/current/database-connections', [DatabaseConnectionController::class, 'store']);
-        Route::get('/workspaces/current/database-connections/{databaseConnectionId}', [DatabaseConnectionController::class, 'show']);
         Route::put('/workspaces/current/database-connections/{databaseConnectionId}', [DatabaseConnectionController::class, 'update']);
         Route::delete('/workspaces/current/database-connections/{databaseConnectionId}', [DatabaseConnectionController::class, 'destroy']);
         Route::post('/workspaces/current/database-connections/{databaseConnectionId}/test', [DatabaseConnectionController::class, 'test'])
             ->middleware('throttle:resource-connection-test');
+    });
+
+    Route::middleware(['auth:sanctum', 'throttle:workspace-read'])->group(function () {
+        Route::get('/workspaces/current', [CurrentWorkspaceController::class, 'show']);
+        Route::get('/workspaces/current/subscription-summary', [CurrentWorkspaceController::class, 'subscriptionSummary']);
+        Route::get('/workspaces/current/members', [WorkspaceMemberController::class, 'index']);
+        Route::get('/workspaces/current/agents', [WorkspaceAgentController::class, 'index']);
+        Route::get('/workspaces/current/agents/{agentPublicId}', [WorkspaceAgentController::class, 'show']);
+        Route::get('/workspaces/current/backup-policies', [BackupPolicyController::class, 'index']);
+        Route::get('/workspaces/current/backup-policies/{backupPolicyId}', [BackupPolicyController::class, 'show']);
+        Route::get('/workspaces/current/backup-jobs', [BackupJobController::class, 'index']);
+        Route::get('/workspaces/current/backup-artifacts', [WorkspaceBackupArtifactController::class, 'index']);
+        Route::get('/workspaces/current/restore-jobs', [WorkspaceRestoreJobController::class, 'index']);
+        Route::get('/workspaces/current/storage-targets', [StorageTargetController::class, 'index']);
+        Route::get('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'show']);
+        Route::get('/workspaces/current/database-connections', [DatabaseConnectionController::class, 'index']);
+        Route::get('/workspaces/current/database-connections/{databaseConnectionId}', [DatabaseConnectionController::class, 'show']);
     });
 });

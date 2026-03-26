@@ -1,12 +1,6 @@
-import {
-  AbstractControl,
-  ValidationErrors,
-  ValidatorFn,
-  Validators,
-} from '@angular/forms';
+import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 
-export const passwordPattern =
-  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).+$/;
+export const passwordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).+$/;
 
 export const passwordValidators = [
   Validators.required,
@@ -14,10 +8,7 @@ export const passwordValidators = [
   Validators.pattern(passwordPattern),
 ];
 
-export function passwordMatchValidator(
-  passwordKey: string,
-  confirmationKey: string,
-): ValidatorFn {
+export function passwordMatchValidator(passwordKey: string, confirmationKey: string): ValidatorFn {
   return (group: AbstractControl): ValidationErrors | null => {
     const password = group.get(passwordKey)?.value;
     const confirmation = group.get(confirmationKey)?.value;

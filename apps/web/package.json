@@ -5,8 +5,12 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "build:prod": "ng build --configuration production",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test --watch=false"
+    "test": "ng test --watch=false",
+    "test:ci": "ng test --watch=false",
+    "lint": "prettier --check \"src/**/*.{ts,scss,html}\" \"public/**/*.js\"",
+    "format": "prettier --write \"src/**/*.{ts,scss,html}\" \"public/**/*.js\""
   },
   "private": true,
   "packageManager": "npm@11.4.2",

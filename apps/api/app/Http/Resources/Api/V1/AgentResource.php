@@ -25,7 +25,7 @@ class AgentResource extends JsonResource
             'hostname' => $agent->hostname,
             'platform' => $agent->platform,
             'version' => $agent->version,
-            'labels' => $agent->labels ?? new \stdClass(),
+            'labels' => $agent->labels ?? new \stdClass,
             'workspace' => $this->whenLoaded('workspace', fn () => [
                 'id' => $agent->workspace->getKey(),
                 'name' => $agent->workspace->name,

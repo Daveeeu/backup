@@ -5,8 +5,8 @@
         <p class="eyebrow">Artifact inventory</p>
         <h2>Start restores from verified snapshots without normalizing dangerous defaults.</h2>
         <p class="hero-text">
-          Every restore request is framed as a fresh-database operation, queued
-          behind approval, and separated from any one-click overwrite path.
+          Every restore request is framed as a fresh-database operation, queued behind approval, and
+          separated from any one-click overwrite path.
         </p>
       </div>
 
@@ -39,7 +39,9 @@
         </div>
         <div class="capability-item">
           <span class="capability-dot"></span>
-          <p>The control plane stores metadata only. Agents pull artifacts directly from storage.</p>
+          <p>
+            The control plane stores metadata only. Agents pull artifacts directly from storage.
+          </p>
         </div>
       </div>
     </app-ui-panel>
@@ -47,9 +49,25 @@
 
   @if (loading()) {
     <app-ui-panel variant="soft" padding="lg">
-      <div class="state-block">
-        <app-ui-spinner size="lg" />
-        <p>Loading artifact inventory, agents, and pending restore approvals.</p>
+      <div class="artifact-skeleton">
+        @for (card of [1, 2, 3]; track card) {
+          <div class="artifact-skeleton-card">
+            <div class="artifact-skeleton-head">
+              <app-ui-skeleton width="12rem" />
+              <app-ui-skeleton shape="chip" width="5rem" />
+            </div>
+            <app-ui-skeleton width="82%" />
+            <div class="artifact-skeleton-grid">
+              @for (detail of [1, 2, 3, 4]; track detail) {
+                <app-ui-skeleton width="100%" />
+              }
+            </div>
+            <div class="artifact-skeleton-actions">
+              <app-ui-skeleton width="8rem" />
+              <app-ui-skeleton shape="chip" width="9rem" />
+            </div>
+          </div>
+        }
       </div>
     </app-ui-panel>
   } @else if (pageError(); as error) {
@@ -69,9 +87,7 @@
               <h3>Backup artifacts</h3>
             </div>
 
-            <a class="inline-link" routerLink="/app/restore-history">
-              Restore history
-            </a>
+            <a class="inline-link" routerLink="/app/restore-history"> Restore history </a>
           </div>
 
           @if (artifacts().length === 0) {
@@ -79,8 +95,8 @@
               <p class="eyebrow">Empty state</p>
               <h4>No backup artifacts yet.</h4>
               <p>
-                The first successful backup will show up here, then operators can
-                start approval-gated restore requests from it.
+                The first successful backup will show up here, then operators can start
+                approval-gated restore requests from it.
               </p>
             </div>
           } @else {
@@ -163,16 +179,14 @@
                   <h3>{{ artifact.name }}</h3>
                 </div>
 
-                <app-ui-button variant="ghost" (click)="closeRequest()">
-                  Close
-                </app-ui-button>
+                <app-ui-button variant="ghost" (click)="closeRequest()"> Close </app-ui-button>
               </div>
 
               <div class="danger-banner">
                 <p class="danger-title">Dangerous operation</p>
                 <p>
-                  This flow is intentionally approval-gated. The initial release only
-                  allows fresh-database restores, not in-place overwrite.
+                  This flow is intentionally approval-gated. The initial release only allows
+                  fresh-database restores, not in-place overwrite.
                 </p>
               </div>
 
@@ -351,8 +365,8 @@
             <p class="eyebrow">Restore guardrails</p>
             <h3>Choose a snapshot to open the approval-gated request flow.</h3>
             <p class="hero-text">
-              Operators can prepare the request here, but viewers cannot. Final
-              execution still requires an admin or owner approval step.
+              Operators can prepare the request here, but viewers cannot. Final execution still
+              requires an admin or owner approval step.
             </p>
 
             <div class="capability-list">
@@ -396,9 +410,7 @@
                     {{ restore.restore_target?.database }} on
                     {{ restore.restore_target?.host }}
                   </p>
-                  <p class="queue-meta">
-                    Requested {{ formatTimestamp(restore.requested_at) }}
-                  </p>
+                  <p class="queue-meta">Requested {{ formatTimestamp(restore.requested_at) }}</p>
                 </article>
               }
             </div>

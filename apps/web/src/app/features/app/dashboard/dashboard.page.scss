@@ -66,6 +66,30 @@
   background: rgba(255, 255, 255, 0.04);
 }
 
+.hero-kpi,
+.upgrade-card,
+.check-item,
+.signal-item,
+.alert-card,
+.usage-card {
+  transition:
+    transform var(--transition-fast),
+    border-color var(--transition-fast),
+    background var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.hero-kpi:hover,
+.upgrade-card:hover,
+.check-item:hover,
+.signal-item:hover,
+.alert-card:hover,
+.usage-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--surface-border-strong);
+  box-shadow: 0 20px 46px rgba(3, 10, 22, 0.22);
+}
+
 .hero-kpi-label,
 .upgrade-label {
   display: block;
@@ -272,6 +296,31 @@
   gap: 0.8rem;
 }
 
+.dashboard-skeleton,
+.skeleton-hero,
+.skeleton-usage-grid,
+.skeleton-card {
+  display: grid;
+}
+
+.dashboard-skeleton,
+.skeleton-hero {
+  gap: 1rem;
+}
+
+.skeleton-usage-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.skeleton-card {
+  gap: 0.8rem;
+  padding: 1rem 1.05rem;
+  border-radius: 1.15rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
 .state-block.error {
   padding: 1rem 1.05rem;
   border-radius: 1.1rem;
@@ -281,6 +330,10 @@
 
 @media (max-width: 1320px) {
   .usage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .skeleton-usage-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -295,6 +348,10 @@
 
 @media (max-width: 760px) {
   .usage-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .skeleton-usage-grid {
     grid-template-columns: 1fr;
   }
 

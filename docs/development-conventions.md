@@ -29,3 +29,14 @@
 - Commit only `.env.example` files.
 - Keep local secrets in untracked `.env` files.
 - Use service-discovery hostnames from Docker Compose (`postgres`, `redis`, `minio`, `api`) for local container networking.
+
+## Developer commands
+
+- Use the root `Makefile` for common workflows.
+- Prefer:
+  - `make lint`
+  - `make test`
+  - `make build`
+  - `make smoke`
+  - `make docker-build`
+  - `make prod-config`

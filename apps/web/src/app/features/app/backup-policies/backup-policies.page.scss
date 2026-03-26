@@ -227,6 +227,43 @@ h2 {
   background: rgba(125, 211, 252, 0.06);
 }
 
+.policy-skeleton,
+.policy-skeleton-grid,
+.policy-skeleton-card,
+.policy-skeleton-grid-compact {
+  display: grid;
+}
+
+.policy-skeleton,
+.policy-skeleton-grid {
+  gap: 1rem;
+}
+
+.policy-skeleton-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.policy-skeleton-card {
+  gap: 0.9rem;
+  padding: 1rem 1.05rem;
+  border-radius: 1.15rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.policy-skeleton-head,
+.policy-skeleton-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.policy-skeleton-grid-compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
 .policy-card.active {
   border-color: rgba(125, 211, 252, 0.22);
   background: rgba(125, 211, 252, 0.09);
@@ -362,6 +399,10 @@ h2 {
   .side-column {
     position: static;
   }
+
+  .policy-skeleton-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 760px) {
@@ -370,7 +411,8 @@ h2 {
   .field-grid,
   .toggle-grid,
   .meta-grid,
-  .summary-strip {
+  .summary-strip,
+  .policy-skeleton-grid-compact {
     grid-template-columns: 1fr;
   }
 

@@ -15,6 +15,12 @@
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.03em;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition:
+    border-color var(--transition-fast),
+    transform var(--transition-fast),
+    background var(--transition-fast);
 }
 
 .status-badge.sm {
@@ -45,4 +51,8 @@
   border-color: rgba(251, 113, 133, 0.24);
   background: rgba(251, 113, 133, 0.12);
   color: #ffd7e0;
+}
+
+.status-badge:hover {
+  transform: translateY(-1px);
 }

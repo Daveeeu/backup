@@ -41,9 +41,7 @@ export class NotificationService {
     );
   }
 
-  private push(
-    notification: Omit<NotificationToast, 'id'>,
-  ): void {
+  private push(notification: Omit<NotificationToast, 'id'>): void {
     const id = this.sequence() + 1;
     this.sequence.set(id);
 

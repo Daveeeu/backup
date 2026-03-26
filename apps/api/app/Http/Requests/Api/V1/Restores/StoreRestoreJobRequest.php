@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Api\V1\Restores;
 
+use App\Http\Requests\Concerns\HasInfrastructureInputRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreRestoreJobRequest extends FormRequest
 {
+    use HasInfrastructureInputRules;
+
     public function authorize(): bool
     {
         return true;
@@ -22,7 +25,7 @@ class StoreRestoreJobRequest extends FormRequest
             'backup_artifact_id' => ['required', 'string', 'size:26', 'exists:backup_artifacts,public_id'],
             'agent_id' => ['required', 'integer', 'exists:agents,id'],
             'target_name' => ['required', 'string', 'max:255'],
-            'target_host' => ['required', 'string', 'max:255'],
+            'target_host' => $this->hostRules(),
             'target_port' => ['required', 'integer', 'min:1', 'max:65535'],
             'target_database' => array_merge(['required'], $databaseIdentifier),
             'maintenance_database' => array_merge(['nullable'], $databaseIdentifier),

@@ -14,21 +14,15 @@ export const routes: Routes = [
   {
     path: 'auth',
     canMatch: [guestGuard],
-    loadChildren: () =>
-      import('./features/auth/auth.routes').then(
-        (module) => module.AUTH_ROUTES,
-      ),
+    loadChildren: () => import('./features/auth/auth.routes').then((module) => module.AUTH_ROUTES),
   },
   {
     path: 'app',
     canMatch: [authGuard],
     canActivateChild: [authChildGuard],
     loadComponent: () =>
-      import('./core/layout/app-shell.component').then(
-        (module) => module.AppShellComponent,
-      ),
-    loadChildren: () =>
-      import('./features/app/app.routes').then((module) => module.APP_ROUTES),
+      import('./core/layout/app-shell.component').then((module) => module.AppShellComponent),
+    loadChildren: () => import('./features/app/app.routes').then((module) => module.APP_ROUTES),
   },
   {
     path: '404',

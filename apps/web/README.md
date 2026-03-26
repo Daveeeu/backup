@@ -1,33 +1,34 @@
 # Web
 
-Angular 21 standalone frontend for the backup SaaS platform.
+Angular 21 standalone operator console for workspace onboarding, backup operations, artifact inventory, restore approvals, and usage visibility.
 
-## Included foundation
+## UI direction
 
-- Public landing, login, and register flows
-- Protected app shell with sidebar, topbar, workspace switcher, and user menu
-- Signal-based auth session state with Laravel Sanctum bearer token integration
-- HTTP interceptor for API token forwarding and session expiry handling
-- Lazy-loaded route structure for public, auth, and app areas
-- Dark-first glassmorphism design system with reusable shared UI primitives
-- Toast notifications and loading states for auth and workspace context actions
+- dark-first premium SaaS console
+- blur-heavy glass panels and soft shadows
+- responsive dashboard shell
+- skeleton loading states for primary operator surfaces
+- runtime-config driven deployment target switching
 
-## Main routes
-
-- `/` landing page
-- `/auth/login` sign in
-- `/auth/register` workspace bootstrap
-- `/app/dashboard` protected console home
-
-## Useful commands
+## Commands
 
 ```bash
-npm install
-npm start
-npm run build
-npm test
+npm ci
+npm run lint
+npm run test:ci
+npm run build:prod
 ```
+
+## Docker
+
+- Production image: [`Dockerfile`](/Users/jandl.david/Developer/backup/apps/web/Dockerfile)
+- nginx config: [`docker/default.conf`](/Users/jandl.david/Developer/backup/apps/web/docker/default.conf)
+- runtime config injection: [`docker/40-runtime-config.sh`](/Users/jandl.david/Developer/backup/apps/web/docker/40-runtime-config.sh)
+
+## Health
+
+- `/healthz` in the production nginx container
 
 ## Runtime config
 
-`.env.example` documents the expected runtime values. Local development uses `public/runtime-config.js`, which can be swapped during deployment to point the UI at the correct API base URL and agent relay endpoint.
+`public/runtime-config.js` remains the deployment seam for `appName`, `apiBaseUrl`, and `agentRelayUrl`.

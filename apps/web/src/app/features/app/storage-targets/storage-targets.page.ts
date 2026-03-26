@@ -16,17 +16,12 @@ import {
 import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
-import { UiSpinnerComponent } from '../../../shared/ui/spinner/ui-spinner.component';
+import { UiSkeletonComponent } from '../../../shared/ui/skeleton/ui-skeleton.component';
 
 @Component({
   selector: 'app-storage-targets-page',
   standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    UiButtonComponent,
-    UiPanelComponent,
-    UiSpinnerComponent,
-  ],
+  imports: [ReactiveFormsModule, UiButtonComponent, UiPanelComponent, UiSkeletonComponent],
   templateUrl: './storage-targets.page.html',
   styleUrl: './storage-targets.page.scss',
 })
@@ -34,9 +29,7 @@ export class StorageTargetsPageComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly api = inject(WorkspaceResourcesApiService);
   private readonly notifications = inject(NotificationService);
-  private readonly subscriptionSummary = inject(
-    WorkspaceSubscriptionSummaryService,
-  );
+  private readonly subscriptionSummary = inject(WorkspaceSubscriptionSummaryService);
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -64,8 +57,7 @@ export class StorageTargetsPageComponent implements OnInit {
 
   protected readonly isEditing = computed(() => this.editingId() !== null);
   protected readonly selectedTarget = computed(
-    () =>
-      this.items().find((item) => item.id === this.editingId()) ?? null,
+    () => this.items().find((item) => item.id === this.editingId()) ?? null,
   );
   protected readonly storageMetric = computed(() =>
     this.subscriptionSummary.metric('storage_targets'),
@@ -89,18 +81,12 @@ export class StorageTargetsPageComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.applySecretValidators(false);
-    await Promise.all([
-      this.loadStorageTargets(),
-      this.subscriptionSummary.refresh(),
-    ]);
+    await Promise.all([this.loadStorageTargets(), this.subscriptionSummary.refresh()]);
     this.openCreate();
   }
 
   protected async reload(): Promise<void> {
-    await Promise.all([
-      this.loadStorageTargets(),
-      this.subscriptionSummary.refresh(),
-    ]);
+    await Promise.all([this.loadStorageTargets(), this.subscriptionSummary.refresh()]);
   }
 
   protected openCreate(): void {
@@ -168,9 +154,7 @@ export class StorageTargetsPageComponent implements OnInit {
       const payload = this.toPayload();
 
       if (this.isEditing()) {
-        await firstValueFrom(
-          this.api.updateStorageTarget(this.editingId() as number, payload),
-        );
+        await firstValueFrom(this.api.updateStorageTarget(this.editingId() as number, payload));
         this.notifications.success(
           'Storage target updated',
           'The workspace artifact destination is ready for future backup jobs.',
@@ -183,10 +167,7 @@ export class StorageTargetsPageComponent implements OnInit {
         );
       }
 
-      await Promise.all([
-        this.loadStorageTargets(),
-        this.subscriptionSummary.refresh(),
-      ]);
+      await Promise.all([this.loadStorageTargets(), this.subscriptionSummary.refresh()]);
       this.openCreate();
       this.panelOpen.set(false);
     } catch (error) {
@@ -195,10 +176,7 @@ export class StorageTargetsPageComponent implements OnInit {
       }
 
       this.formError.set(
-        getApiErrorMessage(
-          error,
-          'The storage target could not be saved right now.',
-        ),
+        getApiErrorMessage(error, 'The storage target could not be saved right now.'),
       );
       this.validationErrors.set(getValidationErrors(error));
     } finally {
@@ -210,14 +188,9 @@ export class StorageTargetsPageComponent implements OnInit {
     this.testingId.set(storageTarget.id);
 
     try {
-      const response = await firstValueFrom(
-        this.api.testStorageTarget(storageTarget.id),
-      );
+      const response = await firstValueFrom(this.api.testStorageTarget(storageTarget.id));
 
-      this.notifications.success(
-        'Storage test succeeded',
-        response.data.result.message,
-      );
+      this.notifications.success('Storage test succeeded', response.data.result.message);
     } catch (error) {
       this.notifications.danger(
         'Storage test failed',
@@ -229,11 +202,7 @@ export class StorageTargetsPageComponent implements OnInit {
   }
 
   protected async deleteTarget(storageTarget: StorageTarget): Promise<void> {
-    if (
-      !globalThis.confirm(
-        `Delete "${storageTarget.name}" from this workspace?`,
-      )
-    ) {
+    if (!globalThis.confirm(`Delete "${storageTarget.name}" from this workspace?`)) {
       return;
     }
 
@@ -245,10 +214,7 @@ export class StorageTargetsPageComponent implements OnInit {
         'Storage target deleted',
         'The workspace destination was removed.',
       );
-      await Promise.all([
-        this.loadStorageTargets(),
-        this.subscriptionSummary.refresh(),
-      ]);
+      await Promise.all([this.loadStorageTargets(), this.subscriptionSummary.refresh()]);
 
       if (this.editingId() === storageTarget.id) {
         this.openCreate();
@@ -256,10 +222,7 @@ export class StorageTargetsPageComponent implements OnInit {
     } catch (error) {
       this.notifications.danger(
         'Delete failed',
-        getApiErrorMessage(
-          error,
-          'The storage target could not be deleted right now.',
-        ),
+        getApiErrorMessage(error, 'The storage target could not be deleted right now.'),
       );
     } finally {
       this.deletingId.set(null);
@@ -267,12 +230,7 @@ export class StorageTargetsPageComponent implements OnInit {
   }
 
   protected fieldError(
-    field:
-      | 'name'
-      | 'bucket'
-      | 'region'
-      | 'access_key'
-      | 'secret_key',
+    field: 'name' | 'bucket' | 'region' | 'access_key' | 'secret_key',
   ): string | null {
     const control = this.form.controls[field];
 
@@ -323,10 +281,7 @@ export class StorageTargetsPageComponent implements OnInit {
       this.items.set(response.data.storage_targets);
     } catch (error) {
       this.pageError.set(
-        getApiErrorMessage(
-          error,
-          'Storage targets could not be loaded for the current workspace.',
-        ),
+        getApiErrorMessage(error, 'Storage targets could not be loaded for the current workspace.'),
       );
     } finally {
       this.loading.set(false);
@@ -334,12 +289,8 @@ export class StorageTargetsPageComponent implements OnInit {
   }
 
   private applySecretValidators(isEditing: boolean): void {
-    this.form.controls.access_key.setValidators(
-      isEditing ? [] : [Validators.required],
-    );
-    this.form.controls.secret_key.setValidators(
-      isEditing ? [] : [Validators.required],
-    );
+    this.form.controls.access_key.setValidators(isEditing ? [] : [Validators.required]);
+    this.form.controls.secret_key.setValidators(isEditing ? [] : [Validators.required]);
     this.form.controls.access_key.updateValueAndValidity({
       emitEvent: false,
     });
@@ -358,12 +309,8 @@ export class StorageTargetsPageComponent implements OnInit {
       region: value.region.trim(),
       endpoint: this.nullable(value.endpoint),
       prefix: this.nullable(value.prefix),
-      ...(this.shouldSendSecret(value.access_key)
-        ? { access_key: value.access_key.trim() }
-        : {}),
-      ...(this.shouldSendSecret(value.secret_key)
-        ? { secret_key: value.secret_key.trim() }
-        : {}),
+      ...(this.shouldSendSecret(value.access_key) ? { access_key: value.access_key.trim() } : {}),
+      ...(this.shouldSendSecret(value.secret_key) ? { secret_key: value.secret_key.trim() } : {}),
       is_default: value.is_default,
     };
   }

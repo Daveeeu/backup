@@ -19,8 +19,6 @@ import { Component, input } from '@angular/core';
 })
 export class UiStatusBadgeComponent {
   readonly label = input.required<string>();
-  readonly tone = input<'neutral' | 'accent' | 'success' | 'warning' | 'danger'>(
-    'neutral',
-  );
+  readonly tone = input<'neutral' | 'accent' | 'success' | 'warning' | 'danger'>('neutral');
   readonly size = input<'sm' | 'md'>('md');
 }

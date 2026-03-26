@@ -7,9 +7,8 @@
         {{ currentWorkspace()?.workspace?.name ?? 'your backup workspace' }}.
       </h2>
       <p class="hero-copy">
-        Usage limits stay visible before operators hit them, so agents,
-        database sources, storage targets, and active policy capacity remain
-        predictable even before billing launches.
+        Usage limits stay visible before operators hit them, so agents, database sources, storage
+        targets, and active policy capacity remain predictable even before billing launches.
       </p>
 
       <div class="hero-stats">
@@ -52,16 +51,15 @@
       <div class="upgrade-card" [class.attention]="limitState()?.has_reached_limit">
         <span class="upgrade-label">
           {{
-            limitState()?.has_reached_limit
-              ? 'Capacity attention needed'
-              : 'Upgrade placeholder'
+            limitState()?.has_reached_limit ? 'Capacity attention needed' : 'Upgrade placeholder'
           }}
         </span>
         <p>
           {{
             limitState()?.has_reached_limit
               ? 'One or more free plan limits are already reached. Billing is still disabled, so treat this as an operational guardrail rather than a purchase path.'
-              : summary()?.upgrade?.description || 'Billing is not enabled yet. Paid plans can be surfaced later without changing this workspace model.'
+              : summary()?.upgrade?.description ||
+                'Billing is not enabled yet. Paid plans can be surfaced later without changing this workspace model.'
           }}
         </p>
         <app-ui-button variant="secondary" [disabled]="true">
@@ -73,18 +71,32 @@
 
   @if (loading() && !summary()) {
     <app-ui-panel variant="soft" padding="lg">
-      <div class="state-block">
-        <app-ui-spinner size="lg" />
-        <p>Loading workspace usage and free plan guardrails.</p>
+      <div class="dashboard-skeleton">
+        <div class="skeleton-hero">
+          <app-ui-skeleton width="9rem" />
+          <app-ui-skeleton width="22rem" height="2.8rem" />
+          <app-ui-skeleton width="100%" />
+          <app-ui-skeleton width="86%" />
+        </div>
+
+        <div class="skeleton-usage-grid">
+          @for (card of [1, 2, 3, 4]; track card) {
+            <div class="skeleton-card">
+              <app-ui-skeleton width="7rem" />
+              <app-ui-skeleton width="5rem" height="2rem" />
+              <app-ui-skeleton height="0.7rem" />
+              <app-ui-skeleton width="100%" />
+              <app-ui-skeleton width="72%" />
+            </div>
+          }
+        </div>
       </div>
     </app-ui-panel>
   } @else if (summaryError() && !summary()) {
     <app-ui-panel variant="soft" padding="lg">
       <div class="state-block error">
         <p>{{ summaryError() }}</p>
-        <app-ui-button variant="secondary" (click)="reloadSummary()">
-          Retry
-        </app-ui-button>
+        <app-ui-button variant="secondary" (click)="reloadSummary()"> Retry </app-ui-button>
       </div>
     </app-ui-panel>
   } @else {
@@ -115,10 +127,7 @@
           </div>
 
           <div class="progress-track">
-            <span
-              class="progress-fill"
-              [style.width.%]="metric.utilization_percentage ?? 0"
-            ></span>
+            <span class="progress-fill" [style.width.%]="metric.utilization_percentage ?? 0"></span>
           </div>
 
           <p class="usage-copy">{{ metric.description }}</p>
@@ -182,8 +191,8 @@
           <div class="alert-card calm">
             <strong>Guardrails are healthy</strong>
             <p>
-              The current workspace still has headroom before the free plan
-              blocks new infrastructure definitions.
+              The current workspace still has headroom before the free plan blocks new
+              infrastructure definitions.
             </p>
           </div>
         }

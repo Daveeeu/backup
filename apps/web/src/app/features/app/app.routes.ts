@@ -10,9 +10,7 @@ export const APP_ROUTES: Routes = [
     path: 'dashboard',
     title: 'Dashboard | Backup Platform Console',
     loadComponent: () =>
-      import('./dashboard/dashboard.page').then(
-        (module) => module.DashboardPageComponent,
-      ),
+      import('./dashboard/dashboard.page').then((module) => module.DashboardPageComponent),
   },
   {
     path: 'storage-targets',

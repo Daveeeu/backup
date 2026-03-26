@@ -32,9 +32,7 @@ import { UiSpinnerComponent } from '../spinner/ui-spinner.component';
 })
 export class UiButtonComponent {
   readonly type = input<'button' | 'submit'>('button');
-  readonly variant = input<'primary' | 'secondary' | 'ghost' | 'danger'>(
-    'primary',
-  );
+  readonly variant = input<'primary' | 'secondary' | 'ghost' | 'danger'>('primary');
   readonly size = input<'md' | 'lg'>('md');
   readonly fullWidth = input(false);
   readonly loading = input(false);

@@ -21,30 +21,21 @@ export class AuthApiService {
   private readonly deviceName = `${runtimeConfig.appName} web`;
 
   register(payload: RegisterPayload): Observable<ApiResponse<AuthPayload>> {
-    return this.http.post<ApiResponse<AuthPayload>>(
-      `${this.apiBaseUrl}/auth/register`,
-      {
-        ...payload,
-        device_name: this.deviceName,
-      },
-    );
+    return this.http.post<ApiResponse<AuthPayload>>(`${this.apiBaseUrl}/auth/register`, {
+      ...payload,
+      device_name: this.deviceName,
+    });
   }
 
   login(payload: LoginPayload): Observable<ApiResponse<AuthPayload>> {
-    return this.http.post<ApiResponse<AuthPayload>>(
-      `${this.apiBaseUrl}/auth/login`,
-      {
-        ...payload,
-        device_name: this.deviceName,
-      },
-    );
+    return this.http.post<ApiResponse<AuthPayload>>(`${this.apiBaseUrl}/auth/login`, {
+      ...payload,
+      device_name: this.deviceName,
+    });
   }
 
   logout(): Observable<ApiResponse<null>> {
-    return this.http.post<ApiResponse<null>>(
-      `${this.apiBaseUrl}/auth/logout`,
-      {},
-    );
+    return this.http.post<ApiResponse<null>>(`${this.apiBaseUrl}/auth/logout`, {});
   }
 
   me(): Observable<ApiResponse<{ account: AuthenticatedAccount }>> {
@@ -53,12 +44,10 @@ export class AuthApiService {
     );
   }
 
-  currentWorkspace(): Observable<
-    ApiResponse<{ current_workspace: WorkspaceContext | null }>
-  > {
-    return this.http.get<
-      ApiResponse<{ current_workspace: WorkspaceContext | null }>
-    >(`${this.apiBaseUrl}/workspaces/current`);
+  currentWorkspace(): Observable<ApiResponse<{ current_workspace: WorkspaceContext | null }>> {
+    return this.http.get<ApiResponse<{ current_workspace: WorkspaceContext | null }>>(
+      `${this.apiBaseUrl}/workspaces/current`,
+    );
   }
 
   switchWorkspace(

@@ -1,0 +1,67 @@
+# Deployment Notes
+
+## Production example
+
+Use the example stack in [`infra/compose/docker-compose.production.yml`](/Users/jandl.david/Developer/backup/infra/compose/docker-compose.production.yml).
+
+1. Copy the env template:
+
+```bash
+cp infra/compose/.env.production.example infra/compose/.env.production
+```
+
+2. Replace all placeholder secrets:
+
+- `APP_KEY`
+- `POSTGRES_PASSWORD`
+- `MINIO_ROOT_PASSWORD`
+- `AWS_SECRET_ACCESS_KEY`
+- `AGENT_REGISTRATION_TOKEN`
+- `AGENT_ENCRYPTION_PASSPHRASE`
+
+3. Validate the stack:
+
+```bash
+docker compose --env-file infra/compose/.env.production -f infra/compose/docker-compose.production.yml config
+```
+
+4. Start the platform:
+
+```bash
+docker compose --env-file infra/compose/.env.production -f infra/compose/docker-compose.production.yml up -d --build
+```
+
+## Included services
+
+- `edge`: nginx reverse proxy for same-origin web and API access
+- `web`: Angular static bundle served by nginx
+- `api`: Laravel HTTP runtime with migrations on boot for the example stack
+- `queue`: Laravel queue worker
+- `scheduler`: Laravel scheduler worker
+- `postgres`
+- `redis`
+- `minio`
+- `agent` under the optional `agent` profile
+
+## Recommended production adjustments
+
+- Move PostgreSQL, Redis, and object storage to managed services.
+- Terminate TLS in front of `edge` or replace it with your ingress controller.
+- Set `APP_URL` and `CORS_ALLOWED_ORIGINS` to the real operator-console origin.
+- Keep the agent profile disabled until a valid registration token is provisioned.
+- Rotate storage and agent credentials regularly.
+- Run database backups for PostgreSQL separately from platform-level customer backups.
+
+## Health checks
+
+- `edge`: `/healthz`
+- `web`: `/healthz`
+- `api`: `/api/v1/health/ready`
+- `agent`: `/readyz`
+
+## CI alignment
+
+The production example is validated in CI through:
+
+- image builds for all three app Dockerfiles
+- compose rendering through `make prod-config`

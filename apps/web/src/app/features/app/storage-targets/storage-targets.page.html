@@ -4,9 +4,8 @@
       <p class="eyebrow">Workspace storage</p>
       <h2>User-owned artifact destinations for backup snapshots.</h2>
       <p class="hero-copy">
-        Keep the SaaS control plane lightweight by pushing artifacts into the
-        customer's own S3 or MinIO-compatible bucket, while preserving
-        workspace-scoped metadata and auditability.
+        Keep the SaaS control plane lightweight by pushing artifacts into the customer's own S3 or
+        MinIO-compatible bucket, while preserving workspace-scoped metadata and auditability.
       </p>
     </app-ui-panel>
 
@@ -56,7 +55,10 @@
                 {{
                   metric.reached
                     ? storageLimitMessage()
-                    : (metric.remaining ?? 0) + ' storage slot(s) remain on the ' + (plan()?.name ?? 'Free') + ' plan.'
+                    : (metric.remaining ?? 0) +
+                      ' storage slot(s) remain on the ' +
+                      (plan()?.name ?? 'Free') +
+                      ' plan.'
                 }}
               </p>
             </div>
@@ -65,29 +67,40 @@
         }
 
         @if (loading()) {
-          <div class="state-block">
-            <app-ui-spinner size="lg" />
-            <p>Loading storage targets for the active workspace.</p>
+          <div class="resource-skeleton">
+            @for (card of [1, 2, 3]; track card) {
+              <div class="resource-skeleton-card">
+                <div class="resource-skeleton-head">
+                  <app-ui-skeleton width="9rem" />
+                  <app-ui-skeleton shape="chip" width="5rem" />
+                </div>
+                <app-ui-skeleton width="70%" />
+                <div class="resource-skeleton-grid">
+                  <app-ui-skeleton width="100%" />
+                  <app-ui-skeleton width="100%" />
+                </div>
+                <div class="resource-skeleton-actions">
+                  <app-ui-skeleton shape="chip" width="7rem" />
+                  <app-ui-skeleton shape="chip" width="6rem" />
+                  <app-ui-skeleton shape="chip" width="6rem" />
+                </div>
+              </div>
+            }
           </div>
         } @else if (pageError(); as error) {
           <div class="state-block error">
             <p>{{ error }}</p>
-            <app-ui-button variant="secondary" (click)="reload()">
-              Retry
-            </app-ui-button>
+            <app-ui-button variant="secondary" (click)="reload()"> Retry </app-ui-button>
           </div>
         } @else if (items().length === 0) {
           <div class="empty-card">
             <p class="eyebrow">Empty state</p>
             <h4>No storage targets yet.</h4>
             <p>
-              Add the first user-owned bucket destination to prepare artifact
-              upload paths for future backup jobs.
+              Add the first user-owned bucket destination to prepare artifact upload paths for
+              future backup jobs.
             </p>
-            <app-ui-button
-              [disabled]="!canCreateNewTarget()"
-              (click)="openCreate()"
-            >
+            <app-ui-button [disabled]="!canCreateNewTarget()" (click)="openCreate()">
               Create first target
             </app-ui-button>
           </div>
@@ -125,8 +138,12 @@
                 </div>
 
                 <div class="capability-row">
-                  <span class="tiny-pill" [class.available]="item.has_access_key">Access key stored</span>
-                  <span class="tiny-pill" [class.available]="item.has_secret_key">Secret key stored</span>
+                  <span class="tiny-pill" [class.available]="item.has_access_key"
+                    >Access key stored</span
+                  >
+                  <span class="tiny-pill" [class.available]="item.has_secret_key"
+                    >Secret key stored</span
+                  >
                 </div>
 
                 <div class="action-row">
@@ -137,9 +154,7 @@
                   >
                     Test connection
                   </app-ui-button>
-                  <app-ui-button variant="secondary" (click)="openEdit(item)">
-                    Edit
-                  </app-ui-button>
+                  <app-ui-button variant="secondary" (click)="openEdit(item)"> Edit </app-ui-button>
                   <app-ui-button
                     variant="danger"
                     [loading]="isDeleting(item.id)"
@@ -162,14 +177,16 @@
             <div>
               <p class="eyebrow">{{ isEditing() ? 'Edit target' : 'Create target' }}</p>
               <h3>
-                {{ isEditing() ? selectedTarget()?.name || 'Update storage target' : 'New storage target' }}
+                {{
+                  isEditing()
+                    ? selectedTarget()?.name || 'Update storage target'
+                    : 'New storage target'
+                }}
               </h3>
             </div>
 
             @if (isEditing()) {
-              <app-ui-button variant="ghost" (click)="closePanel()">
-                Close
-              </app-ui-button>
+              <app-ui-button variant="ghost" (click)="closePanel()"> Close </app-ui-button>
             }
           </div>
 
@@ -184,7 +201,12 @@
 
             <label class="field">
               <span class="field-label">Display name</span>
-              <input class="glass-input" type="text" formControlName="name" placeholder="Primary production bucket" />
+              <input
+                class="glass-input"
+                type="text"
+                formControlName="name"
+                placeholder="Primary production bucket"
+              />
               @if (fieldError('name'); as error) {
                 <span class="field-error">{{ error }}</span>
               }
@@ -202,7 +224,12 @@
 
               <label class="field">
                 <span class="field-label">Region</span>
-                <input class="glass-input" type="text" formControlName="region" placeholder="eu-central-1" />
+                <input
+                  class="glass-input"
+                  type="text"
+                  formControlName="region"
+                  placeholder="eu-central-1"
+                />
                 @if (fieldError('region'); as error) {
                   <span class="field-error">{{ error }}</span>
                 }
@@ -211,7 +238,12 @@
 
             <label class="field">
               <span class="field-label">Bucket</span>
-              <input class="glass-input" type="text" formControlName="bucket" placeholder="northstar-backups" />
+              <input
+                class="glass-input"
+                type="text"
+                formControlName="bucket"
+                placeholder="northstar-backups"
+              />
               @if (fieldError('bucket'); as error) {
                 <span class="field-error">{{ error }}</span>
               }
@@ -219,18 +251,35 @@
 
             <label class="field">
               <span class="field-label">Endpoint</span>
-              <input class="glass-input" type="text" formControlName="endpoint" placeholder="https://minio.example.com" />
+              <input
+                class="glass-input"
+                type="text"
+                formControlName="endpoint"
+                placeholder="https://minio.example.com"
+              />
             </label>
 
             <label class="field">
               <span class="field-label">Prefix</span>
-              <input class="glass-input" type="text" formControlName="prefix" placeholder="workspace-a/backups" />
+              <input
+                class="glass-input"
+                type="text"
+                formControlName="prefix"
+                placeholder="workspace-a/backups"
+              />
             </label>
 
             <div class="field-grid">
               <label class="field">
                 <span class="field-label">Access key</span>
-                <input class="glass-input" type="password" formControlName="access_key" placeholder="{{ isEditing() ? 'Leave blank to keep stored key' : 'Enter access key' }}" />
+                <input
+                  class="glass-input"
+                  type="password"
+                  formControlName="access_key"
+                  placeholder="{{
+                    isEditing() ? 'Leave blank to keep stored key' : 'Enter access key'
+                  }}"
+                />
                 @if (fieldError('access_key'); as error) {
                   <span class="field-error">{{ error }}</span>
                 }
@@ -238,7 +287,14 @@
 
               <label class="field">
                 <span class="field-label">Secret key</span>
-                <input class="glass-input" type="password" formControlName="secret_key" placeholder="{{ isEditing() ? 'Leave blank to keep stored secret' : 'Enter secret key' }}" />
+                <input
+                  class="glass-input"
+                  type="password"
+                  formControlName="secret_key"
+                  placeholder="{{
+                    isEditing() ? 'Leave blank to keep stored secret' : 'Enter secret key'
+                  }}"
+                />
                 @if (fieldError('secret_key'); as error) {
                   <span class="field-error">{{ error }}</span>
                 }

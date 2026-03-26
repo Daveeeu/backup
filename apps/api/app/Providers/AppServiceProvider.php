@@ -2,15 +2,15 @@
 
 namespace App\Providers;
 
-use App\Models\DatabaseConnection;
-use App\Models\BackupJob;
 use App\Models\BackupArtifact;
+use App\Models\BackupJob;
 use App\Models\BackupPolicy;
+use App\Models\DatabaseConnection;
 use App\Models\RestoreJob;
 use App\Models\StorageTarget;
 use App\Models\Workspace;
-use App\Policies\BackupJobPolicy;
 use App\Policies\BackupArtifactPolicy;
+use App\Policies\BackupJobPolicy;
 use App\Policies\BackupPolicyPolicy;
 use App\Policies\DatabaseConnectionPolicy;
 use App\Policies\RestoreJobPolicy;
@@ -84,6 +84,14 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('resource-connection-test', function (Request $request) {
             return Limit::perMinute(20)->by((string) $request->user()?->getKey().'|'.(string) $request->ip());
+        });
+
+        RateLimiter::for('workspace-read', function (Request $request) {
+            return Limit::perMinute(240)->by((string) $request->user()?->getKey().'|'.(string) $request->ip());
+        });
+
+        RateLimiter::for('workspace-write', function (Request $request) {
+            return Limit::perMinute(90)->by((string) $request->user()?->getKey().'|'.(string) $request->ip());
         });
     }
 }

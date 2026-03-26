@@ -54,6 +54,7 @@
   backdrop-filter: var(--blur-panel);
   -webkit-backdrop-filter: var(--blur-panel);
   box-shadow: var(--shadow-soft);
+  animation: rise-in 300ms ease both;
 }
 
 .sidebar-header,
@@ -119,9 +120,10 @@
 
 .nav-link:hover,
 .nav-link.active {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   border-color: rgba(125, 211, 252, 0.24);
   background: rgba(125, 211, 252, 0.08);
+  box-shadow: 0 16px 36px rgba(3, 10, 22, 0.18);
 }
 
 .nav-copy,
@@ -168,6 +170,7 @@
 
 .shell-main {
   min-width: 0;
+  animation: rise-in 360ms ease both;
 }
 
 .topbar {
@@ -181,6 +184,8 @@
   backdrop-filter: var(--blur-panel);
   -webkit-backdrop-filter: var(--blur-panel);
   box-shadow: var(--shadow-soft);
+  position: sticky;
+  top: 1.5rem;
 }
 
 .topbar-left {

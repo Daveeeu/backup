@@ -24,7 +24,7 @@ import {
 import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
-import { UiSpinnerComponent } from '../../../shared/ui/spinner/ui-spinner.component';
+import { UiSkeletonComponent } from '../../../shared/ui/skeleton/ui-skeleton.component';
 import { UiStatusBadgeComponent } from '../../../shared/ui/status-badge/ui-status-badge.component';
 
 @Component({
@@ -35,7 +35,7 @@ import { UiStatusBadgeComponent } from '../../../shared/ui/status-badge/ui-statu
     RouterLink,
     UiButtonComponent,
     UiPanelComponent,
-    UiSpinnerComponent,
+    UiSkeletonComponent,
     UiStatusBadgeComponent,
   ],
   templateUrl: './backup-policies.page.html',
@@ -45,9 +45,7 @@ export class BackupPoliciesPageComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly api = inject(WorkspaceResourcesApiService);
   private readonly notifications = inject(NotificationService);
-  private readonly subscriptionSummary = inject(
-    WorkspaceSubscriptionSummaryService,
-  );
+  private readonly subscriptionSummary = inject(WorkspaceSubscriptionSummaryService);
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -130,9 +128,7 @@ export class BackupPoliciesPageComponent implements OnInit {
   );
   protected readonly runningJobCount = computed(
     () =>
-      this.jobs().filter((job) =>
-        ['pending', 'dispatched', 'running'].includes(job.status),
-      ).length,
+      this.jobs().filter((job) => ['pending', 'dispatched', 'running'].includes(job.status)).length,
   );
   protected readonly protectedSourceCount = computed(
     () =>
@@ -149,9 +145,7 @@ export class BackupPoliciesPageComponent implements OnInit {
     this.subscriptionSummary.metric('artifact_retention_days'),
   );
   protected readonly plan = this.subscriptionSummary.plan;
-  protected readonly retentionLimit = computed(
-    () => this.retentionMetric()?.limit ?? 3650,
-  );
+  protected readonly retentionLimit = computed(() => this.retentionMetric()?.limit ?? 3650);
   protected readonly activePolicyCreateBlocked = computed(() => {
     const metric = this.activePolicyMetric();
 
@@ -258,9 +252,7 @@ export class BackupPoliciesPageComponent implements OnInit {
       const payload = this.toPayload();
 
       if (this.isEditing()) {
-        await firstValueFrom(
-          this.api.updateBackupPolicy(this.editingId() as number, payload),
-        );
+        await firstValueFrom(this.api.updateBackupPolicy(this.editingId() as number, payload));
         this.notifications.success(
           'Policy updated',
           'The orchestration rule is ready for the next backup dispatch.',
@@ -282,10 +274,7 @@ export class BackupPoliciesPageComponent implements OnInit {
       }
 
       this.formError.set(
-        getApiErrorMessage(
-          error,
-          'The backup policy could not be saved right now.',
-        ),
+        getApiErrorMessage(error, 'The backup policy could not be saved right now.'),
       );
       this.validationErrors.set(getValidationErrors(error));
     } finally {
@@ -383,8 +372,7 @@ export class BackupPoliciesPageComponent implements OnInit {
 
   protected selectedDatabaseName(databaseConnectionId: number): string {
     return (
-      this.databaseConnections().find((item) => item.id === databaseConnectionId)?.name ??
-      'Unknown'
+      this.databaseConnections().find((item) => item.id === databaseConnectionId)?.name ?? 'Unknown'
     );
   }
 
@@ -502,9 +490,7 @@ export class BackupPoliciesPageComponent implements OnInit {
       this.policies.set(policiesResponse.data.backup_policies);
       this.jobs.set(jobsResponse.data.backup_jobs);
       this.agents.set(agentsResponse.data.agents);
-      this.databaseConnections.set(
-        databaseConnectionsResponse.data.database_connections,
-      );
+      this.databaseConnections.set(databaseConnectionsResponse.data.database_connections);
       this.storageTargets.set(storageTargetsResponse.data.storage_targets);
     } catch (error) {
       this.pageError.set(
@@ -537,8 +523,7 @@ export class BackupPoliciesPageComponent implements OnInit {
       storage_target_id: Number(value.storage_target_id),
       backup_type: 'full',
       schedule_type: value.schedule_type,
-      cron_expression:
-        value.schedule_type === 'cron' ? this.nullable(value.cron_expression) : null,
+      cron_expression: value.schedule_type === 'cron' ? this.nullable(value.cron_expression) : null,
       retention_days: Number(value.retention_days),
       compression_enabled: value.compression_enabled,
       encryption_enabled: value.encryption_enabled,

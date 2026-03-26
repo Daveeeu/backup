@@ -30,6 +30,7 @@ func main() {
 		"starting backup agent",
 		slog.String("version", version.String()),
 		slog.String("server_url", cfg.ServerURL),
+		slog.String("health_address", cfg.HealthAddress),
 		slog.String("state_dir", cfg.StateDir),
 	)
 

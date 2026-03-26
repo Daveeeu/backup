@@ -5,7 +5,7 @@ import { WorkspaceUsageMetric } from '../../../core/resources/workspace-resource
 import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
-import { UiSpinnerComponent } from '../../../shared/ui/spinner/ui-spinner.component';
+import { UiSkeletonComponent } from '../../../shared/ui/skeleton/ui-skeleton.component';
 
 type UsageCard = WorkspaceUsageMetric & {
   detail: string;
@@ -21,15 +21,13 @@ type OnboardingCheck = {
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [UiButtonComponent, UiPanelComponent, UiSpinnerComponent],
+  imports: [UiButtonComponent, UiPanelComponent, UiSkeletonComponent],
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.scss',
 })
 export class DashboardPageComponent implements OnInit {
   private readonly auth = inject(AuthSessionService);
-  private readonly subscriptionSummary = inject(
-    WorkspaceSubscriptionSummaryService,
-  );
+  private readonly subscriptionSummary = inject(WorkspaceSubscriptionSummaryService);
 
   protected readonly user = this.auth.user;
   protected readonly currentWorkspace = this.auth.currentWorkspace;
@@ -51,9 +49,7 @@ export class DashboardPageComponent implements OnInit {
     })),
   );
   protected readonly onboardingChecks = computed<OnboardingCheck[]>(() => {
-    const metrics = new Map(
-      this.subscriptionSummary.usage().map((metric) => [metric.key, metric]),
-    );
+    const metrics = new Map(this.subscriptionSummary.usage().map((metric) => [metric.key, metric]));
 
     return [
       {
@@ -101,9 +97,7 @@ export class DashboardPageComponent implements OnInit {
   }
 
   protected usageValue(metric: UsageCard): string {
-    return metric.limit === null
-      ? `${metric.current}`
-      : `${metric.current} / ${metric.limit}`;
+    return metric.limit === null ? `${metric.current}` : `${metric.current} / ${metric.limit}`;
   }
 
   private metricDetail(metric: WorkspaceUsageMetric): string {

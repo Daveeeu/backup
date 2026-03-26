@@ -4,10 +4,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthSessionService } from '../../../core/auth/auth-session.service';
 import { WorkspaceRole } from '../../../core/auth/auth.models';
-import {
-  getApiErrorMessage,
-  getValidationErrors,
-} from '../../../core/http/api-error.utils';
+import { getApiErrorMessage, getValidationErrors } from '../../../core/http/api-error.utils';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { WorkspaceResourcesApiService } from '../../../core/resources/workspace-resources.api';
 import {
@@ -18,7 +15,7 @@ import {
 } from '../../../core/resources/workspace-resources.models';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
-import { UiSpinnerComponent } from '../../../shared/ui/spinner/ui-spinner.component';
+import { UiSkeletonComponent } from '../../../shared/ui/skeleton/ui-skeleton.component';
 import { UiStatusBadgeComponent } from '../../../shared/ui/status-badge/ui-status-badge.component';
 
 @Component({
@@ -29,7 +26,7 @@ import { UiStatusBadgeComponent } from '../../../shared/ui/status-badge/ui-statu
     RouterLink,
     UiButtonComponent,
     UiPanelComponent,
-    UiSpinnerComponent,
+    UiSkeletonComponent,
     UiStatusBadgeComponent,
   ],
   templateUrl: './backup-artifacts.page.html',
@@ -60,20 +57,14 @@ export class BackupArtifactsPageComponent implements OnInit {
     () => this.currentRole() !== 'viewer' && this.agents().length > 0,
   );
   protected readonly selectedArtifact = computed(
-    () =>
-      this.artifacts().find((artifact) => artifact.id === this.selectedArtifactId()) ??
-      null,
+    () => this.artifacts().find((artifact) => artifact.id === this.selectedArtifactId()) ?? null,
   );
   protected readonly artifactCount = computed(() => this.artifacts().length);
   protected readonly encryptedArtifactCount = computed(
-    () =>
-      this.artifacts().filter(
-        (artifact) => !!artifact.encryption_version,
-      ).length,
+    () => this.artifacts().filter((artifact) => !!artifact.encryption_version).length,
   );
   protected readonly pendingApprovalCount = computed(
-    () =>
-      this.pendingRestores().filter((job) => job.status === 'requested').length,
+    () => this.pendingRestores().filter((job) => job.status === 'requested').length,
   );
 
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -84,10 +75,7 @@ export class BackupArtifactsPageComponent implements OnInit {
     target_port: [5432, [Validators.required, Validators.min(1), Validators.max(65535)]],
     target_database: [
       '',
-      [
-        Validators.required,
-        Validators.pattern(/^[A-Za-z0-9_][A-Za-z0-9_-]{0,62}$/),
-      ],
+      [Validators.required, Validators.pattern(/^[A-Za-z0-9_][A-Za-z0-9_-]{0,62}$/)],
     ],
     maintenance_database: ['postgres'],
     target_username: ['', [Validators.required]],
@@ -158,8 +146,7 @@ export class BackupArtifactsPageComponent implements OnInit {
         target_host: this.form.controls.target_host.getRawValue().trim(),
         target_port: this.form.controls.target_port.getRawValue(),
         target_database: this.form.controls.target_database.getRawValue().trim(),
-        maintenance_database:
-          this.form.controls.maintenance_database.getRawValue().trim() || null,
+        maintenance_database: this.form.controls.maintenance_database.getRawValue().trim() || null,
         target_username: this.form.controls.target_username.getRawValue().trim(),
         target_password: this.form.controls.target_password.getRawValue(),
         target_ssl_mode: this.form.controls.target_ssl_mode.getRawValue().trim() || null,
@@ -178,10 +165,7 @@ export class BackupArtifactsPageComponent implements OnInit {
       this.closeRequest();
     } catch (error) {
       this.formError.set(
-        getApiErrorMessage(
-          error,
-          'The restore request could not be submitted right now.',
-        ),
+        getApiErrorMessage(error, 'The restore request could not be submitted right now.'),
       );
       this.validationErrors.set(getValidationErrors(error));
     } finally {
@@ -294,22 +278,18 @@ export class BackupArtifactsPageComponent implements OnInit {
     this.pageError.set(null);
 
     try {
-      const [artifactsResponse, agentsResponse, pendingRestoresResponse] =
-        await Promise.all([
-          firstValueFrom(this.api.listBackupArtifacts({ limit: 24 })),
-          firstValueFrom(this.api.listAgents()),
-          firstValueFrom(this.api.listRestoreJobs({ limit: 8, status: 'requested' })),
-        ]);
+      const [artifactsResponse, agentsResponse, pendingRestoresResponse] = await Promise.all([
+        firstValueFrom(this.api.listBackupArtifacts({ limit: 24 })),
+        firstValueFrom(this.api.listAgents()),
+        firstValueFrom(this.api.listRestoreJobs({ limit: 8, status: 'requested' })),
+      ]);
 
       this.artifacts.set(artifactsResponse.data.backup_artifacts);
       this.agents.set(agentsResponse.data.agents);
       this.pendingRestores.set(pendingRestoresResponse.data.restore_jobs);
     } catch (error) {
       this.pageError.set(
-        getApiErrorMessage(
-          error,
-          'The backup artifact inventory could not be loaded.',
-        ),
+        getApiErrorMessage(error, 'The backup artifact inventory could not be loaded.'),
       );
     } finally {
       this.loading.set(false);

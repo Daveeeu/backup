@@ -83,34 +83,31 @@ export class WorkspaceResourcesApiService {
   listDatabaseConnections(): Observable<
     ApiResponse<{ database_connections: DatabaseConnectionItem[] }>
   > {
-    return this.http.get<
-      ApiResponse<{ database_connections: DatabaseConnectionItem[] }>
-    >(`${this.apiBaseUrl}/workspaces/current/database-connections`);
+    return this.http.get<ApiResponse<{ database_connections: DatabaseConnectionItem[] }>>(
+      `${this.apiBaseUrl}/workspaces/current/database-connections`,
+    );
   }
 
   createDatabaseConnection(
     payload: DatabaseConnectionPayload,
   ): Observable<ApiResponse<{ database_connection: DatabaseConnectionItem }>> {
-    return this.http.post<
-      ApiResponse<{ database_connection: DatabaseConnectionItem }>
-    >(`${this.apiBaseUrl}/workspaces/current/database-connections`, payload);
+    return this.http.post<ApiResponse<{ database_connection: DatabaseConnectionItem }>>(
+      `${this.apiBaseUrl}/workspaces/current/database-connections`,
+      payload,
+    );
   }
 
   updateDatabaseConnection(
     databaseConnectionId: number,
     payload: DatabaseConnectionPayload,
   ): Observable<ApiResponse<{ database_connection: DatabaseConnectionItem }>> {
-    return this.http.put<
-      ApiResponse<{ database_connection: DatabaseConnectionItem }>
-    >(
+    return this.http.put<ApiResponse<{ database_connection: DatabaseConnectionItem }>>(
       `${this.apiBaseUrl}/workspaces/current/database-connections/${databaseConnectionId}`,
       payload,
     );
   }
 
-  deleteDatabaseConnection(
-    databaseConnectionId: number,
-  ): Observable<ApiResponse<null>> {
+  deleteDatabaseConnection(databaseConnectionId: number): Observable<ApiResponse<null>> {
     return this.http.delete<ApiResponse<null>>(
       `${this.apiBaseUrl}/workspaces/current/database-connections/${databaseConnectionId}`,
     );
@@ -156,9 +153,7 @@ export class WorkspaceResourcesApiService {
     );
   }
 
-  runBackupPolicy(
-    backupPolicyId: number,
-  ): Observable<ApiResponse<{ backup_job: BackupJobItem }>> {
+  runBackupPolicy(backupPolicyId: number): Observable<ApiResponse<{ backup_job: BackupJobItem }>> {
     return this.http.post<ApiResponse<{ backup_job: BackupJobItem }>>(
       `${this.apiBaseUrl}/workspaces/current/backup-policies/${backupPolicyId}/run`,
       {},

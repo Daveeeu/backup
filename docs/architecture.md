@@ -1,36 +1,105 @@
-# Architecture
+# Architecture Overview
 
-## High-level topology
+## Platform shape
 
-- `apps/api`: Laravel control plane responsible for tenants, auth, policies, backup jobs, restore workflows, audit trails, and integrations.
-- `apps/web`: Angular operator console for dashboarding, job orchestration, restore approvals, and tenant-scoped operational workflows.
-- `apps/agent`: Go agent running on Linux hosts or inside Docker environments. It connects outbound to the control plane and executes backup or restore work locally.
-- `infra`: Local development container assets and MinIO bootstrap scripts.
+The repository is a monorepo for a multi-tenant backup SaaS that keeps execution near the protected workload while centralizing orchestration, auditability, and operator UX.
 
-## Target control flow
+- `apps/api`: Laravel 11 control plane for auth, tenancy, policies, backup jobs, restore approvals, artifacts, usage enforcement, and audit logs
+- `apps/web`: Angular 21 standalone operator console for workspace onboarding, backup operations, artifact inventory, restore approvals, and usage visibility
+- `apps/agent`: Go outbound agent that registers once, polls the control plane, and performs database backup or restore work locally
+- `infra`: local development containers, production compose example, and nginx/minio bootstrap assets
+- `docs`: operational, security, install, and flow documentation
 
-1. A tenant admin triggers a backup or restore from the web console.
-2. The API persists the request, authorizes the tenant context, and enqueues execution.
-3. The agent maintains an outbound control-plane session and pulls signed work from the platform.
-4. The agent executes database tooling locally, streams status back to the control plane, and uploads artifacts to an S3-compatible bucket.
-5. The API exposes job state, audit events, and storage metadata back to the UI.
+## Runtime topology
 
-## Multi-tenancy direction
+```text
+Operator Browser
+  -> Angular web console
+  -> Laravel API
+      -> PostgreSQL
+      -> Redis
+      -> S3 / MinIO metadata references
 
-- Tenant isolation belongs in the API layer first.
-- API endpoints should stay versioned under `/api/v1`.
-- Queue jobs, storage keys, and agent registrations should all carry a tenant-scoped identifier.
-- Object storage paths should follow a deterministic convention such as `tenants/{tenantId}/backups/{jobId}`.
+Protected workload host / Docker runtime
+  -> Go agent
+      -> pg_dump / mysqldump / psql / mysql
+      -> S3 / MinIO object storage
+      -> Laravel API via outbound HTTPS only
+```
 
-## Agent connectivity direction
+## Core design decisions
 
-- No inbound ports are required on managed targets.
-- The agent should authenticate with a short-lived token or client certificate and establish an outbound control-plane session.
-- Backup execution remains local to the target environment; only metadata and artifacts move to the platform.
+- Outbound-only agent connectivity: target hosts do not need public inbound ports.
+- Control plane stores metadata, not backup file payloads.
+- Restore is approval-gated and defaulted toward fresh database targets.
+- Workspace membership, plan limits, and audit logging are enforced in the API.
+- Storage stays user-owned through S3-compatible credentials and prefixes.
 
-## Recommended next steps
+## Main domains
 
-- Add tenant-aware authentication and RBAC.
-- Introduce a persistent agent session protocol.
-- Model backup sources, schedules, policies, and retention rules.
-- Add asynchronous job orchestration and observability around workers and storage.
+### Identity and tenancy
+
+- Users authenticate through Laravel Sanctum bearer tokens.
+- Workspace membership selects tenant context.
+- Roles differentiate viewer, operator, admin, and owner capabilities.
+
+### Agents
+
+- Agents onboard through a one-time registration token.
+- The agent generates and stores an `ed25519` identity locally.
+- Persisted credentials live in a `0600` state file under a `0700` directory.
+- Runtime health is exposed on `/healthz` and `/readyz`.
+
+### Backup orchestration
+
+- Backup policies bind an agent, a database connection, and a storage target.
+- Jobs are queued in the API and polled by the agent.
+- The agent executes:
+  - connect/test
+  - dump
+  - compress
+  - encrypt
+  - checksum
+  - upload
+  - cleanup
+
+### Restore orchestration
+
+- Restore jobs start from existing backup artifacts.
+- Operator requests are stored as `requested`.
+- Admin or owner approval is required before the agent receives execution work.
+- The first restore implementation targets fresh databases by default.
+
+### Plans and usage
+
+- The current plan model is free-tier only.
+- Limits are enforced server-side for:
+  - agents per workspace
+  - database connections
+  - storage targets
+  - active backup policies
+  - retention ceiling
+
+## Health and operability
+
+- API:
+  - `/api/v1/health`
+  - `/api/v1/health/live`
+  - `/api/v1/health/ready`
+- Agent:
+  - `/healthz`
+  - `/readyz`
+- Web:
+  - `/healthz` in the production nginx container
+- Structured smoke checks live in [`scripts/smoke-test.sh`](/Users/jandl.david/Developer/backup/scripts/smoke-test.sh)
+
+## Production packaging
+
+- App images:
+  - [`apps/api/Dockerfile`](/Users/jandl.david/Developer/backup/apps/api/Dockerfile)
+  - [`apps/web/Dockerfile`](/Users/jandl.david/Developer/backup/apps/web/Dockerfile)
+  - [`apps/agent/Dockerfile`](/Users/jandl.david/Developer/backup/apps/agent/Dockerfile)
+- Production example:
+  - [`infra/compose/docker-compose.production.yml`](/Users/jandl.david/Developer/backup/infra/compose/docker-compose.production.yml)
+- CI:
+  - [`.github/workflows/ci.yml`](/Users/jandl.david/Developer/backup/.github/workflows/ci.yml)

@@ -1,6 +1,7 @@
 <?php
 
 use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Support\Http\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -20,9 +21,19 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        //
+        $middleware->append(AddSecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        $exceptions->dontFlash([
+            'password',
+            'password_confirmation',
+            'target_password',
+            'access_key',
+            'secret_key',
+            'registration_token',
+            'authorization',
+        ]);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request, Throwable $exception) => $request->is('api/*') || $request->expectsJson()
         );

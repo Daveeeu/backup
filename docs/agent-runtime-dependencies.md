@@ -16,6 +16,7 @@ The Go agent performs logical database backups and approval-gated restores by ex
 - `AGENT_PSQL_BINARY` overrides the `psql` binary path
 - `AGENT_MYSQL_BINARY` overrides the `mysql` binary path
 - `AGENT_ENCRYPTION_PASSPHRASE` enables the first working encryption implementation when the backup policy requests encryption
+- `AGENT_HEALTH_ADDRESS` controls the local health server bind address
 - `AGENT_BACKUP_CONNECT_TIMEOUT`, `AGENT_BACKUP_DUMP_TIMEOUT`, `AGENT_BACKUP_PROCESS_TIMEOUT`, `AGENT_BACKUP_UPLOAD_TIMEOUT` bound the main pipeline stages
 - `AGENT_RESTORE_CONNECT_TIMEOUT`, `AGENT_RESTORE_DOWNLOAD_TIMEOUT`, `AGENT_RESTORE_PROCESS_TIMEOUT`, `AGENT_RESTORE_EXEC_TIMEOUT` bound the restore pipeline stages
 
@@ -55,3 +56,4 @@ apk add --no-cache postgresql-client mariadb-client
 - Database credentials are passed through temporary client config files with `0600` permissions.
 - Restore requests are designed for fresh-database targets; this first implementation does not allow in-place overwrite.
 - Backup and restore files are staged in a private temp directory and cleaned after transfer or execution.
+- Agent runtime liveness and readiness can be checked through `/healthz` and `/readyz`.

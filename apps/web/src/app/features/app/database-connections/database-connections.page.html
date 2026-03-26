@@ -4,9 +4,8 @@
       <p class="eyebrow">Workspace sources</p>
       <h2>Secure database source definitions for future backup jobs.</h2>
       <p class="hero-copy">
-        Keep connection details tenant-scoped and auditable, so PostgreSQL and
-        MySQL workloads can be attached to later backup schedules without
-        exposing passwords back into the operator UI.
+        Keep connection details tenant-scoped and auditable, so PostgreSQL and MySQL workloads can
+        be attached to later backup schedules without exposing passwords back into the operator UI.
       </p>
     </app-ui-panel>
 
@@ -51,12 +50,17 @@
           <div class="limit-banner" [class.limit]="metric.reached">
             <div>
               <p class="eyebrow">Plan guardrail</p>
-              <h4>{{ metric.current }} / {{ metric.limit ?? 'Unlimited' }} database sources used</h4>
+              <h4>
+                {{ metric.current }} / {{ metric.limit ?? 'Unlimited' }} database sources used
+              </h4>
               <p>
                 {{
                   metric.reached
                     ? databaseLimitMessage()
-                    : (metric.remaining ?? 0) + ' source slot(s) remain on the ' + (plan()?.name ?? 'Free') + ' plan.'
+                    : (metric.remaining ?? 0) +
+                      ' source slot(s) remain on the ' +
+                      (plan()?.name ?? 'Free') +
+                      ' plan.'
                 }}
               </p>
             </div>
@@ -65,29 +69,40 @@
         }
 
         @if (loading()) {
-          <div class="state-block">
-            <app-ui-spinner size="lg" />
-            <p>Loading database sources for the active workspace.</p>
+          <div class="resource-skeleton">
+            @for (card of [1, 2, 3]; track card) {
+              <div class="resource-skeleton-card">
+                <div class="resource-skeleton-head">
+                  <app-ui-skeleton width="10rem" />
+                  <app-ui-skeleton shape="chip" width="5rem" />
+                </div>
+                <app-ui-skeleton width="68%" />
+                <div class="resource-skeleton-grid">
+                  <app-ui-skeleton width="100%" />
+                  <app-ui-skeleton width="100%" />
+                </div>
+                <div class="resource-skeleton-actions">
+                  <app-ui-skeleton shape="chip" width="7rem" />
+                  <app-ui-skeleton shape="chip" width="6rem" />
+                  <app-ui-skeleton shape="chip" width="6rem" />
+                </div>
+              </div>
+            }
           </div>
         } @else if (pageError(); as error) {
           <div class="state-block error">
             <p>{{ error }}</p>
-            <app-ui-button variant="secondary" (click)="reload()">
-              Retry
-            </app-ui-button>
+            <app-ui-button variant="secondary" (click)="reload()"> Retry </app-ui-button>
           </div>
         } @else if (items().length === 0) {
           <div class="empty-card">
             <p class="eyebrow">Empty state</p>
             <h4>No database connections yet.</h4>
             <p>
-              Define the first PostgreSQL or MySQL source to prepare the
-              workspace for future backup and restore workflows.
+              Define the first PostgreSQL or MySQL source to prepare the workspace for future backup
+              and restore workflows.
             </p>
-            <app-ui-button
-              [disabled]="!canCreateNewConnection()"
-              (click)="openCreate()"
-            >
+            <app-ui-button [disabled]="!canCreateNewConnection()" (click)="openCreate()">
               Create first connection
             </app-ui-button>
           </div>
@@ -119,7 +134,9 @@
                 </div>
 
                 <div class="capability-row">
-                  <span class="tiny-pill" [class.available]="item.has_password">Password stored</span>
+                  <span class="tiny-pill" [class.available]="item.has_password"
+                    >Password stored</span
+                  >
                 </div>
 
                 <div class="action-row">
@@ -130,9 +147,7 @@
                   >
                     Test connection
                   </app-ui-button>
-                  <app-ui-button variant="secondary" (click)="openEdit(item)">
-                    Edit
-                  </app-ui-button>
+                  <app-ui-button variant="secondary" (click)="openEdit(item)"> Edit </app-ui-button>
                   <app-ui-button
                     variant="danger"
                     [loading]="isDeleting(item.id)"
@@ -155,14 +170,16 @@
             <div>
               <p class="eyebrow">{{ isEditing() ? 'Edit source' : 'Create source' }}</p>
               <h3>
-                {{ isEditing() ? selectedConnection()?.name || 'Update connection' : 'New database connection' }}
+                {{
+                  isEditing()
+                    ? selectedConnection()?.name || 'Update connection'
+                    : 'New database connection'
+                }}
               </h3>
             </div>
 
             @if (isEditing()) {
-              <app-ui-button variant="ghost" (click)="closePanel()">
-                Close
-              </app-ui-button>
+              <app-ui-button variant="ghost" (click)="closePanel()"> Close </app-ui-button>
             }
           </div>
 
@@ -177,7 +194,12 @@
 
             <label class="field">
               <span class="field-label">Display name</span>
-              <input class="glass-input" type="text" formControlName="name" placeholder="Primary production PostgreSQL" />
+              <input
+                class="glass-input"
+                type="text"
+                formControlName="name"
+                placeholder="Primary production PostgreSQL"
+              />
               @if (fieldError('name'); as error) {
                 <span class="field-error">{{ error }}</span>
               }
@@ -195,7 +217,12 @@
 
               <label class="field">
                 <span class="field-label">Port</span>
-                <input class="glass-input" type="number" formControlName="port" placeholder="5432" />
+                <input
+                  class="glass-input"
+                  type="number"
+                  formControlName="port"
+                  placeholder="5432"
+                />
                 @if (fieldError('port'); as error) {
                   <span class="field-error">{{ error }}</span>
                 }
@@ -205,7 +232,12 @@
             <div class="field-grid">
               <label class="field">
                 <span class="field-label">Host</span>
-                <input class="glass-input" type="text" formControlName="host" placeholder="db.internal" />
+                <input
+                  class="glass-input"
+                  type="text"
+                  formControlName="host"
+                  placeholder="db.internal"
+                />
                 @if (fieldError('host'); as error) {
                   <span class="field-error">{{ error }}</span>
                 }
@@ -213,7 +245,12 @@
 
               <label class="field">
                 <span class="field-label">Database</span>
-                <input class="glass-input" type="text" formControlName="database" placeholder="platform" />
+                <input
+                  class="glass-input"
+                  type="text"
+                  formControlName="database"
+                  placeholder="platform"
+                />
                 @if (fieldError('database'); as error) {
                   <span class="field-error">{{ error }}</span>
                 }
@@ -223,7 +260,12 @@
             <div class="field-grid">
               <label class="field">
                 <span class="field-label">Username</span>
-                <input class="glass-input" type="text" formControlName="username" placeholder="backup_user" />
+                <input
+                  class="glass-input"
+                  type="text"
+                  formControlName="username"
+                  placeholder="backup_user"
+                />
                 @if (fieldError('username'); as error) {
                   <span class="field-error">{{ error }}</span>
                 }
@@ -231,13 +273,25 @@
 
               <label class="field">
                 <span class="field-label">SSL mode</span>
-                <input class="glass-input" type="text" formControlName="ssl_mode" placeholder="prefer" />
+                <input
+                  class="glass-input"
+                  type="text"
+                  formControlName="ssl_mode"
+                  placeholder="prefer"
+                />
               </label>
             </div>
 
             <label class="field">
               <span class="field-label">Password</span>
-              <input class="glass-input" type="password" formControlName="password" placeholder="{{ isEditing() ? 'Leave blank to keep stored password' : 'Enter database password' }}" />
+              <input
+                class="glass-input"
+                type="password"
+                formControlName="password"
+                placeholder="{{
+                  isEditing() ? 'Leave blank to keep stored password' : 'Enter database password'
+                }}"
+              />
               @if (fieldError('password'); as error) {
                 <span class="field-error">{{ error }}</span>
               }

@@ -23,7 +23,7 @@ class BackupJobResource extends JsonResource
             'progress_percentage' => $job->progress_percentage,
             'status_message' => $job->status_message,
             'error_message' => $job->error_message,
-            'result' => $job->result ?? new \stdClass(),
+            'result' => $job->result ?? new \stdClass,
             'policy' => $this->whenLoaded('policy', fn () => $job->policy === null ? null : [
                 'id' => $job->policy->getKey(),
                 'name' => $job->policy->name,

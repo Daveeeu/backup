@@ -40,21 +40,14 @@ export class LoginPageComponent {
     try {
       await this.auth.login(this.form.getRawValue());
 
-      this.notifications.success(
-        'Signed in',
-        'Your workspace console is ready.',
-      );
+      this.notifications.success('Signed in', 'Your workspace console is ready.');
 
-      const redirect =
-        this.route.snapshot.queryParamMap.get('redirect') ?? '/app/dashboard';
+      const redirect = this.route.snapshot.queryParamMap.get('redirect') ?? '/app/dashboard';
 
       await this.router.navigateByUrl(redirect);
     } catch (error) {
       this.errorMessage.set(
-        getApiErrorMessage(
-          error,
-          'We could not sign you in with those credentials.',
-        ),
+        getApiErrorMessage(error, 'We could not sign you in with those credentials.'),
       );
     } finally {
       this.submitting.set(false);

@@ -3,11 +3,14 @@
 namespace App\Http\Requests\Api\V1\StorageTargets;
 
 use App\Domain\StorageTargets\Enums\StorageTargetProvider;
+use App\Http\Requests\Concerns\HasInfrastructureInputRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreStorageTargetRequest extends FormRequest
 {
+    use HasInfrastructureInputRules;
+
     public function authorize(): bool
     {
         return true;
@@ -21,7 +24,7 @@ class StoreStorageTargetRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'provider' => ['required', 'string', Rule::in(array_column(StorageTargetProvider::cases(), 'value'))],
-            'bucket' => ['required', 'string', 'max:255'],
+            'bucket' => $this->storageBucketRules(),
             'region' => ['required', 'string', 'max:120'],
             'endpoint' => ['nullable', 'url:http,https', 'max:255'],
             'access_key' => ['required', 'string', 'max:255'],

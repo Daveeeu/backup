@@ -16,17 +16,12 @@ import {
 import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
-import { UiSpinnerComponent } from '../../../shared/ui/spinner/ui-spinner.component';
+import { UiSkeletonComponent } from '../../../shared/ui/skeleton/ui-skeleton.component';
 
 @Component({
   selector: 'app-database-connections-page',
   standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    UiButtonComponent,
-    UiPanelComponent,
-    UiSpinnerComponent,
-  ],
+  imports: [ReactiveFormsModule, UiButtonComponent, UiPanelComponent, UiSkeletonComponent],
   templateUrl: './database-connections.page.html',
   styleUrl: './database-connections.page.scss',
 })
@@ -34,9 +29,7 @@ export class DatabaseConnectionsPageComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly api = inject(WorkspaceResourcesApiService);
   private readonly notifications = inject(NotificationService);
-  private readonly subscriptionSummary = inject(
-    WorkspaceSubscriptionSummaryService,
-  );
+  private readonly subscriptionSummary = inject(WorkspaceSubscriptionSummaryService);
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -64,8 +57,7 @@ export class DatabaseConnectionsPageComponent implements OnInit {
 
   protected readonly isEditing = computed(() => this.editingId() !== null);
   protected readonly selectedConnection = computed(
-    () =>
-      this.items().find((item) => item.id === this.editingId()) ?? null,
+    () => this.items().find((item) => item.id === this.editingId()) ?? null,
   );
   protected readonly databaseMetric = computed(() =>
     this.subscriptionSummary.metric('database_connections'),
@@ -88,18 +80,12 @@ export class DatabaseConnectionsPageComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.applyPasswordValidators(false);
-    await Promise.all([
-      this.loadDatabaseConnections(),
-      this.subscriptionSummary.refresh(),
-    ]);
+    await Promise.all([this.loadDatabaseConnections(), this.subscriptionSummary.refresh()]);
     this.openCreate();
   }
 
   protected async reload(): Promise<void> {
-    await Promise.all([
-      this.loadDatabaseConnections(),
-      this.subscriptionSummary.refresh(),
-    ]);
+    await Promise.all([this.loadDatabaseConnections(), this.subscriptionSummary.refresh()]);
   }
 
   protected openCreate(): void {
@@ -180,10 +166,7 @@ export class DatabaseConnectionsPageComponent implements OnInit {
         );
       }
 
-      await Promise.all([
-        this.loadDatabaseConnections(),
-        this.subscriptionSummary.refresh(),
-      ]);
+      await Promise.all([this.loadDatabaseConnections(), this.subscriptionSummary.refresh()]);
       this.openCreate();
       this.panelOpen.set(false);
     } catch (error) {
@@ -192,10 +175,7 @@ export class DatabaseConnectionsPageComponent implements OnInit {
       }
 
       this.formError.set(
-        getApiErrorMessage(
-          error,
-          'The database connection could not be saved right now.',
-        ),
+        getApiErrorMessage(error, 'The database connection could not be saved right now.'),
       );
       this.validationErrors.set(getValidationErrors(error));
     } finally {
@@ -207,21 +187,13 @@ export class DatabaseConnectionsPageComponent implements OnInit {
     this.testingId.set(connection.id);
 
     try {
-      const response = await firstValueFrom(
-        this.api.testDatabaseConnection(connection.id),
-      );
+      const response = await firstValueFrom(this.api.testDatabaseConnection(connection.id));
 
-      this.notifications.success(
-        'Database test succeeded',
-        response.data.result.message,
-      );
+      this.notifications.success('Database test succeeded', response.data.result.message);
     } catch (error) {
       this.notifications.danger(
         'Database test failed',
-        getApiErrorMessage(
-          error,
-          'The database connection could not be verified.',
-        ),
+        getApiErrorMessage(error, 'The database connection could not be verified.'),
       );
     } finally {
       this.testingId.set(null);
@@ -229,11 +201,7 @@ export class DatabaseConnectionsPageComponent implements OnInit {
   }
 
   protected async deleteConnection(connection: DatabaseConnectionItem): Promise<void> {
-    if (
-      !globalThis.confirm(
-        `Delete "${connection.name}" from this workspace?`,
-      )
-    ) {
+    if (!globalThis.confirm(`Delete "${connection.name}" from this workspace?`)) {
       return;
     }
 
@@ -245,10 +213,7 @@ export class DatabaseConnectionsPageComponent implements OnInit {
         'Database connection deleted',
         'The workspace source definition was removed.',
       );
-      await Promise.all([
-        this.loadDatabaseConnections(),
-        this.subscriptionSummary.refresh(),
-      ]);
+      await Promise.all([this.loadDatabaseConnections(), this.subscriptionSummary.refresh()]);
 
       if (this.editingId() === connection.id) {
         this.openCreate();
@@ -256,10 +221,7 @@ export class DatabaseConnectionsPageComponent implements OnInit {
     } catch (error) {
       this.notifications.danger(
         'Delete failed',
-        getApiErrorMessage(
-          error,
-          'The database connection could not be deleted right now.',
-        ),
+        getApiErrorMessage(error, 'The database connection could not be deleted right now.'),
       );
     } finally {
       this.deletingId.set(null);
@@ -267,13 +229,7 @@ export class DatabaseConnectionsPageComponent implements OnInit {
   }
 
   protected fieldError(
-    field:
-      | 'name'
-      | 'host'
-      | 'database'
-      | 'username'
-      | 'password'
-      | 'port',
+    field: 'name' | 'host' | 'database' | 'username' | 'password' | 'port',
   ): string | null {
     const control = this.form.controls[field];
 
@@ -328,10 +284,7 @@ export class DatabaseConnectionsPageComponent implements OnInit {
       this.items.set(response.data.database_connections);
     } catch (error) {
       this.pageError.set(
-        getApiErrorMessage(
-          error,
-          'Database connections could not be loaded for this workspace.',
-        ),
+        getApiErrorMessage(error, 'Database connections could not be loaded for this workspace.'),
       );
     } finally {
       this.loading.set(false);
@@ -339,9 +292,7 @@ export class DatabaseConnectionsPageComponent implements OnInit {
   }
 
   private applyPasswordValidators(isEditing: boolean): void {
-    this.form.controls.password.setValidators(
-      isEditing ? [] : [Validators.required],
-    );
+    this.form.controls.password.setValidators(isEditing ? [] : [Validators.required]);
     this.form.controls.password.updateValueAndValidity({
       emitEvent: false,
     });

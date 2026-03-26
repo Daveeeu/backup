@@ -1,18 +1,10 @@
-import {
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { startWith } from 'rxjs';
 import { AuthSessionService } from '../../../core/auth/auth-session.service';
-import {
-  passwordMatchValidator,
-  passwordValidators,
-} from '../../../core/auth/password-policy';
+import { passwordMatchValidator, passwordValidators } from '../../../core/auth/password-policy';
 import { getApiErrorMessage } from '../../../core/http/api-error.utils';
 import { NotificationService } from '../../../core/notifications/notification.service';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
@@ -96,10 +88,7 @@ export class RegisterPageComponent {
       await this.router.navigate(['/app/dashboard']);
     } catch (error) {
       this.errorMessage.set(
-        getApiErrorMessage(
-          error,
-          'We could not create the workspace right now.',
-        ),
+        getApiErrorMessage(error, 'We could not create the workspace right now.'),
       );
     } finally {
       this.submitting.set(false);
@@ -107,12 +96,7 @@ export class RegisterPageComponent {
   }
 
   protected fieldError(
-    field:
-      | 'name'
-      | 'email'
-      | 'workspace_name'
-      | 'password'
-      | 'password_confirmation',
+    field: 'name' | 'email' | 'workspace_name' | 'password' | 'password_confirmation',
   ): string | null {
     const control = this.form.controls[field];
 

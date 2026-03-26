@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Api\V1\Agents;
 
+use App\Http\Requests\Concerns\HasInfrastructureInputRules;
 use Illuminate\Foundation\Http\FormRequest;
 
 class AgentCheckInRequest extends FormRequest
 {
+    use HasInfrastructureInputRules;
+
     public function authorize(): bool
     {
         return true;
@@ -17,11 +20,11 @@ class AgentCheckInRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'hostname' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'hostname' => array_merge(['sometimes'], $this->hostRules(false)),
             'platform' => ['sometimes', 'nullable', 'string', 'max:255'],
             'version' => ['sometimes', 'nullable', 'string', 'max:120'],
-            'labels' => ['sometimes', 'array'],
-            'labels.*' => ['string', 'max:255'],
+            'labels' => $this->labelCollectionRules(),
+            'labels.*' => $this->labelValueRules(),
         ];
     }
 }

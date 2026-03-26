@@ -13,7 +13,7 @@ import {
 } from '../../../core/resources/workspace-resources.models';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
-import { UiSpinnerComponent } from '../../../shared/ui/spinner/ui-spinner.component';
+import { UiSkeletonComponent } from '../../../shared/ui/skeleton/ui-skeleton.component';
 import { UiStatusBadgeComponent } from '../../../shared/ui/status-badge/ui-status-badge.component';
 
 type StatusFilter = 'all' | RestoreJobStatus;
@@ -27,7 +27,7 @@ type DecisionMode = 'approve' | 'reject';
     RouterLink,
     UiButtonComponent,
     UiPanelComponent,
-    UiSpinnerComponent,
+    UiSkeletonComponent,
     UiStatusBadgeComponent,
   ],
   templateUrl: './restore-history.page.html',
@@ -163,9 +163,7 @@ export class RestoreHistoryPageComponent implements OnInit {
     return `${job.progress_percentage}%`;
   }
 
-  protected statusTone(
-    status: RestoreJobStatus,
-  ): 'accent' | 'success' | 'warning' | 'danger' {
+  protected statusTone(status: RestoreJobStatus): 'accent' | 'success' | 'warning' | 'danger' {
     switch (status) {
       case 'approved':
       case 'running':
@@ -204,9 +202,7 @@ export class RestoreHistoryPageComponent implements OnInit {
       const response = await firstValueFrom(this.api.listRestoreJobs({ limit: 40 }));
       this.jobs.set(response.data.restore_jobs);
     } catch (error) {
-      this.pageError.set(
-        getApiErrorMessage(error, 'The restore history could not be loaded.'),
-      );
+      this.pageError.set(getApiErrorMessage(error, 'The restore history could not be loaded.'));
     } finally {
       this.loading.set(false);
     }

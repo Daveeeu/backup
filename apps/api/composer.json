@@ -53,6 +53,12 @@
             "Composer\\Config::disableProcessTimeout",
             "npx concurrently -c \"#38bdf8,#22c55e,#f59e0b\" \"php artisan serve --host=0.0.0.0 --port=8000\" \"php artisan queue:listen --tries=1\" \"php artisan pail --timeout=0\" --names=server,queue,logs"
         ],
+        "lint": [
+            "@php ./vendor/bin/pint --test"
+        ],
+        "format": [
+            "@php ./vendor/bin/pint"
+        ],
         "test": [
             "@php artisan test"
         ]

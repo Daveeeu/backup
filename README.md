@@ -1,73 +1,84 @@
 # Backup Platform Monorepo
 
-Monorepo foundation for a multi-tenant SaaS backup platform with a Laravel 11 control plane, an Angular 21 web console, and a Go-based outbound agent for Linux hosts or Docker workloads.
-
-## Structure
-
-```text
-.
-|-- apps
-|   |-- agent
-|   |-- api
-|   `-- web
-|-- docs
-|-- infra
-|-- docker-compose.yml
-`-- Makefile
-```
+Production-oriented monorepo for a multi-tenant backup SaaS with a Laravel control plane, Angular operator console, and Go outbound agent.
 
 ## Stack
 
-- Backend: Laravel 11 REST API
-- Frontend: Angular 21 standalone app shell
-- Agent: Go 1.24
-- Database: PostgreSQL 16
-- Queue/Cache: Redis 7
-- Object storage: S3 / MinIO compatible
-- Local development: Docker Compose
+- Laravel 11 REST API
+- Angular 21 standalone frontend
+- Go 1.24 agent
+- PostgreSQL 16
+- Redis 7
+- S3 / MinIO compatible object storage
+- Docker Compose for local development
 
-## Quick Start
+## Repository layout
 
-1. Copy the environment files:
+```text
+apps/
+  api/
+  web/
+  agent/
+docs/
+infra/
+docker-compose.yml
+Makefile
+```
 
-   ```bash
-   cp .env.example .env
-   cp apps/api/.env.example apps/api/.env
-   cp apps/agent/.env.example apps/agent/.env
-   ```
+## Quick start
 
-2. Start the local development stack:
+```bash
+cp .env.example .env
+cp apps/api/.env.example apps/api/.env
+cp apps/agent/.env.example apps/agent/.env
+cp apps/web/.env.example apps/web/.env
+make bootstrap
+make up
+```
 
-   ```bash
-   make up
-   ```
-
-3. Open the applications:
+Local endpoints:
 
 - Web UI: [http://localhost:4200](http://localhost:4200)
 - API: [http://localhost:8000](http://localhost:8000)
-- API health: [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
+- API readiness: [http://localhost:8000/api/v1/health/ready](http://localhost:8000/api/v1/health/ready)
+- Agent liveness: [http://localhost:8081/healthz](http://localhost:8081/healthz)
 - MinIO console: [http://localhost:9001](http://localhost:9001)
 
-## Local Commands
+## Developer workflows
 
 ```bash
-make bootstrap
+make lint
 make test
 make build
-make down
+make smoke
+make docker-build
+make prod-config
 ```
 
-## Notes
+## Production packaging
 
-- The agent foundation is outbound-first. It is prepared for a future control-plane channel over WebSocket, SSE, or gRPC without requiring inbound ports on customer infrastructure.
-- The API is configured for PostgreSQL, Redis, queue workers, S3-compatible storage, and approval-gated restore workflows via environment variables.
-- The web app ships with a dark-first dashboard shell and runtime config placeholder via `public/runtime-config.js`.
+- API image: [`apps/api/Dockerfile`](/Users/jandl.david/Developer/backup/apps/api/Dockerfile)
+- Web image: [`apps/web/Dockerfile`](/Users/jandl.david/Developer/backup/apps/web/Dockerfile)
+- Agent image: [`apps/agent/Dockerfile`](/Users/jandl.david/Developer/backup/apps/agent/Dockerfile)
+- Production example: [`infra/compose/docker-compose.production.yml`](/Users/jandl.david/Developer/backup/infra/compose/docker-compose.production.yml)
+- CI workflow: [`.github/workflows/ci.yml`](/Users/jandl.david/Developer/backup/.github/workflows/ci.yml)
+
+## Highlights
+
+- outbound-only agent model
+- approval-gated restore workflow
+- user-owned artifact storage
+- free-plan usage enforcement
+- health endpoints, smoke checks, and container healthchecks
+- dark-first premium operator UI with glassmorphism design system
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
-- [Agent onboarding](docs/agent-onboarding.md)
-- [Agent runtime dependencies](docs/agent-runtime-dependencies.md)
-- [Development conventions](docs/development-conventions.md)
-- [Docs index](docs/README.md)
+- [Architecture](/Users/jandl.david/Developer/backup/docs/architecture.md)
+- [Local development](/Users/jandl.david/Developer/backup/docs/local-development.md)
+- [Deployment notes](/Users/jandl.david/Developer/backup/docs/deployment-notes.md)
+- [Agent install guide](/Users/jandl.david/Developer/backup/docs/agent-install-guide.md)
+- [Security model](/Users/jandl.david/Developer/backup/docs/security-model.md)
+- [Backup flow](/Users/jandl.david/Developer/backup/docs/backup-flow.md)
+- [Restore flow](/Users/jandl.david/Developer/backup/docs/restore-flow.md)
+- [Docs index](/Users/jandl.david/Developer/backup/docs/README.md)

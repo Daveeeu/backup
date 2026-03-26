@@ -1,5 +1,6 @@
 <?php
 
+use App\Logging\CustomizeMonolog;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -56,6 +57,7 @@ return [
             'driver' => 'stack',
             'channels' => explode(',', env('LOG_STACK', 'single')),
             'ignore_exceptions' => false,
+            'tap' => [CustomizeMonolog::class],
         ],
 
         'single' => [

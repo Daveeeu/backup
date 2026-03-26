@@ -29,7 +29,7 @@ class BackupArtifactResource extends JsonResource
             'compression_algorithm' => $artifact->compression_algorithm,
             'encryption_algorithm' => $artifact->encryption_algorithm,
             'encryption_version' => $artifact->encryption_version,
-            'metadata' => $artifact->metadata ?? new \stdClass(),
+            'metadata' => $artifact->metadata ?? new \stdClass,
             'job' => $this->whenLoaded('job', fn () => [
                 'id' => $artifact->job->public_id,
                 'status' => $artifact->job->status->value,

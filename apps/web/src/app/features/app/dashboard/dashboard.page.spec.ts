@@ -76,8 +76,6 @@ describe('DashboardPageComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.querySelector('h2')?.textContent).toContain(
-      'Free-tier guardrails',
-    );
+    expect(compiled.querySelector('h2')?.textContent).toContain('Free-tier guardrails');
   });
 });

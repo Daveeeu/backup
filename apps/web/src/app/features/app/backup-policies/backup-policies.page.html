@@ -5,9 +5,8 @@
         <p class="eyebrow">Backup orchestration</p>
         <h2>Design agent-bound backup rules with clean tenant isolation.</h2>
         <p class="hero-text">
-          Policies stay workspace-scoped, dispatch only whitelistelt job types,
-          and feed outbound agents without exposing a generic remote execution
-          surface.
+          Policies stay workspace-scoped, dispatch only whitelistelt job types, and feed outbound
+          agents without exposing a generic remote execution surface.
         </p>
       </div>
 
@@ -48,18 +47,35 @@
 
   @if (loading()) {
     <app-ui-panel variant="soft" padding="lg">
-      <div class="state-block">
-        <app-ui-spinner size="lg" />
-        <p>Loading backup policies, agents and recent job history.</p>
+      <div class="policy-skeleton">
+        <div class="policy-skeleton-grid">
+          @for (card of [1, 2]; track card) {
+            <div class="policy-skeleton-card">
+              <div class="policy-skeleton-head">
+                <app-ui-skeleton width="10rem" />
+                <app-ui-skeleton shape="chip" width="5rem" />
+              </div>
+              <app-ui-skeleton width="72%" />
+              <div class="policy-skeleton-grid-compact">
+                @for (detail of [1, 2, 3, 4]; track detail) {
+                  <app-ui-skeleton width="100%" />
+                }
+              </div>
+              <div class="policy-skeleton-actions">
+                <app-ui-skeleton shape="chip" width="6rem" />
+                <app-ui-skeleton shape="chip" width="5rem" />
+                <app-ui-skeleton shape="chip" width="5rem" />
+              </div>
+            </div>
+          }
+        </div>
       </div>
     </app-ui-panel>
   } @else if (pageError(); as error) {
     <app-ui-panel variant="soft" padding="lg">
       <div class="state-block error">
         <p>{{ error }}</p>
-        <app-ui-button variant="secondary" (click)="reload()">
-          Retry
-        </app-ui-button>
+        <app-ui-button variant="secondary" (click)="reload()"> Retry </app-ui-button>
       </div>
     </app-ui-panel>
   } @else {
@@ -72,9 +88,7 @@
               <h3>Backup rules</h3>
             </div>
 
-            <app-ui-button variant="secondary" (click)="openCreate()">
-              New policy
-            </app-ui-button>
+            <app-ui-button variant="secondary" (click)="openCreate()"> New policy </app-ui-button>
           </div>
 
           <div class="limit-strip">
@@ -86,17 +100,17 @@
                   {{
                     metric.reached
                       ? activePolicyLimitMessage()
-                      : (metric.remaining ?? 0) + ' active policy slot(s) remain on the ' + (plan()?.name ?? 'Free') + ' plan.'
+                      : (metric.remaining ?? 0) +
+                        ' active policy slot(s) remain on the ' +
+                        (plan()?.name ?? 'Free') +
+                        ' plan.'
                   }}
                 </p>
               </div>
             }
 
             @if (retentionMetric(); as metric) {
-              <div
-                class="limit-card"
-                [class.limit]="retentionLimitExceeded() || metric.reached"
-              >
+              <div class="limit-card" [class.limit]="retentionLimitExceeded() || metric.reached">
                 <p class="eyebrow">Retention ceiling</p>
                 <h4>{{ retentionLimit() }} days</h4>
                 <p>
@@ -115,17 +129,24 @@
               <p class="eyebrow">Dependencies</p>
               <h4>One more step before policy creation.</h4>
               <p>
-                Policies need at least one registered agent, one database
-                connection and one storage target in the active workspace.
+                Policies need at least one registered agent, one database connection and one storage
+                target in the active workspace.
               </p>
 
               <div class="dependency-list">
                 <div class="dependency-item">
                   <span class="dependency-state" [class.ready]="agents().length > 0"></span>
-                  <span>{{ agents().length > 0 ? agents().length + ' agent ready' : 'Register an agent first' }}</span>
+                  <span>{{
+                    agents().length > 0
+                      ? agents().length + ' agent ready'
+                      : 'Register an agent first'
+                  }}</span>
                 </div>
                 <div class="dependency-item">
-                  <span class="dependency-state" [class.ready]="databaseConnections().length > 0"></span>
+                  <span
+                    class="dependency-state"
+                    [class.ready]="databaseConnections().length > 0"
+                  ></span>
                   <span>
                     {{
                       databaseConnections().length > 0
@@ -147,12 +168,8 @@
               </div>
 
               <div class="inline-actions">
-                <a class="inline-link" routerLink="/app/database-connections">
-                  Database sources
-                </a>
-                <a class="inline-link" routerLink="/app/storage-targets">
-                  Storage targets
-                </a>
+                <a class="inline-link" routerLink="/app/database-connections"> Database sources </a>
+                <a class="inline-link" routerLink="/app/storage-targets"> Storage targets </a>
               </div>
             </div>
           }
@@ -162,8 +179,8 @@
               <p class="eyebrow">Empty state</p>
               <h4>No backup policies yet.</h4>
               <p>
-                Create the first workspace-scoped rule to connect an agent, a
-                source database and a user-owned storage destination.
+                Create the first workspace-scoped rule to connect an agent, a source database and a
+                user-owned storage destination.
               </p>
               <app-ui-button [disabled]="!canCreatePolicies()" (click)="openCreate()">
                 Create first policy
@@ -277,9 +294,7 @@
               </div>
 
               @if (isEditing()) {
-                <app-ui-button variant="ghost" (click)="closePanel()">
-                  Close
-                </app-ui-button>
+                <app-ui-button variant="ghost" (click)="closePanel()"> Close </app-ui-button>
               }
             </div>
 
@@ -360,9 +375,7 @@
                   <select class="glass-input" formControlName="storage_target_id">
                     <option [value]="0" disabled>Select storage target</option>
                     @for (target of storageTargets(); track target.id) {
-                      <option [value]="target.id">
-                        {{ target.name }} · {{ target.provider }}
-                      </option>
+                      <option [value]="target.id">{{ target.name }} · {{ target.provider }}</option>
                     }
                   </select>
                   @if (fieldError('storage_target_id'); as error) {
@@ -436,7 +449,9 @@
               <div class="summary-strip">
                 <div>
                   <span class="meta-label">Agent</span>
-                  <span class="meta-value">{{ selectedAgentName(form.controls.agent_id.getRawValue()) }}</span>
+                  <span class="meta-value">{{
+                    selectedAgentName(form.controls.agent_id.getRawValue())
+                  }}</span>
                 </div>
                 <div>
                   <span class="meta-label">Database</span>
@@ -465,7 +480,9 @@
 
                 <app-ui-button
                   type="submit"
-                  [disabled]="!canCreatePolicies() || activePolicyCreateBlocked() || retentionLimitExceeded()"
+                  [disabled]="
+                    !canCreatePolicies() || activePolicyCreateBlocked() || retentionLimitExceeded()
+                  "
                   [loading]="saving()"
                 >
                   {{ isEditing() ? 'Save changes' : 'Create policy' }}
@@ -488,8 +505,8 @@
               <p class="eyebrow">No runs yet</p>
               <h4>The workspace has no backup job history.</h4>
               <p>
-                Trigger a manual run from any policy card to populate this
-                timeline with dispatch and execution feedback.
+                Trigger a manual run from any policy card to populate this timeline with dispatch
+                and execution feedback.
               </p>
             </div>
           } @else {
@@ -526,7 +543,14 @@
                     <div>
                       <span class="meta-label">Updated</span>
                       <span class="meta-value">
-                        {{ formatTimestamp(job.last_heartbeat_at || job.completed_at || job.failed_at || job.updated_at) }}
+                        {{
+                          formatTimestamp(
+                            job.last_heartbeat_at ||
+                              job.completed_at ||
+                              job.failed_at ||
+                              job.updated_at
+                          )
+                        }}
                       </span>
                     </div>
                     <div>

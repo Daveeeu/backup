@@ -42,15 +42,9 @@ export class AuthSessionService {
   readonly token = computed(() => this.state().token);
   readonly account = computed(() => this.state().account);
   readonly user = computed(() => this.state().account?.user ?? null);
-  readonly currentWorkspace = computed(
-    () => this.state().account?.current_workspace ?? null,
-  );
-  readonly memberships = computed(
-    () => this.state().account?.memberships ?? [],
-  );
-  readonly workspaceSwitching = computed(
-    () => this.state().workspaceSwitching,
-  );
+  readonly currentWorkspace = computed(() => this.state().account?.current_workspace ?? null);
+  readonly memberships = computed(() => this.state().account?.memberships ?? []);
+  readonly workspaceSwitching = computed(() => this.state().workspaceSwitching);
 
   initialize(): Promise<void> {
     if (this.initializePromise) {
@@ -211,10 +205,7 @@ export class AuthSessionService {
         ? {
             ...state.account,
             current_workspace: currentWorkspace,
-            memberships: this.mergeMemberships(
-              state.account.memberships,
-              currentWorkspace,
-            ),
+            memberships: this.mergeMemberships(state.account.memberships, currentWorkspace),
           }
         : state.account,
     }));
