@@ -54,9 +54,14 @@ class CreateBackupJobAction
         return DB::transaction(function () use ($policy, $jobType, $actor, $request, $event): BackupJob {
             $policy->loadMissing(['agent', 'databaseConnection', 'storageTarget', 'workspace']);
             $storageTarget = $policy->storageTarget;
+            $workspace = $policy->workspace;
 
             if ($storageTarget->isPlatformManaged()) {
-                $this->entitlements->ensureManagedStorageReady($policy->workspace);
+                $workspace = $this->entitlements->lockWorkspace($workspace);
+                $this->entitlements->ensureManagedStorageReady($workspace);
+
+                $currentBytes = $this->entitlements->managedStorageSummary($workspace)['usage_bytes'];
+                $this->entitlements->ensureManagedStorageQuotaAvailable($workspace, $currentBytes + 1, $currentBytes);
             }
 
             $job = BackupJob::query()->create([
@@ -99,7 +104,7 @@ class CreateBackupJobAction
             $this->auditLogService->record(
                 event: $event,
                 actor: $actor,
-                workspace: $policy->workspace,
+                workspace: $workspace,
                 auditable: $job,
                 metadata: [
                     'backup_policy_id' => $policy->getKey(),

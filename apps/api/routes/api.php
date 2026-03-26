@@ -78,6 +78,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', 'throttle:workspace-read'])->group(function () {
         Route::get('/workspaces/current', [CurrentWorkspaceController::class, 'show']);
         Route::get('/workspaces/current/subscription-summary', [CurrentWorkspaceController::class, 'subscriptionSummary']);
+        Route::get('/workspaces/current/storage-usage-summary', [CurrentWorkspaceController::class, 'storageUsageSummary']);
         Route::get('/workspaces/current/members', [WorkspaceMemberController::class, 'index']);
         Route::get('/workspaces/current/agents', [WorkspaceAgentController::class, 'index']);
         Route::get('/workspaces/current/agents/{agentPublicId}', [WorkspaceAgentController::class, 'show']);

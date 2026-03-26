@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\StorageAccounting\Enums\StorageMode;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,7 @@ class BackupArtifact extends Model
         'storage_target_id',
         'name',
         'storage_source',
+        'storage_mode',
         'storage_provider',
         'storage_bucket',
         'storage_region',
@@ -35,6 +37,7 @@ class BackupArtifact extends Model
         'metadata',
         'uploaded_at',
         'retention_expires_at',
+        'purge_scheduled_at',
         'deleted_at',
         'deletion_reason',
     ];
@@ -42,10 +45,12 @@ class BackupArtifact extends Model
     protected function casts(): array
     {
         return [
+            'storage_mode' => StorageMode::class,
             'size_bytes' => 'integer',
             'metadata' => 'array',
             'uploaded_at' => 'datetime',
             'retention_expires_at' => 'datetime',
+            'purge_scheduled_at' => 'datetime',
             'deleted_at' => 'datetime',
         ];
     }
@@ -78,5 +83,15 @@ class BackupArtifact extends Model
     public function restoreJobs(): HasMany
     {
         return $this->hasMany(RestoreJob::class);
+    }
+
+    public function storageUsageEvents(): HasMany
+    {
+        return $this->hasMany(StorageUsageEvent::class);
+    }
+
+    public function isPlatformManaged(): bool
+    {
+        return $this->storage_mode === StorageMode::PlatformManaged;
     }
 }

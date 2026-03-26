@@ -2,10 +2,12 @@
 
 namespace App\Application\Subscriptions\Services;
 
+use App\Application\StorageAccounting\Services\StorageAccountingService;
 use App\Application\StorageTargets\Support\PlatformManagedStorageService;
 use App\Application\Subscriptions\Exceptions\WorkspaceFeatureConsentRequiredException;
 use App\Application\Subscriptions\Exceptions\WorkspaceFeatureUnavailableException;
 use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
+use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Domain\StorageTargets\Enums\StorageTargetSource;
 use App\Domain\Subscriptions\Enums\PlanFeatureKey;
 use App\Domain\Subscriptions\Enums\PlanLimitKey;
@@ -21,6 +23,7 @@ class WorkspaceEntitlementService
     public function __construct(
         private readonly WorkspacePlanResolver $planResolver,
         private readonly WorkspaceUsageService $usageService,
+        private readonly StorageAccountingService $storageAccounting,
         private readonly PlatformManagedStorageService $platformManagedStorage,
     ) {}
 
@@ -134,12 +137,11 @@ class WorkspaceEntitlementService
     {
         $plan = $this->plan($workspace);
         $limitGb = $this->planResolver->resolveLimit($plan, PlanLimitKey::ManagedStorageQuotaGb);
+        $limitBytes = $this->managedStorageQuotaBytes($workspace, $plan);
 
-        if ($limitGb === null) {
+        if ($limitBytes === null) {
             return;
         }
-
-        $limitBytes = $limitGb * self::BYTES_PER_GIGABYTE;
 
         if ($requestedBytes <= $limitBytes) {
             return;
@@ -147,7 +149,7 @@ class WorkspaceEntitlementService
 
         throw new WorkspaceLimitExceededException(
             metric: PlanLimitKey::ManagedStorageQuotaGb,
-            limit: $limitGb,
+            limit: (int) ($limitBytes / self::BYTES_PER_GIGABYTE),
             current: $this->gigabytesForMeta($currentBytes),
             requested: $this->gigabytesForMeta($requestedBytes),
             planCode: $plan->code,
@@ -163,6 +165,7 @@ class WorkspaceEntitlementService
                 'requested_bytes' => $requestedBytes,
                 'limit_bytes' => $limitBytes,
                 'storage_source' => StorageTargetSource::PlatformManaged->value,
+                'storage_mode' => StorageMode::PlatformManaged->value,
             ],
         );
     }
@@ -186,7 +189,8 @@ class WorkspaceEntitlementService
         $consent = $this->managedStorageConsent($workspace);
         $quotaGb = $this->planResolver->resolveLimit($plan, PlanLimitKey::ManagedStorageQuotaGb);
         $quotaBytes = $quotaGb !== null ? $quotaGb * self::BYTES_PER_GIGABYTE : null;
-        $usageBytes = $this->usageService->managedStorageUsageBytes($workspace);
+        $usageSummary = $this->storageAccounting->usageSummary($workspace, StorageMode::PlatformManaged);
+        $usageBytes = (int) $usageSummary['used_bytes'];
         $remainingBytes = $quotaBytes !== null ? max($quotaBytes - $usageBytes, 0) : null;
         $retentionLimitDays = $this->planResolver->resolveLimit($plan, PlanLimitKey::ArtifactRetentionDays);
         $target = $workspace->storageTargets()
@@ -203,6 +207,11 @@ class WorkspaceEntitlementService
             'quota_bytes' => $quotaBytes,
             'usage_bytes' => $usageBytes,
             'remaining_bytes' => $remainingBytes,
+            'artifact_count' => (int) $usageSummary['artifact_count'],
+            'deleted_bytes' => (int) $usageSummary['deleted_bytes'],
+            'deleted_artifact_count' => (int) $usageSummary['deleted_artifact_count'],
+            'storage_mode' => $usageSummary['storage_mode'],
+            'last_recalculated_at' => $usageSummary['last_recalculated_at'],
             'usage_percentage' => $quotaBytes !== null && $quotaBytes > 0
                 ? min((int) round(($usageBytes / $quotaBytes) * 100), 100)
                 : null,
@@ -231,6 +240,14 @@ class WorkspaceEntitlementService
                 'source' => $target->source->value,
             ],
         ];
+    }
+
+    public function managedStorageQuotaBytes(Workspace $workspace, ?Plan $planOverride = null): ?int
+    {
+        $plan = $planOverride ?? $this->plan($workspace);
+        $limitGb = $this->planResolver->resolveLimit($plan, PlanLimitKey::ManagedStorageQuotaGb);
+
+        return $limitGb !== null ? $limitGb * self::BYTES_PER_GIGABYTE : null;
     }
 
     private function gigabytesForMeta(int $bytes): int

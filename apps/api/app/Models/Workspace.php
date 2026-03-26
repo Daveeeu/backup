@@ -94,6 +94,16 @@ class Workspace extends Model
         return $this->hasMany(BackupArtifact::class);
     }
 
+    public function storageUsages(): HasMany
+    {
+        return $this->hasMany(WorkspaceStorageUsage::class);
+    }
+
+    public function storageUsageEvents(): HasMany
+    {
+        return $this->hasMany(StorageUsageEvent::class);
+    }
+
     public function restoreTargets(): HasMany
     {
         return $this->hasMany(RestoreTarget::class);

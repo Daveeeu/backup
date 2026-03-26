@@ -87,6 +87,8 @@ class CompleteBackupJobAction
             ->map(fn ($artifact): array => [
                 'id' => $artifact->public_id,
                 'name' => $artifact->name,
+                'storage_source' => $artifact->storage_source,
+                'storage_mode' => $artifact->storage_mode?->value,
                 'storage_provider' => $artifact->storage_provider,
                 'storage_bucket' => $artifact->storage_bucket,
                 'storage_path' => $artifact->storage_path,

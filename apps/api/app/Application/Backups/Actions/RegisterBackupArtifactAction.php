@@ -8,6 +8,7 @@ use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
 use App\Application\Subscriptions\Services\WorkspaceEntitlementService;
 use App\Application\Subscriptions\Services\WorkspaceUsageService;
 use App\Domain\Backups\Enums\BackupJobStatus;
+use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Domain\StorageTargets\Enums\StorageTargetSource;
 use App\Models\Agent;
 use App\Models\BackupArtifact;
@@ -42,6 +43,7 @@ class RegisterBackupArtifactAction
             $storageSource = $storageTarget?->source
                 ?? StorageTargetSource::tryFrom((string) data_get($job->payload, 'storage_target.source'))
                 ?? StorageTargetSource::UserProvided;
+            $storageMode = StorageMode::fromStorageTargetSource($storageSource);
             $artifact = BackupArtifact::query()->firstOrNew([
                 'backup_job_id' => $job->getKey(),
                 'storage_path' => trim((string) $attributes['storage_path']),
@@ -49,6 +51,7 @@ class RegisterBackupArtifactAction
 
             $isCreating = ! $artifact->exists;
             $retentionExpiresAt = $artifact->retention_expires_at;
+            $purgeScheduledAt = $artifact->purge_scheduled_at;
 
             if ($storageSource === StorageTargetSource::PlatformManaged) {
                 $workspace = Workspace::query()->findOrFail($job->workspace_id);
@@ -70,6 +73,9 @@ class RegisterBackupArtifactAction
 
                 $retentionDays = max((int) data_get($job->payload, 'policy.retention_days', 0), 1);
                 $retentionExpiresAt = now()->addDays($retentionDays);
+                $purgeScheduledAt = $retentionExpiresAt;
+            } else {
+                $purgeScheduledAt = null;
             }
 
             $artifact->fill([
@@ -81,6 +87,7 @@ class RegisterBackupArtifactAction
                 'storage_target_id' => $storageTarget?->getKey(),
                 'name' => trim((string) $attributes['name']),
                 'storage_source' => $storageSource->value,
+                'storage_mode' => $storageMode->value,
                 'storage_provider' => trim((string) $attributes['storage_provider']),
                 'storage_bucket' => trim((string) $attributes['storage_bucket']),
                 'storage_region' => $this->nullableTrim($attributes['storage_region'] ?? null),
@@ -94,6 +101,7 @@ class RegisterBackupArtifactAction
                 'metadata' => $attributes['metadata'] ?? $artifact->metadata,
                 'uploaded_at' => $attributes['uploaded_at'] ?? now(),
                 'retention_expires_at' => $retentionExpiresAt,
+                'purge_scheduled_at' => $purgeScheduledAt,
                 'deletion_reason' => null,
             ]);
 
@@ -110,6 +118,7 @@ class RegisterBackupArtifactAction
                     'job_public_id' => $job->public_id,
                     'artifact_public_id' => $artifact->public_id,
                     'storage_source' => $artifact->storage_source,
+                    'storage_mode' => $artifact->storage_mode?->value,
                     'storage_path' => $artifact->storage_path,
                     'size_bytes' => $artifact->size_bytes,
                     'agent_public_id' => $agent->public_id,

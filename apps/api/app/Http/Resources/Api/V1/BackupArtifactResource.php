@@ -20,6 +20,8 @@ class BackupArtifactResource extends JsonResource
             'id' => $artifact->public_id,
             'name' => $artifact->name,
             'storage_source' => $artifact->storage_source,
+            'storage_mode' => $artifact->storage_mode?->value,
+            'is_platform_managed' => $artifact->isPlatformManaged(),
             'storage_provider' => $artifact->storage_provider,
             'storage_bucket' => $artifact->storage_bucket,
             'storage_region' => $artifact->storage_region,
@@ -46,6 +48,8 @@ class BackupArtifactResource extends JsonResource
             ]),
             'uploaded_at' => $artifact->uploaded_at?->toIso8601String(),
             'retention_expires_at' => $artifact->retention_expires_at?->toIso8601String(),
+            'purge_scheduled_at' => $artifact->purge_scheduled_at?->toIso8601String(),
+            'deleted_at' => $artifact->deleted_at?->toIso8601String(),
             'created_at' => $artifact->created_at?->toIso8601String(),
             'updated_at' => $artifact->updated_at?->toIso8601String(),
         ];

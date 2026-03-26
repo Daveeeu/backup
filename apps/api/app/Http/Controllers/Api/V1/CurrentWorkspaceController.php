@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Application\StorageAccounting\Services\StorageAccountingService;
+use App\Application\Subscriptions\Services\WorkspaceEntitlementService;
 use App\Application\Subscriptions\Services\WorkspaceSubscriptionSummaryService;
 use App\Application\Workspaces\Actions\SwitchWorkspaceAction;
 use App\Http\Controllers\Controller;
@@ -77,6 +79,29 @@ class CurrentWorkspaceController extends Controller
             ],
             message: $workspace !== null
                 ? 'Workspace subscription summary retrieved.'
+                : 'No active workspace selected.',
+        );
+    }
+
+    public function storageUsageSummary(
+        Request $request,
+        WorkspaceEntitlementService $entitlements,
+        StorageAccountingService $storageAccounting,
+    ): JsonResponse {
+        $user = $request->user()->load('currentWorkspace.currentSubscription.plan');
+        $workspace = $user->currentWorkspace;
+
+        return ApiResponse::success(
+            data: [
+                'summary' => $workspace !== null
+                    ? $storageAccounting->workspaceSummary(
+                        $workspace,
+                        $entitlements->managedStorageQuotaBytes($workspace),
+                    )
+                    : null,
+            ],
+            message: $workspace !== null
+                ? 'Workspace storage usage summary retrieved.'
                 : 'No active workspace selected.',
         );
     }

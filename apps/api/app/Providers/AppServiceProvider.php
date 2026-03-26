@@ -9,6 +9,7 @@ use App\Models\DatabaseConnection;
 use App\Models\RestoreJob;
 use App\Models\StorageTarget;
 use App\Models\Workspace;
+use App\Observers\BackupArtifactObserver;
 use App\Policies\BackupArtifactPolicy;
 use App\Policies\BackupJobPolicy;
 use App\Policies\BackupPolicyPolicy;
@@ -45,6 +46,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(BackupJob::class, BackupJobPolicy::class);
         Gate::policy(BackupArtifact::class, BackupArtifactPolicy::class);
         Gate::policy(RestoreJob::class, RestoreJobPolicy::class);
+        BackupArtifact::observe(BackupArtifactObserver::class);
 
         JsonResource::withoutWrapping();
 

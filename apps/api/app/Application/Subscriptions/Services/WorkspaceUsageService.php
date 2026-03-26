@@ -2,12 +2,19 @@
 
 namespace App\Application\Subscriptions\Services;
 
+use App\Application\StorageAccounting\Services\StorageAccountingService;
+use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Domain\StorageTargets\Enums\StorageTargetSource;
 use App\Domain\Subscriptions\Enums\PlanLimitKey;
+use App\Models\BackupArtifact;
 use App\Models\Workspace;
 
 class WorkspaceUsageService
 {
+    public function __construct(
+        private readonly StorageAccountingService $storageAccounting,
+    ) {}
+
     /**
      * @return array<string, int>
      */
@@ -57,11 +64,19 @@ class WorkspaceUsageService
      */
     public function managedStorageUsageBytes(Workspace $workspace, array $options = []): int
     {
-        return (int) $workspace->backupArtifacts()
-            ->where('storage_source', StorageTargetSource::PlatformManaged->value)
+        $exceptBackupArtifactId = (int) ($options['except_backup_artifact_id'] ?? 0);
+
+        if ($exceptBackupArtifactId <= 0) {
+            return (int) $this->storageAccounting->usageSummary($workspace, StorageMode::PlatformManaged)['used_bytes'];
+        }
+
+        return (int) BackupArtifact::query()
+            ->where('workspace_id', $workspace->getKey())
+            ->where('storage_mode', StorageMode::PlatformManaged->value)
+            ->whereNull('deleted_at')
             ->when(
-                isset($options['except_backup_artifact_id']) && (int) $options['except_backup_artifact_id'] > 0,
-                fn ($query) => $query->whereKeyNot((int) $options['except_backup_artifact_id'])
+                $exceptBackupArtifactId > 0,
+                fn ($query) => $query->whereKeyNot($exceptBackupArtifactId)
             )
             ->sum('size_bytes');
     }

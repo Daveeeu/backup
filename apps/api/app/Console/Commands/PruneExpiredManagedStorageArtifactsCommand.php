@@ -4,7 +4,7 @@ namespace App\Console\Commands;
 
 use App\Application\Audit\AuditLogService;
 use App\Application\StorageTargets\Support\PlatformManagedStorageService;
-use App\Domain\StorageTargets\Enums\StorageTargetSource;
+use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Models\BackupArtifact;
 use Illuminate\Console\Command;
 use Throwable;
@@ -24,7 +24,7 @@ class PruneExpiredManagedStorageArtifactsCommand extends Command
 
         BackupArtifact::query()
             ->with('workspace')
-            ->where('storage_source', StorageTargetSource::PlatformManaged->value)
+            ->where('storage_mode', StorageMode::PlatformManaged->value)
             ->whereNotNull('retention_expires_at')
             ->where('retention_expires_at', '<=', now())
             ->orderBy('id')
