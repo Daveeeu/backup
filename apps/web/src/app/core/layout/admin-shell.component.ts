@@ -4,7 +4,6 @@ import { AuthSessionService } from '../auth/auth-session.service';
 import { PlatformScope } from '../auth/auth.models';
 import { UiButtonComponent } from '../../shared/ui/button/ui-button.component';
 import { UiLogoComponent } from '../../shared/ui/logo/ui-logo.component';
-import { UiPanelComponent } from '../../shared/ui/panel/ui-panel.component';
 
 type AdminNavLink = {
   label: string;
@@ -17,14 +16,7 @@ type AdminNavLink = {
 @Component({
   selector: 'app-admin-shell',
   standalone: true,
-  imports: [
-    RouterLink,
-    RouterLinkActive,
-    RouterOutlet,
-    UiButtonComponent,
-    UiLogoComponent,
-    UiPanelComponent,
-  ],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, UiButtonComponent, UiLogoComponent],
   templateUrl: './admin-shell.component.html',
   styleUrl: './admin-shell.component.scss',
 })

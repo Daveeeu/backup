@@ -6,53 +6,43 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2rem;
-  padding: 0.38rem 0.7rem;
+  min-height: 1.65rem;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--border-default);
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-secondary);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  transition:
-    border-color var(--transition-fast),
-    transform var(--transition-fast),
-    background var(--transition-fast);
+  background: #111a28;
+  color: var(--text-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .status-badge.sm {
-  min-height: 1.7rem;
-  padding-inline: 0.6rem;
-  font-size: 0.72rem;
+  min-height: 1.45rem;
+  padding-inline: 0.45rem;
+  font-size: 0.7rem;
 }
 
 .status-badge.accent {
-  border-color: rgba(125, 211, 252, 0.24);
-  background: rgba(125, 211, 252, 0.12);
-  color: var(--text-primary);
+  border-color: rgba(75, 141, 255, 0.32);
+  background: rgba(75, 141, 255, 0.14);
+  color: #bfd3ff;
 }
 
 .status-badge.success {
-  border-color: rgba(110, 231, 183, 0.24);
-  background: rgba(110, 231, 183, 0.12);
-  color: #d7fff0;
+  border-color: rgba(52, 179, 114, 0.34);
+  background: rgba(52, 179, 114, 0.16);
+  color: #c8f1db;
 }
 
 .status-badge.warning {
-  border-color: rgba(251, 191, 36, 0.24);
-  background: rgba(251, 191, 36, 0.12);
-  color: #ffe7a2;
+  border-color: rgba(217, 140, 32, 0.34);
+  background: rgba(217, 140, 32, 0.16);
+  color: #f8d8aa;
 }
 
 .status-badge.danger {
-  border-color: rgba(251, 113, 133, 0.24);
-  background: rgba(251, 113, 133, 0.12);
-  color: #ffd7e0;
-}
-
-.status-badge:hover {
-  transform: translateY(-1px);
+  border-color: rgba(213, 87, 87, 0.34);
+  background: rgba(213, 87, 87, 0.16);
+  color: #f8d0d0;
 }

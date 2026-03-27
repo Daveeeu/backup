@@ -1,0 +1,51 @@
+:host {
+  display: block;
+}
+
+.admin-empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--surface-subtle);
+}
+
+.admin-empty-state.danger {
+  border-color: rgba(213, 87, 87, 0.38);
+  background: rgba(74, 24, 24, 0.24);
+}
+
+.admin-empty-state__copy h3,
+.admin-empty-state__copy p,
+.admin-empty-state__eyebrow {
+  margin: 0;
+}
+
+.admin-empty-state__eyebrow {
+  margin-bottom: 0.4rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.admin-empty-state__copy h3 {
+  color: var(--text-heading);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.admin-empty-state__copy p {
+  margin-top: 0.45rem;
+  color: var(--text-body);
+  line-height: 1.5;
+}
+
+.admin-empty-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

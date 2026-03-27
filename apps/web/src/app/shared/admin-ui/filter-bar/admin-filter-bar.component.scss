@@ -1,0 +1,10 @@
+:host {
+  display: block;
+}
+
+.admin-filter-bar {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  align-items: end;
+}

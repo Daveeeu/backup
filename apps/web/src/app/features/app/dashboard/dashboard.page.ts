@@ -11,9 +11,12 @@ import {
 } from '../../../core/resources/workspace-resources.models';
 import { WorkspaceStorageModeService } from '../../../core/storage/workspace-storage-mode.service';
 import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
+import { AdminPageHeaderComponent } from '../../../shared/admin-ui/page-header/admin-page-header.component';
+import { AdminStatCardComponent } from '../../../shared/admin-ui/stat-card/admin-stat-card.component';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
 import { UiSkeletonComponent } from '../../../shared/ui/skeleton/ui-skeleton.component';
+import { UiStatusBadgeComponent } from '../../../shared/ui/status-badge/ui-status-badge.component';
 
 type UsageCard = WorkspaceUsageMetric & {
   detail: string;
@@ -41,7 +44,15 @@ type ManagedStorageWarningState = {
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [RouterLink, UiButtonComponent, UiPanelComponent, UiSkeletonComponent],
+  imports: [
+    RouterLink,
+    AdminPageHeaderComponent,
+    AdminStatCardComponent,
+    UiButtonComponent,
+    UiPanelComponent,
+    UiSkeletonComponent,
+    UiStatusBadgeComponent,
+  ],
   templateUrl: './dashboard.page.html',
   styleUrl: './dashboard.page.scss',
 })

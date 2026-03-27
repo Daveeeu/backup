@@ -1,23 +1,20 @@
-<div class="app-shell">
-  <div class="glow glow-left"></div>
-  <div class="glow glow-right"></div>
-
+<div class="admin-app-shell">
   @if (sidebarOpen()) {
     <button
       type="button"
-      class="mobile-backdrop"
+      class="admin-app-shell__backdrop"
       aria-label="Close navigation"
       (click)="closeSidebar()"
     ></button>
   }
 
-  <aside class="sidebar" [class.open]="sidebarOpen()">
-    <div class="sidebar-header">
-      <app-ui-logo eyebrow="Operator Console" />
+  <aside class="admin-app-shell__sidebar" [class.open]="sidebarOpen()">
+    <div class="admin-app-shell__brand">
+      <app-ui-logo eyebrow="Workspace console" />
 
       <button
         type="button"
-        class="icon-button desktop-hidden"
+        class="admin-app-shell__icon-button admin-app-shell__mobile-only"
         aria-label="Close sidebar"
         (click)="closeSidebar()"
       >
@@ -25,79 +22,100 @@
       </button>
     </div>
 
-    <nav class="sidebar-nav">
-      <p class="sidebar-label">Control</p>
+    <div class="admin-app-shell__sidebar-copy">
+      <p class="eyebrow">Active workspace</p>
+      <h2>{{ currentWorkspace()?.workspace?.name ?? 'No workspace selected' }}</h2>
+      <p>
+        Standard backoffice layout for backup operations, restore approvals and managed storage
+        controls.
+      </p>
+    </div>
 
-      @for (link of navLinks; track link.route) {
-        <a
-          class="nav-link"
-          [routerLink]="link.route"
-          routerLinkActive="active"
-          (click)="closeSidebar()"
-        >
-          <span class="nav-copy">
-            <span class="nav-title">{{ link.label }}</span>
-            <span class="nav-summary">{{ link.summary }}</span>
-          </span>
+    <nav class="admin-app-shell__nav">
+      @for (group of navGroups; track group.label) {
+        <section class="admin-app-shell__nav-group">
+          <p class="admin-app-shell__nav-label">{{ group.label }}</p>
 
-          @if (link.badge) {
-            <span class="nav-badge">{{ link.badge }}</span>
+          @for (item of group.items; track item.route + item.label) {
+            <a
+              class="admin-app-shell__nav-link"
+              [routerLink]="item.route"
+              routerLinkActive="active"
+              (click)="closeSidebar()"
+            >
+              <span>{{ item.label }}</span>
+              @if (item.badge) {
+                <span class="admin-app-shell__nav-badge">{{ item.badge }}</span>
+              }
+            </a>
           }
-        </a>
+        </section>
+      }
+
+      @if (internalConsoleAvailable()) {
+        <section class="admin-app-shell__nav-group">
+          <p class="admin-app-shell__nav-label">Admin</p>
+          <a
+            class="admin-app-shell__nav-link"
+            routerLink="/admin/managed-storage/overview"
+            routerLinkActive="active"
+            (click)="closeSidebar()"
+          >
+            <span>Internal compliance console</span>
+            <span class="admin-app-shell__nav-badge">Internal</span>
+          </a>
+        </section>
       }
     </nav>
 
-    <app-ui-panel variant="soft" padding="sm">
-      <p class="sidebar-label">Next modules</p>
-
-      <div class="module-list">
-        @for (item of upcoming; track item.label) {
-          <div class="module-item">
-            <div>
-              <p class="module-title">{{ item.label }}</p>
-              <p class="module-summary">{{ item.summary }}</p>
-            </div>
-            <span class="soon-pill">Soon</span>
-          </div>
-        }
+    <div class="admin-app-shell__sidebar-footer">
+      <div class="admin-app-shell__sidebar-metric">
+        <span>Plan</span>
+        <strong>{{ currentPlan() }}</strong>
       </div>
-    </app-ui-panel>
-
-    <app-ui-panel variant="strong" padding="sm">
-      <p class="sidebar-label">Current role</p>
-      <h3 class="sidebar-metric">
-        {{ currentWorkspace()?.role ?? 'No workspace' }}
-      </h3>
-      <p class="module-summary">
-        Tenant context is enforced by workspace membership, secure browser sessions and
-        workspace-bound API tokens.
-      </p>
-    </app-ui-panel>
+      <div class="admin-app-shell__sidebar-metric">
+        <span>Subscription</span>
+        <app-ui-status-badge [label]="currentSubscriptionStatus()" tone="accent" size="sm" />
+      </div>
+      <div class="admin-app-shell__sidebar-metric">
+        <span>Role</span>
+        <strong>{{ currentWorkspace()?.role ?? 'viewer' }}</strong>
+      </div>
+    </div>
   </aside>
 
-  <div class="shell-main">
-    <header class="topbar">
-      <div class="topbar-left">
+  <div class="admin-app-shell__main">
+    <header class="admin-app-shell__topbar">
+      <div class="admin-app-shell__topbar-left">
         <button
           type="button"
-          class="icon-button desktop-hidden"
-          aria-label="Open sidebar"
+          class="admin-app-shell__icon-button admin-app-shell__mobile-only"
+          aria-label="Open navigation"
           (click)="toggleSidebar()"
         >
           ☰
         </button>
 
-        <div>
-          <p class="eyebrow">Backup operations</p>
-          <h1>Control every restore path from one premium operator surface.</h1>
+        <div class="admin-app-shell__breadcrumbs">
+          <p class="eyebrow">{{ currentPageSection() }}</p>
+          <div class="admin-app-shell__breadcrumb-row">
+            @for (breadcrumb of breadcrumbs(); track breadcrumb.label; let last = $last) {
+              @if (!last && breadcrumb.route) {
+                <a [routerLink]="breadcrumb.route">{{ breadcrumb.label }}</a>
+              } @else {
+                <span>{{ breadcrumb.label }}</span>
+              }
+            }
+          </div>
+          <h1>{{ currentPageTitle() }}</h1>
         </div>
       </div>
 
-      <div class="topbar-right">
-        <label class="workspace-field">
+      <div class="admin-app-shell__topbar-right">
+        <label class="admin-app-shell__workspace-picker">
           <span>Workspace</span>
           <select
-            class="glass-select"
+            class="glass-input"
             [value]="currentWorkspace()?.workspace?.id ?? ''"
             [disabled]="workspaceSwitching()"
             (change)="onWorkspaceChange($any($event.target).value)"
@@ -110,66 +128,58 @@
           </select>
         </label>
 
-        <div class="user-menu" [class.open]="userMenuOpen()">
+        <div class="admin-app-shell__user-menu">
           <button
             type="button"
-            class="user-trigger"
+            class="admin-app-shell__user-trigger"
             aria-label="Open user menu"
             (click)="toggleUserMenu()"
           >
-            <span class="user-avatar">{{ userInitials() }}</span>
-            <span class="user-meta">
-              <span class="user-name">{{ user()?.name }}</span>
-              <span class="user-email">{{ user()?.email }}</span>
+            <span class="admin-app-shell__user-avatar">{{ userInitials() }}</span>
+            <span class="admin-app-shell__user-meta">
+              <span>{{ user()?.name }}</span>
+              <span>{{ user()?.email }}</span>
             </span>
           </button>
 
           @if (userMenuOpen()) {
-            <div class="menu-popover">
-              <div class="menu-copy">
-                <p class="menu-title">{{ user()?.name }}</p>
-                <p class="menu-subtitle">
-                  {{ currentWorkspace()?.workspace?.name ?? 'No workspace selected' }}
-                </p>
+            <div class="admin-app-shell__menu-popover">
+              <div class="admin-app-shell__menu-copy">
+                <p>{{ user()?.name }}</p>
+                <span>{{ currentWorkspace()?.workspace?.name ?? 'No workspace selected' }}</span>
               </div>
 
-              @if (internalConsoleAvailable()) {
-                <a
-                  class="menu-link"
-                  routerLink="/admin/managed-storage/overview"
-                  (click)="closeUserMenu()"
-                >
-                  Open internal console
-                </a>
-              }
+              <div class="admin-app-shell__menu-actions">
+                @if (internalConsoleAvailable()) {
+                  <a routerLink="/admin/managed-storage/overview" (click)="closeUserMenu()">
+                    Internal console
+                  </a>
+                }
 
-              <app-ui-button variant="ghost" [fullWidth]="true" (click)="logout()">
-                Sign out
-              </app-ui-button>
+                <app-ui-button variant="ghost" [fullWidth]="true" (click)="logout()">
+                  Sign out
+                </app-ui-button>
+              </div>
             </div>
           }
         </div>
       </div>
     </header>
 
-    <main class="shell-content">
+    <main class="admin-app-shell__content page-shell">
       <router-outlet />
     </main>
   </div>
 
   @if (workspaceSwitching()) {
-    <div class="workspace-overlay">
-      <app-ui-panel variant="strong" padding="sm">
-        <div class="overlay-copy">
-          <app-ui-spinner size="lg" />
-          <div>
-            <p class="menu-title">Switching workspace</p>
-            <p class="menu-subtitle">
-              Refreshing the tenant context for the active operator session.
-            </p>
-          </div>
+    <div class="admin-app-shell__overlay">
+      <div class="admin-app-shell__overlay-card">
+        <app-ui-spinner size="lg" />
+        <div>
+          <p>Switching workspace</p>
+          <span>Refreshing tenant-scoped data and permissions.</span>
         </div>
-      </app-ui-panel>
+      </div>
     </div>
   }
 </div>

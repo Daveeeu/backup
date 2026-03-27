@@ -215,14 +215,12 @@ describe('DashboardPageComponent', () => {
     }).compileComponents();
   });
 
-  it('renders the dashboard headline', () => {
+  it('renders the dashboard header', () => {
     const fixture = TestBed.createComponent(DashboardPageComponent);
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.querySelector('h2')?.textContent).toContain(
-      'Subscription-aware backup control plane',
-    );
+    expect(compiled.querySelector('h1')?.textContent).toContain('Workspace dashboard');
   });
 });

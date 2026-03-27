@@ -6,41 +6,42 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.65rem;
-  min-height: 2.95rem;
-  padding: 0.78rem 1.15rem;
-  border-radius: 999px;
+  gap: 0.55rem;
+  min-height: 2.5rem;
+  padding: 0.55rem 0.9rem;
   border: 1px solid transparent;
-  background:
-    linear-gradient(135deg, rgba(125, 211, 252, 0.3), rgba(110, 231, 183, 0.22)),
-    rgba(255, 255, 255, 0.06);
-  color: var(--text-primary);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  box-shadow: 0 18px 40px rgba(3, 10, 22, 0.32);
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1;
   cursor: pointer;
+  box-shadow: var(--shadow-sm);
   transition:
-    transform var(--transition-fast),
-    box-shadow var(--transition-fast),
-    border-color var(--transition-fast),
     background var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
     opacity var(--transition-fast);
 }
 
 .ui-button.secondary {
-  border-color: rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--border-default);
+  background: var(--surface-default);
+  color: var(--text-heading);
 }
 
 .ui-button.ghost {
-  border-color: rgba(255, 255, 255, 0.08);
+  border-color: transparent;
   background: transparent;
+  color: var(--text-body);
   box-shadow: none;
 }
 
 .ui-button.danger {
-  border-color: rgba(251, 113, 133, 0.24);
-  background: rgba(251, 113, 133, 0.14);
+  background: rgba(213, 87, 87, 0.16);
+  border-color: rgba(213, 87, 87, 0.34);
+  color: #ffd9d9;
 }
 
 .ui-button.full {
@@ -48,27 +49,35 @@
 }
 
 .ui-button.large {
-  min-height: 3.25rem;
-  padding-inline: 1.3rem;
+  min-height: 2.85rem;
+  padding-inline: 1rem;
 }
 
 .ui-button:hover:not(:disabled) {
-  transform: translateY(-2px);
-  border-color: rgba(125, 211, 252, 0.24);
-  box-shadow: 0 22px 48px rgba(3, 10, 22, 0.38);
+  background: var(--accent-strong);
 }
 
-.ui-button:active:not(:disabled) {
-  transform: translateY(0);
+.ui-button.secondary:hover:not(:disabled) {
+  background: var(--surface-raised);
+  border-color: var(--border-strong);
+}
+
+.ui-button.ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-heading);
+}
+
+.ui-button.danger:hover:not(:disabled) {
+  background: rgba(213, 87, 87, 0.22);
 }
 
 .ui-button:disabled {
-  opacity: 0.62;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
 .content {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }

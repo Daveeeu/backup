@@ -1,0 +1,63 @@
+:host {
+  display: block;
+}
+
+.admin-stat-card {
+  display: flex;
+  min-height: 8.5rem;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--surface-default);
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-stat-card__label,
+.admin-stat-card__detail {
+  margin: 0;
+}
+
+.admin-stat-card__label {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.admin-stat-card__value-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.admin-stat-card__value-row strong {
+  color: var(--text-heading);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.admin-stat-card__detail {
+  color: var(--text-body);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.admin-stat-card.info {
+  border-color: rgba(75, 141, 255, 0.34);
+}
+
+.admin-stat-card.success {
+  border-color: rgba(52, 179, 114, 0.34);
+}
+
+.admin-stat-card.warning {
+  border-color: rgba(217, 140, 32, 0.34);
+}
+
+.admin-stat-card.danger {
+  border-color: rgba(213, 87, 87, 0.34);
+}

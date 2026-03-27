@@ -12,25 +12,25 @@
     linear-gradient(
       90deg,
       rgba(255, 255, 255, 0.04) 0%,
-      rgba(255, 255, 255, 0.12) 32%,
+      rgba(255, 255, 255, 0.09) 32%,
       rgba(255, 255, 255, 0.04) 64%
     ),
-    rgba(255, 255, 255, 0.04);
+    #131d2b;
   background-size: 220% 100%;
-  animation: skeleton-shimmer 1.6s linear infinite;
+  animation: skeleton-shimmer 1.4s linear infinite;
 }
 
 .ui-skeleton.card {
   min-height: 8rem;
-  border-radius: 1.4rem;
+  border-radius: var(--radius-lg);
 }
 
 .ui-skeleton.chip {
-  min-height: 2rem;
+  min-height: 1.8rem;
 }
 
 .ui-skeleton.circle {
-  min-height: 3rem;
+  min-height: 2.8rem;
   aspect-ratio: 1;
   border-radius: 50%;
 }

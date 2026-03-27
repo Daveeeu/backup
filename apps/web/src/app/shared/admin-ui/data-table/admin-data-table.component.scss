@@ -1,0 +1,82 @@
+:host {
+  display: block;
+}
+
+.admin-data-table__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.admin-data-table__copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.admin-data-table__eyebrow,
+.admin-data-table__copy h3,
+.admin-data-table__copy p {
+  margin: 0;
+}
+
+.admin-data-table__eyebrow {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.admin-data-table__copy h3 {
+  color: var(--text-heading);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.admin-data-table__copy p {
+  color: var(--text-body);
+  line-height: 1.5;
+}
+
+.admin-data-table__header-actions,
+.admin-data-table__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.admin-data-table__toolbar:empty {
+  display: none;
+}
+
+.admin-data-table__toolbar {
+  margin-bottom: 1rem;
+}
+
+.admin-data-table__content {
+  min-width: 0;
+}
+
+.admin-data-table__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.admin-data-table__skeleton-row {
+  display: grid;
+  align-items: center;
+  gap: 0.75rem;
+  grid-template-columns: 2fr 1fr 2fr 1.4fr 1fr;
+}
+
+@media (max-width: 900px) {
+  .admin-data-table__header {
+    flex-direction: column;
+  }
+}

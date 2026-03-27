@@ -1,23 +1,20 @@
 <div class="admin-shell">
-  <div class="glow glow-left"></div>
-  <div class="glow glow-right"></div>
-
   @if (sidebarOpen()) {
     <button
       type="button"
-      class="mobile-backdrop"
+      class="admin-shell__backdrop"
       aria-label="Close navigation"
       (click)="closeSidebar()"
     ></button>
   }
 
-  <aside class="sidebar" [class.open]="sidebarOpen()">
-    <div class="sidebar-header">
+  <aside class="admin-shell__sidebar" [class.open]="sidebarOpen()">
+    <div class="admin-shell__brand">
       <app-ui-logo eyebrow="Internal Console" />
 
       <button
         type="button"
-        class="icon-button desktop-hidden"
+        class="admin-shell__icon-button admin-shell__mobile-only"
         aria-label="Close sidebar"
         (click)="closeSidebar()"
       >
@@ -25,55 +22,56 @@
       </button>
     </div>
 
-    <nav class="sidebar-nav">
-      <p class="sidebar-label">Managed storage</p>
+    <div class="admin-shell__sidebar-copy">
+      <p class="eyebrow">Platform administration</p>
+      <h2>Managed storage monitoring</h2>
+      <p>
+        Internal-only console for compliance posture, retention pressure and workspace adoption
+        across the platform-managed tier.
+      </p>
+    </div>
+
+    <nav class="admin-shell__nav">
+      <p class="admin-shell__nav-label">Managed storage</p>
 
       @for (link of visibleNavLinks(); track link.route) {
         <a
-          class="nav-link"
+          class="admin-shell__nav-link"
           [routerLink]="link.route"
           routerLinkActive="active"
           (click)="closeSidebar()"
         >
-          <span class="nav-copy">
-            <span class="nav-title">{{ link.label }}</span>
-            <span class="nav-summary">{{ link.summary }}</span>
+          <span class="admin-shell__nav-copy">
+            <span class="admin-shell__nav-title">{{ link.label }}</span>
+            <span class="admin-shell__nav-summary">{{ link.summary }}</span>
           </span>
-          <span class="nav-badge">{{ link.badge }}</span>
+          <span class="admin-shell__nav-badge">{{ link.badge }}</span>
         </a>
       }
     </nav>
 
-    <app-ui-panel variant="soft" padding="sm">
-      <p class="sidebar-label">Access posture</p>
-      <div class="scope-stack">
-        <div class="scope-row">
-          <span class="scope-label">Role</span>
-          <strong>{{ platformAccess().role_label ?? 'Internal operator' }}</strong>
-        </div>
-        <div class="scope-row">
-          <span class="scope-label">Scopes</span>
-          <span>{{ platformAccess().scopes.length }}</span>
-        </div>
+    <div class="admin-shell__sidebar-summary">
+      <div class="admin-shell__summary-row">
+        <span>Role</span>
+        <strong>{{ platformAccess().role_label ?? 'Internal operator' }}</strong>
       </div>
-    </app-ui-panel>
-
-    <app-ui-panel variant="strong" padding="sm">
-      <p class="sidebar-label">Isolation</p>
-      <h3 class="sidebar-metric">Platform-wide</h3>
-      <p class="module-summary">
-        This console is separated from customer workspace navigation and only renders internal
-        managed storage telemetry.
-      </p>
-    </app-ui-panel>
+      <div class="admin-shell__summary-row">
+        <span>Scopes</span>
+        <strong>{{ platformAccess().scopes.length }}</strong>
+      </div>
+      <div class="admin-shell__summary-row">
+        <span>Isolation</span>
+        <strong>Platform-wide</strong>
+      </div>
+    </div>
   </aside>
 
-  <div class="shell-main">
-    <header class="topbar">
-      <div class="topbar-left">
+  <div class="admin-shell__main">
+    <header class="admin-shell__topbar">
+      <div class="admin-shell__topbar-left">
         <button
           type="button"
-          class="icon-button desktop-hidden"
+          class="admin-shell__icon-button admin-shell__mobile-only"
           aria-label="Open sidebar"
           (click)="toggleSidebar()"
         >
@@ -82,34 +80,36 @@
 
         <div>
           <p class="eyebrow">Internal operations</p>
-          <h1>Monitor platform-managed storage adoption, legal posture and purge risk.</h1>
+          <h1>Managed storage operations</h1>
+          <p class="admin-shell__headline-copy">
+            Review adoption, legal coverage, purge queue pressure and retention drift without mixing
+            internal telemetry into the customer workspace console.
+          </p>
         </div>
       </div>
 
-      <div class="topbar-right">
-        <a class="back-link" routerLink="/app/dashboard">Customer console</a>
+      <div class="admin-shell__topbar-right">
+        <a class="admin-shell__back-link" routerLink="/app/dashboard">Customer console</a>
 
-        <div class="user-menu" [class.open]="userMenuOpen()">
+        <div class="admin-shell__user-menu" [class.open]="userMenuOpen()">
           <button
             type="button"
-            class="user-trigger"
+            class="admin-shell__user-trigger"
             aria-label="Open user menu"
             (click)="toggleUserMenu()"
           >
-            <span class="user-avatar">{{ userInitials() }}</span>
-            <span class="user-meta">
-              <span class="user-name">{{ user()?.name }}</span>
-              <span class="user-email">{{ platformAccess().role_label ?? user()?.email }}</span>
+            <span class="admin-shell__user-avatar">{{ userInitials() }}</span>
+            <span class="admin-shell__user-meta">
+              <span>{{ user()?.name }}</span>
+              <span>{{ platformAccess().role_label ?? user()?.email }}</span>
             </span>
           </button>
 
           @if (userMenuOpen()) {
-            <div class="menu-popover">
-              <div class="menu-copy">
-                <p class="menu-title">{{ user()?.name }}</p>
-                <p class="menu-subtitle">
-                  {{ platformAccess().role_label ?? 'Internal operator' }}
-                </p>
+            <div class="admin-shell__menu-popover">
+              <div class="admin-shell__menu-copy">
+                <p>{{ user()?.name }}</p>
+                <span>{{ platformAccess().role_label ?? 'Internal operator' }}</span>
               </div>
 
               <app-ui-button variant="ghost" [fullWidth]="true" (click)="logout()">
@@ -121,7 +121,7 @@
       </div>
     </header>
 
-    <main class="shell-content">
+    <main class="admin-shell__content">
       <router-outlet />
     </main>
   </div>

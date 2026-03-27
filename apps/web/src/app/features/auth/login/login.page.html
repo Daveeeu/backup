@@ -1,9 +1,9 @@
 <app-ui-panel variant="strong" padding="lg" class="auth-card">
   <p class="eyebrow">Welcome back</p>
-  <h2>Sign in to your backup workspace.</h2>
+  <h2>Sign in to the workspace console.</h2>
   <p class="intro">
-    Access backup posture, restore workflows, agent health, and tenant-scoped operations from one
-    secure console.
+    Access backup jobs, restore history, infrastructure inventory and workspace-scoped admin
+    controls from one secure session.
   </p>
 
   <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()">
@@ -46,6 +46,6 @@
 
   <p class="footer-copy">
     New to the platform?
-    <a routerLink="/auth/register">Create a free workspace</a>
+    <a routerLink="/auth/register">Create a workspace</a>
   </p>
 </app-ui-panel>

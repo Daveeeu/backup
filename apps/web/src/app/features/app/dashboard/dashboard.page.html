@@ -1,29 +1,79 @@
-<div class="dashboard-page">
+<div class="dashboard-page admin-page">
+  <app-admin-page-header
+    eyebrow="Overview"
+    title="Workspace dashboard"
+    description="Operational summary for subscription status, storage mode eligibility, quota pressure and rollout readiness."
+    [breadcrumbs]="[{ label: 'Overview', route: '/app/dashboard' }, { label: 'Dashboard' }]"
+  >
+    <app-ui-status-badge header-meta [label]="subscriptionStatusLabel()" tone="accent" size="sm" />
+
+    <div header-actions class="admin-inline-actions">
+      <a class="inline-link" routerLink="/app/backup-policies">Backup policies</a>
+      <a class="inline-link" routerLink="/app/storage-targets">Storage targets</a>
+      <a class="inline-link" routerLink="/app/managed-storage">Managed storage</a>
+    </div>
+  </app-admin-page-header>
+
+  <section class="admin-card-grid">
+    <app-admin-stat-card
+      label="Current plan"
+      [value]="plan()?.name ?? 'Free'"
+      [detail]="planPriceLabel()"
+    />
+    <app-admin-stat-card
+      label="Subscription"
+      [value]="subscriptionStatusLabel()"
+      [detail]="hasTrackedSubscription() ? 'Commercial lifecycle tracked' : 'Seeded default state'"
+    />
+    <app-admin-stat-card
+      label="Workspace role"
+      [value]="currentWorkspace()?.role ?? 'Not selected'"
+      detail="Current operator role in the active workspace."
+    />
+    <app-admin-stat-card
+      label="Managed storage"
+      [value]="
+        managedStorage()?.ready
+          ? 'Enabled'
+          : managedStorage()?.plan_feature_enabled
+            ? 'Pending'
+            : 'Locked'
+      "
+      [detail]="managedStorageUsageLabel()"
+      [tone]="
+        managedStorage()?.ready
+          ? 'success'
+          : managedStorage()?.plan_feature_enabled
+            ? 'warning'
+            : 'default'
+      "
+    />
+  </section>
+
   <section class="hero-grid">
     <app-ui-panel variant="strong" padding="lg" class="hero-main">
-      <p class="eyebrow">Workspace control plane</p>
+      <p class="eyebrow">Operational summary</p>
       <h2>
-        Subscription-aware backup control plane for
-        {{ currentWorkspace()?.workspace?.name ?? 'your backup workspace' }}.
+        {{ currentWorkspace()?.workspace?.name ?? 'Current workspace' }} backup operations at a
+        glance.
       </h2>
       <p class="hero-copy">
-        Usage guardrails, outbound-only agents and storage mode entitlements stay explicit before
-        operators hit them, so both customer-owned buckets and platform-managed backup storage
-        remain predictable even before billing launches.
+        Review the current subscription posture, rollout guardrails and storage mode readiness
+        before creating new infrastructure or dispatching more backup traffic.
       </p>
 
       <div class="hero-stats">
         <div class="hero-kpi">
-          <span class="hero-kpi-label">Current plan</span>
-          <strong>{{ plan()?.name ?? 'Free' }}</strong>
+          <span class="hero-kpi-label">Default storage mode</span>
+          <strong>{{ defaultStorageMode().replaceAll('_', ' ') }}</strong>
         </div>
         <div class="hero-kpi">
-          <span class="hero-kpi-label">Subscription</span>
-          <strong>{{ subscriptionStatusLabel() }}</strong>
+          <span class="hero-kpi-label">API endpoint</span>
+          <strong>{{ runtimeConfig.apiBaseUrl }}</strong>
         </div>
         <div class="hero-kpi">
-          <span class="hero-kpi-label">Workspace role</span>
-          <strong>{{ currentWorkspace()?.role ?? 'Not selected' }}</strong>
+          <span class="hero-kpi-label">Workspace</span>
+          <strong>{{ currentWorkspace()?.workspace?.name ?? 'Not selected' }}</strong>
         </div>
         <div class="hero-kpi">
           <span class="hero-kpi-label">Operator</span>
