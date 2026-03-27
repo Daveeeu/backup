@@ -31,7 +31,8 @@ export const routes: Routes = [
     canActivateChild: [authChildGuard, platformScopeChildGuard],
     loadComponent: () =>
       import('./core/layout/admin-shell.component').then((module) => module.AdminShellComponent),
-    loadChildren: () => import('./features/admin/admin.routes').then((module) => module.ADMIN_ROUTES),
+    loadChildren: () =>
+      import('./features/admin/admin.routes').then((module) => module.ADMIN_ROUTES),
   },
   {
     path: '404',

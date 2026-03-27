@@ -2,7 +2,9 @@
   <section class="hero-grid">
     <app-ui-panel variant="strong" padding="lg">
       <p class="eyebrow">Managed storage ops cockpit</p>
-      <h2>See which workspaces are activated, close to quota, or drifting toward retention risk.</h2>
+      <h2>
+        See which workspaces are activated, close to quota, or drifting toward retention risk.
+      </h2>
       <p class="hero-copy">
         This view stays internal-only and focuses on platform-managed storage readiness, active
         usage pressure and the workspaces that need operator attention before lifecycle automation
@@ -150,7 +152,9 @@
             <p class="eyebrow">Workspace monitor</p>
             <h3>Managed storage workspaces</h3>
           </div>
-          <a routerLink="/admin/managed-storage/compliance" class="inline-link">Compliance drilldown</a>
+          <a routerLink="/admin/managed-storage/compliance" class="inline-link"
+            >Compliance drilldown</a
+          >
         </div>
 
         <div class="workspace-table-wrap">
@@ -183,7 +187,11 @@
                     />
                   </td>
                   <td>
-                    <div class="table-title">{{ row.legal.accepted_document_count }}/{{ row.legal.required_document_count }}</div>
+                    <div class="table-title">
+                      {{ row.legal.accepted_document_count }}/{{
+                        row.legal.required_document_count
+                      }}
+                    </div>
                     <div class="table-subtitle">
                       {{ row.legal.missing_document_codes.length }} missing versions
                     </div>

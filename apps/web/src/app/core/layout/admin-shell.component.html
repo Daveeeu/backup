@@ -107,7 +107,9 @@
             <div class="menu-popover">
               <div class="menu-copy">
                 <p class="menu-title">{{ user()?.name }}</p>
-                <p class="menu-subtitle">{{ platformAccess().role_label ?? 'Internal operator' }}</p>
+                <p class="menu-subtitle">
+                  {{ platformAccess().role_label ?? 'Internal operator' }}
+                </p>
               </div>
 
               <app-ui-button variant="ghost" [fullWidth]="true" (click)="logout()">

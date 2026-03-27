@@ -401,7 +401,12 @@
                 <div class="field">
                   <span class="field-label">Storage mode</span>
                   <div class="mode-toggle-grid">
-                    <label class="mode-toggle" [class.active]="form.controls.storage_mode.getRawValue() === 'customer_managed'">
+                    <label
+                      class="mode-toggle"
+                      [class.active]="
+                        form.controls.storage_mode.getRawValue() === 'customer_managed'
+                      "
+                    >
                       <input type="radio" formControlName="storage_mode" value="customer_managed" />
                       <span>
                         <strong>Customer-managed</strong>
@@ -411,7 +416,9 @@
 
                     <label
                       class="mode-toggle"
-                      [class.active]="form.controls.storage_mode.getRawValue() === 'platform_managed'"
+                      [class.active]="
+                        form.controls.storage_mode.getRawValue() === 'platform_managed'
+                      "
                       [class.locked]="storageModeOptionDisabled('platform_managed')"
                     >
                       <input
@@ -469,7 +476,9 @@
                   @if (form.controls.storage_mode.getRawValue() === 'platform_managed') {
                     <a class="inline-link" routerLink="/app/compliance"> Review legal package </a>
                   } @else {
-                    <a class="inline-link" routerLink="/app/storage-targets"> Manage storage targets </a>
+                    <a class="inline-link" routerLink="/app/storage-targets">
+                      Manage storage targets
+                    </a>
                   }
                 </div>
               } @else if (selectedStorageTarget()?.is_platform_managed) {

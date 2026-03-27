@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Application\Auth\Actions\AuthenticateUserAction;
 use App\Application\Auth\Actions\LogoutCurrentTokenAction;
+use App\Application\Auth\Actions\RefreshAuthenticatedSessionAction;
 use App\Application\Auth\Actions\RegisterUserAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Auth\LoginRequest;
@@ -17,15 +18,11 @@ class AuthController extends Controller
 {
     public function register(RegisterRequest $request, RegisterUserAction $registerUser): JsonResponse
     {
-        $result = $registerUser($request->validated(), $request);
-
-        $result['user']->load(['memberships.workspace.currentSubscription.plan', 'currentWorkspace.currentSubscription.plan']);
+        $user = $registerUser($request->validated(), $request);
 
         return ApiResponse::success(
             data: [
-                'token' => $result['token'],
-                'token_type' => 'Bearer',
-                'account' => new AuthenticatedUserResource($result['user']),
+                'account' => new AuthenticatedUserResource($user),
             ],
             message: 'Registration completed successfully.',
             status: 201,
@@ -34,13 +31,11 @@ class AuthController extends Controller
 
     public function login(LoginRequest $request, AuthenticateUserAction $authenticateUser): JsonResponse
     {
-        $result = $authenticateUser($request->validated(), $request);
+        $user = $authenticateUser($request->validated(), $request);
 
         return ApiResponse::success(
             data: [
-                'token' => $result['token'],
-                'token_type' => 'Bearer',
-                'account' => new AuthenticatedUserResource($result['user']),
+                'account' => new AuthenticatedUserResource($user),
             ],
             message: 'Login successful.',
         );
@@ -55,6 +50,18 @@ class AuthController extends Controller
         );
     }
 
+    public function refresh(Request $request, RefreshAuthenticatedSessionAction $refreshAuthenticatedSession): JsonResponse
+    {
+        $user = $refreshAuthenticatedSession($request->user(), $request);
+
+        return ApiResponse::success(
+            data: [
+                'account' => new AuthenticatedUserResource($user),
+            ],
+            message: 'Session refreshed.',
+        );
+    }
+
     public function me(Request $request): JsonResponse
     {
         $user = $request->user()->load([
@@ -63,7 +70,9 @@ class AuthController extends Controller
         ]);
 
         return ApiResponse::success(
-            data: new AuthenticatedUserResource($user),
+            data: [
+                'account' => new AuthenticatedUserResource($user),
+            ],
             message: 'Current user retrieved.',
         );
     }

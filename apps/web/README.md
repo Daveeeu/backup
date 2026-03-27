@@ -32,3 +32,13 @@ npm run build:prod
 ## Runtime config
 
 `public/runtime-config.js` remains the deployment seam for `appName`, `apiBaseUrl`, and `agentRelayUrl`.
+
+## Auth mode
+
+The console uses cookie-based Sanctum sessions:
+
+- no browser token persistence in `localStorage`
+- backend session cookie stays `httpOnly`
+- mutating requests rely on the `XSRF-TOKEN` cookie + `X-XSRF-TOKEN` header
+
+If `apiBaseUrl` points to a different site, the API must be configured with matching `SANCTUM_STATEFUL_DOMAINS`, `CORS_ALLOWED_ORIGINS`, and secure cookie settings.

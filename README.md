@@ -66,6 +66,7 @@ make prod-config
 ## Highlights
 
 - outbound-only agent model
+- SPA auth hardened to cookie-based Sanctum sessions with CSRF protection
 - approval-gated restore workflow
 - customer-managed and platform-managed artifact storage modes
 - platform-managed storage with legal gating, quota accounting, retention, and purge

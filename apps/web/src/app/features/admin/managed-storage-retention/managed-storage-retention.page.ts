@@ -31,7 +31,9 @@ export class ManagedStorageRetentionPageComponent implements OnInit {
   );
   protected readonly error = computed(
     () =>
-      this.monitoring.expiringError() || this.monitoring.purgeError() || this.monitoring.workspaceError(),
+      this.monitoring.expiringError() ||
+      this.monitoring.purgeError() ||
+      this.monitoring.workspaceError(),
   );
 
   async ngOnInit(): Promise<void> {

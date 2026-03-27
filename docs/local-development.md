@@ -80,6 +80,26 @@ go build ./cmd/agent
 - The local API uses direct Laravel serve mode, while production uses the dedicated app Dockerfiles.
 - The web console still reads runtime config from `public/runtime-config.js` in local development.
 
+## SPA session auth
+
+The operator console now uses Laravel Sanctum with cookie-based sessions instead of bearer tokens in browser storage.
+
+Local defaults:
+
+- `SESSION_SECURE_COOKIE=false`
+- `SESSION_SAME_SITE=lax`
+- `CORS_SUPPORTS_CREDENTIALS=true`
+- `SANCTUM_STATEFUL_DOMAINS=localhost:4200,127.0.0.1:4200,localhost:8000,127.0.0.1:8000`
+
+This works for the standard local setup because `localhost:4200` and `localhost:8000` are different origins but still the same site.
+
+If you move the frontend and API onto different sites in development:
+
+- set `SESSION_SAME_SITE=none`
+- set `SESSION_SECURE_COOKIE=true`
+- serve both origins over HTTPS
+- keep `CORS_ALLOWED_ORIGINS` and `SANCTUM_STATEFUL_DOMAINS` aligned with the exact frontend origin
+
 ## Local managed storage setup
 
 The platform-managed storage domain can be exercised locally by pointing it to the same local MinIO instance while keeping a separate bucket or prefix.

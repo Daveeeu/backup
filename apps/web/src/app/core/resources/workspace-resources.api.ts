@@ -67,9 +67,7 @@ export class WorkspaceResourcesApiService {
     );
   }
 
-  updateStorageModePreference(
-    storageMode: StorageMode,
-  ): Observable<
+  updateStorageModePreference(storageMode: StorageMode): Observable<
     ApiResponse<{
       current_workspace: unknown;
       availability: StorageModeAvailability;

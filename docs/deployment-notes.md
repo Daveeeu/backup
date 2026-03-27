@@ -50,6 +50,13 @@ docker compose --env-file infra/compose/.env.production -f infra/compose/docker-
 - Move PostgreSQL, Redis, and object storage to managed services.
 - Terminate TLS in front of `edge` or replace it with your ingress controller.
 - Set `APP_URL` and `CORS_ALLOWED_ORIGINS` to the real operator-console origin.
+- Configure Sanctum stateful session auth explicitly:
+  - `SANCTUM_STATEFUL_DOMAINS=app.example.com,api.example.com`
+  - `CORS_SUPPORTS_CREDENTIALS=true`
+  - `SESSION_HTTP_ONLY=true`
+  - `SESSION_SECURE_COOKIE=true`
+  - `SESSION_SAME_SITE=lax` for same-site subdomains, or `none` only when the frontend and API are on different sites behind HTTPS
+  - `SESSION_DOMAIN=.example.com` when sharing cookies across subdomains
 - Keep the agent profile disabled until a valid registration token is provisioned.
 - Rotate storage and agent credentials regularly.
 - Run database backups for PostgreSQL separately from platform-level customer backups.

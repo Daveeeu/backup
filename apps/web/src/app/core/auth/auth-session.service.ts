@@ -15,8 +15,6 @@ import {
   WorkspaceMembership,
 } from './auth.models';
 
-const storageKey = 'backup-platform.auth-token';
-
 const emptyPlatformAccess: PlatformAccess = {
   internal: false,
   role: null,
@@ -33,22 +31,19 @@ export class AuthSessionService {
   private readonly notifications = inject(NotificationService);
 
   private initializePromise: Promise<void> | null = null;
+  private csrfCookiePromise: Promise<void> | null = null;
 
   private readonly state = signal<AuthSessionState>({
     initialized: false,
     restoring: true,
     workspaceSwitching: false,
-    token: null,
     account: null,
   });
 
   readonly session = this.state.asReadonly();
   readonly ready = computed(() => this.state().initialized);
   readonly restoring = computed(() => this.state().restoring);
-  readonly isAuthenticated = computed(
-    () => this.state().token !== null && this.state().account !== null,
-  );
-  readonly token = computed(() => this.state().token);
+  readonly isAuthenticated = computed(() => this.state().account !== null);
   readonly account = computed(() => this.state().account);
   readonly user = computed(() => this.state().account?.user ?? null);
   readonly platformAccess = computed<PlatformAccess>(
@@ -82,6 +77,8 @@ export class AuthSessionService {
   }
 
   async register(payload: RegisterPayload): Promise<AuthenticatedAccount> {
+    await this.ensureCsrfCookie(true);
+
     const response = await firstValueFrom(this.api.register(payload));
     this.applyAuthenticatedPayload(response.data);
 
@@ -89,6 +86,8 @@ export class AuthSessionService {
   }
 
   async login(payload: LoginPayload): Promise<AuthenticatedAccount> {
+    await this.ensureCsrfCookie(true);
+
     const response = await firstValueFrom(this.api.login(payload));
     this.applyAuthenticatedPayload(response.data);
 
@@ -97,7 +96,8 @@ export class AuthSessionService {
 
   async logout(redirect = true): Promise<void> {
     try {
-      if (this.token()) {
+      if (this.isAuthenticated()) {
+        await this.ensureCsrfCookie(true);
         await firstValueFrom(this.api.logout());
       }
     } catch {
@@ -112,11 +112,24 @@ export class AuthSessionService {
   }
 
   async refreshAccount(): Promise<AuthenticatedAccount | null> {
-    if (!this.token()) {
+    if (!this.isAuthenticated()) {
       return null;
     }
 
     const response = await firstValueFrom(this.api.me());
+    this.patchAccount(response.data.account);
+
+    return response.data.account;
+  }
+
+  async refreshSession(): Promise<AuthenticatedAccount | null> {
+    if (!this.isAuthenticated()) {
+      return null;
+    }
+
+    await this.ensureCsrfCookie(true);
+
+    const response = await firstValueFrom(this.api.refreshSession());
     this.patchAccount(response.data.account);
 
     return response.data.account;
@@ -151,7 +164,7 @@ export class AuthSessionService {
   }
 
   async handleUnauthorized(): Promise<void> {
-    if (!this.token()) {
+    if (!this.isAuthenticated()) {
       return;
     }
 
@@ -165,34 +178,20 @@ export class AuthSessionService {
   }
 
   private async restoreSession(): Promise<void> {
-    const token = this.readStoredToken();
-
-    if (!token) {
-      this.state.set({
-        initialized: true,
-        restoring: false,
-        workspaceSwitching: false,
-        token: null,
-        account: null,
-      });
-
-      return;
-    }
-
     this.state.update((state) => ({
       ...state,
-      token,
       restoring: true,
     }));
 
     try {
+      await this.ensureCsrfCookie();
+
       const response = await firstValueFrom(this.api.me());
 
       this.state.set({
         initialized: true,
         restoring: false,
         workspaceSwitching: false,
-        token,
         account: response.data.account,
       });
     } catch {
@@ -201,13 +200,10 @@ export class AuthSessionService {
   }
 
   private applyAuthenticatedPayload(payload: AuthPayload): void {
-    this.persistToken(payload.token);
-
     this.state.set({
       initialized: true,
       restoring: false,
       workspaceSwitching: false,
-      token: payload.token,
       account: payload.account,
     });
   }
@@ -249,42 +245,30 @@ export class AuthSessionService {
     );
   }
 
-  private clearLocalSession(initialized = true): void {
-    this.persistToken(null);
-
+  private clearLocalSession(markInitialized = true): void {
     this.state.set({
-      initialized,
+      initialized: markInitialized,
       restoring: false,
       workspaceSwitching: false,
-      token: null,
       account: null,
     });
   }
 
-  private persistToken(token: string | null): void {
-    const storage = this.storage();
-
-    if (!storage) {
-      return;
+  private ensureCsrfCookie(force = false): Promise<void> {
+    if (!force && this.csrfCookiePromise !== null) {
+      return this.csrfCookiePromise;
     }
 
-    if (token) {
-      storage.setItem(storageKey, token);
-      return;
-    }
+    const request = firstValueFrom(this.api.csrfCookie())
+      .then(() => undefined)
+      .finally(() => {
+        if (this.csrfCookiePromise === request) {
+          this.csrfCookiePromise = null;
+        }
+      });
 
-    storage.removeItem(storageKey);
-  }
+    this.csrfCookiePromise = request;
 
-  private readStoredToken(): string | null {
-    return this.storage()?.getItem(storageKey) ?? null;
-  }
-
-  private storage(): Storage | null {
-    try {
-      return typeof window === 'undefined' ? null : window.localStorage;
-    } catch {
-      return null;
-    }
+    return request;
   }
 }

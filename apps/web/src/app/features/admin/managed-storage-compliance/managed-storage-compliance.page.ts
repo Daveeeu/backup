@@ -22,7 +22,10 @@ export class ManagedStorageCompliancePageComponent implements OnInit {
   protected readonly filters = this.monitoring.filters;
   protected readonly summary = this.monitoring.acceptanceSummary;
   protected readonly loading = computed(
-    () => this.monitoring.acceptanceLoading() || this.monitoring.auditLoading() || this.monitoring.workspaceLoading(),
+    () =>
+      this.monitoring.acceptanceLoading() ||
+      this.monitoring.auditLoading() ||
+      this.monitoring.workspaceLoading(),
   );
   protected readonly error = computed(
     () =>

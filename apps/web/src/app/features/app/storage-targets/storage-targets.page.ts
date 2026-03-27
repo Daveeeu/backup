@@ -24,7 +24,13 @@ import { UiSkeletonComponent } from '../../../shared/ui/skeleton/ui-skeleton.com
 @Component({
   selector: 'app-storage-targets-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, UiButtonComponent, UiPanelComponent, UiSkeletonComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    UiButtonComponent,
+    UiPanelComponent,
+    UiSkeletonComponent,
+  ],
   templateUrl: './storage-targets.page.html',
   styleUrl: './storage-targets.page.scss',
 })

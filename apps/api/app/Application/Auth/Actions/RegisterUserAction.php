@@ -6,6 +6,7 @@ use App\Application\Audit\AuditLogService;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -17,11 +18,10 @@ class RegisterUserAction
 
     /**
      * @param  array{name: string, email: string, password: string, device_name?: string}  $attributes
-     * @return array{token: string, user: User}
      */
-    public function __invoke(array $attributes, Request $request): array
+    public function __invoke(array $attributes, Request $request): User
     {
-        return DB::transaction(function () use ($attributes, $request): array {
+        $user = DB::transaction(function () use ($attributes, $request): User {
             $user = User::query()->create([
                 'name' => trim($attributes['name']),
                 'email' => Str::lower(trim($attributes['email'])),
@@ -29,8 +29,6 @@ class RegisterUserAction
             ]);
 
             event(new Registered($user));
-
-            $token = $user->createToken($attributes['device_name'] ?? $this->resolveDeviceName($request))->plainTextToken;
 
             $this->auditLogService->record(
                 event: 'auth.registered',
@@ -42,15 +40,13 @@ class RegisterUserAction
                 request: $request,
             );
 
-            return [
-                'token' => $token,
-                'user' => $user,
-            ];
+            return $user;
         });
-    }
 
-    private function resolveDeviceName(Request $request): string
-    {
-        return (string) str($request->userAgent() ?? 'api-client')->limit(100, '');
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+        $request->session()->regenerateToken();
+
+        return $user->fresh(['memberships.workspace.currentSubscription.plan', 'currentWorkspace.currentSubscription.plan']);
     }
 }

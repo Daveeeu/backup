@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { runtimeConfig } from '../config/runtime-config';
 import { ApiResponse } from '../http/api.models';
+import { resolveBackendUrl } from '../http/backend-url.utils';
 import {
   AuthPayload,
   AuthenticatedAccount,
@@ -18,7 +19,14 @@ import {
 export class AuthApiService {
   private readonly http = inject(HttpClient);
   private readonly apiBaseUrl = runtimeConfig.apiBaseUrl;
+  private readonly csrfCookieUrl = resolveBackendUrl('/sanctum/csrf-cookie');
   private readonly deviceName = `${runtimeConfig.appName} web`;
+
+  csrfCookie(): Observable<string> {
+    return this.http.get(this.csrfCookieUrl, {
+      responseType: 'text',
+    });
+  }
 
   register(payload: RegisterPayload): Observable<ApiResponse<AuthPayload>> {
     return this.http.post<ApiResponse<AuthPayload>>(`${this.apiBaseUrl}/auth/register`, {
@@ -36,6 +44,10 @@ export class AuthApiService {
 
   logout(): Observable<ApiResponse<null>> {
     return this.http.post<ApiResponse<null>>(`${this.apiBaseUrl}/auth/logout`, {});
+  }
+
+  refreshSession(): Observable<ApiResponse<AuthPayload>> {
+    return this.http.post<ApiResponse<AuthPayload>>(`${this.apiBaseUrl}/auth/session/refresh`, {});
   }
 
   me(): Observable<ApiResponse<{ account: AuthenticatedAccount }>> {

@@ -4,8 +4,8 @@
       <p class="eyebrow">Workspace storage</p>
       <h2>Blend customer-owned buckets with plan-gated managed storage.</h2>
       <p class="hero-copy">
-        Keep the control plane lightweight by sending artifacts either into the customer's own S3
-        or MinIO bucket, or into the platform-managed storage tier when the workspace entitlement,
+        Keep the control plane lightweight by sending artifacts either into the customer's own S3 or
+        MinIO bucket, or into the platform-managed storage tier when the workspace entitlement,
         quota and legal consent are all in place.
       </p>
     </app-ui-panel>
@@ -92,7 +92,9 @@
               <div>
                 <span class="detail-label">Legal package</span>
                 <span class="detail-value">
-                  {{ managed.legal.accepted_document_count }}/{{ managed.legal.required_document_count }}
+                  {{ managed.legal.accepted_document_count }}/{{
+                    managed.legal.required_document_count
+                  }}
                   accepted
                 </span>
               </div>
@@ -108,7 +110,10 @@
             @if (managed.legal.missing_document_codes.length > 0) {
               <div class="managed-target-inline attention-inline">
                 <span class="tiny-pill">Missing legal review</span>
-                <span>{{ managed.legal.missing_document_codes.length }} current document(s) still require acceptance</span>
+                <span
+                  >{{ managed.legal.missing_document_codes.length }} current document(s) still
+                  require acceptance</span
+                >
               </div>
             }
 
@@ -118,9 +123,7 @@
                   Review legal documents and enable
                 </a>
               } @else {
-                <a class="inline-link" routerLink="/app/compliance">
-                  View compliance status
-                </a>
+                <a class="inline-link" routerLink="/app/compliance"> View compliance status </a>
               }
             </div>
           </div>
@@ -130,7 +133,9 @@
           <div class="limit-banner" [class.limit]="metric.reached">
             <div>
               <p class="eyebrow">Plan guardrail</p>
-              <h4>{{ metric.current }} / {{ metric.limit ?? 'Unlimited' }} user-owned targets used</h4>
+              <h4>
+                {{ metric.current }} / {{ metric.limit ?? 'Unlimited' }} user-owned targets used
+              </h4>
               <p>
                 {{
                   metric.reached
@@ -222,7 +227,9 @@
 
                 <div class="capability-row">
                   @if (item.is_platform_managed) {
-                    <span class="tiny-pill available">Platform credentials injected at runtime</span>
+                    <span class="tiny-pill available"
+                      >Platform credentials injected at runtime</span
+                    >
                     <span class="tiny-pill available">Quota and retention enforced</span>
                   } @else {
                     <span class="tiny-pill" [class.available]="item.has_access_key"

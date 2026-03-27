@@ -7,6 +7,7 @@ use App\Application\Subscriptions\Exceptions\WorkspaceFeatureUnavailableExceptio
 use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
 use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\EnsurePlatformScope;
+use App\Http\Middleware\EnsureStatefulFrontendRequests;
 use App\Http\Middleware\ResolveCurrentWorkspaceContext;
 use App\Support\Http\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -16,6 +17,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -27,6 +29,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->statefulApi();
+        $middleware->api(replace: [
+            EnsureFrontendRequestsAreStateful::class => EnsureStatefulFrontendRequests::class,
+        ]);
         $middleware->append(AddSecurityHeaders::class);
         $middleware->alias([
             'platform.scope' => EnsurePlatformScope::class,

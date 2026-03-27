@@ -2,7 +2,9 @@
   <section class="hero-grid">
     <app-ui-panel variant="strong" padding="lg">
       <p class="eyebrow">Compliance posture</p>
-      <h2>Track which workspaces accepted the current managed storage legal package and who did it.</h2>
+      <h2>
+        Track which workspaces accepted the current managed storage legal package and who did it.
+      </h2>
       <p class="hero-copy">
         This view is tuned for compliance and audit review. It surfaces document coverage, recent
         acceptance actions and the workspaces still blocked by missing managed storage consent.
@@ -147,7 +149,8 @@
               <div class="timeline-dot"></div>
               <div>
                 <div class="table-title">
-                  {{ item.workspace.name ?? 'Unknown workspace' }} accepted {{ item.document_title }}
+                  {{ item.workspace.name ?? 'Unknown workspace' }} accepted
+                  {{ item.document_title }}
                 </div>
                 <div class="table-subtitle">
                   {{ item.document_code }} · {{ item.document_version }} ·

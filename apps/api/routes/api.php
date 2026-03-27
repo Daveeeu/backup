@@ -54,6 +54,7 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware(['auth:sanctum', 'workspace.context', 'throttle:workspace-write'])->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);
+            Route::post('/session/refresh', [AuthController::class, 'refresh']);
         });
     });
 

@@ -6,6 +6,7 @@ use App\Application\Audit\AuditLogService;
 use App\Models\User;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -17,9 +18,8 @@ class AuthenticateUserAction
 
     /**
      * @param  array{email: string, password: string, device_name?: string}  $credentials
-     * @return array{token: string, user: User}
      */
-    public function __invoke(array $credentials, Request $request): array
+    public function __invoke(array $credentials, Request $request): User
     {
         $email = Str::lower(trim($credentials['email']));
 
@@ -42,7 +42,9 @@ class AuthenticateUserAction
             'last_login_ip' => $request->ip(),
         ])->save();
 
-        $token = $user->createToken($credentials['device_name'] ?? $this->resolveDeviceName($request))->plainTextToken;
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+        $request->session()->regenerateToken();
 
         $this->auditLogService->record(
             event: 'auth.logged_in',
@@ -55,14 +57,6 @@ class AuthenticateUserAction
             request: $request,
         );
 
-        return [
-            'token' => $token,
-            'user' => $user->fresh(['memberships.workspace.currentSubscription.plan', 'currentWorkspace.currentSubscription.plan']),
-        ];
-    }
-
-    private function resolveDeviceName(Request $request): string
-    {
-        return (string) str($request->userAgent() ?? 'api-client')->limit(100, '');
+        return $user->fresh(['memberships.workspace.currentSubscription.plan', 'currentWorkspace.currentSubscription.plan']);
     }
 }

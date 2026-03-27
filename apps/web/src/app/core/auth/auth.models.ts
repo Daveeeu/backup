@@ -67,8 +67,6 @@ export interface AuthenticatedAccount {
 }
 
 export interface AuthPayload {
-  token: string;
-  token_type: string;
   account: AuthenticatedAccount;
 }
 
@@ -93,6 +91,5 @@ export interface AuthSessionState {
   initialized: boolean;
   restoring: boolean;
   workspaceSwitching: boolean;
-  token: string | null;
   account: AuthenticatedAccount | null;
 }

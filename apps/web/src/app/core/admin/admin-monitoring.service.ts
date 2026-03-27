@@ -105,42 +105,66 @@ export class AdminMonitoringService {
   }
 
   async refreshOverview(): Promise<ManagedStorageOverview | null> {
-    return this.loadState(this.overviewState, async () => {
-      const response = await firstValueFrom(this.api.getOverview(this.filters()));
-      return response.data.overview;
-    }, 'Managed storage overview could not be loaded.');
+    return this.loadState(
+      this.overviewState,
+      async () => {
+        const response = await firstValueFrom(this.api.getOverview(this.filters()));
+        return response.data.overview;
+      },
+      'Managed storage overview could not be loaded.',
+    );
   }
 
   async refreshWorkspaces(): Promise<ManagedStorageWorkspaceListResponse | null> {
-    return this.loadState(this.workspaceState, async () => {
-      const response = await firstValueFrom(this.api.listWorkspaces(this.filters()));
-      return response.data;
-    }, 'Managed storage workspace list could not be loaded.');
+    return this.loadState(
+      this.workspaceState,
+      async () => {
+        const response = await firstValueFrom(this.api.listWorkspaces(this.filters()));
+        return response.data;
+      },
+      'Managed storage workspace list could not be loaded.',
+    );
   }
 
   async refreshCompliance(): Promise<void> {
     await Promise.all([
-      this.loadState(this.acceptanceState, async () => {
-        const response = await firstValueFrom(this.api.getAcceptanceSummary(this.filters()));
-        return response.data.summary;
-      }, 'Managed storage acceptance summary could not be loaded.'),
-      this.loadState(this.auditState, async () => {
-        const response = await firstValueFrom(this.api.getAuditSummary(this.filters()));
-        return response.data.summary;
-      }, 'Managed storage audit summary could not be loaded.'),
+      this.loadState(
+        this.acceptanceState,
+        async () => {
+          const response = await firstValueFrom(this.api.getAcceptanceSummary(this.filters()));
+          return response.data.summary;
+        },
+        'Managed storage acceptance summary could not be loaded.',
+      ),
+      this.loadState(
+        this.auditState,
+        async () => {
+          const response = await firstValueFrom(this.api.getAuditSummary(this.filters()));
+          return response.data.summary;
+        },
+        'Managed storage audit summary could not be loaded.',
+      ),
     ]);
   }
 
   async refreshRetention(): Promise<void> {
     await Promise.all([
-      this.loadState(this.expiringState, async () => {
-        const response = await firstValueFrom(this.api.getExpiringArtifacts(this.filters()));
-        return response.data;
-      }, 'Managed storage retention monitor could not be loaded.'),
-      this.loadState(this.purgeState, async () => {
-        const response = await firstValueFrom(this.api.getPurgeQueue(this.filters()));
-        return response.data;
-      }, 'Managed storage purge queue could not be loaded.'),
+      this.loadState(
+        this.expiringState,
+        async () => {
+          const response = await firstValueFrom(this.api.getExpiringArtifacts(this.filters()));
+          return response.data;
+        },
+        'Managed storage retention monitor could not be loaded.',
+      ),
+      this.loadState(
+        this.purgeState,
+        async () => {
+          const response = await firstValueFrom(this.api.getPurgeQueue(this.filters()));
+          return response.data;
+        },
+        'Managed storage purge queue could not be loaded.',
+      ),
     ]);
   }
 

@@ -187,9 +187,13 @@ export class BackupPoliciesPageComponent implements OnInit {
     }
 
     const quotaBytes = managed.quota_bytes ?? 0;
-    const warningThreshold = quotaBytes > 0
-      ? Math.min(5 * 1024 * 1024 * 1024, Math.max(Math.floor(quotaBytes * 0.2), 256 * 1024 * 1024))
-      : 5 * 1024 * 1024 * 1024;
+    const warningThreshold =
+      quotaBytes > 0
+        ? Math.min(
+            5 * 1024 * 1024 * 1024,
+            Math.max(Math.floor(quotaBytes * 0.2), 256 * 1024 * 1024),
+          )
+        : 5 * 1024 * 1024 * 1024;
 
     return (
       (managed.usage_percentage ?? 0) >= 80 ||
@@ -403,13 +407,13 @@ export class BackupPoliciesPageComponent implements OnInit {
         isWorkspaceFeatureUnavailable(error) ||
         isWorkspaceFeatureConsentRequired(error)
       ) {
-        await Promise.all([this.subscriptionSummary.refresh(), this.workspaceStorageModes.refresh()]);
+        await Promise.all([
+          this.subscriptionSummary.refresh(),
+          this.workspaceStorageModes.refresh(),
+        ]);
       }
 
-      this.notifications.danger(
-        'Run failed',
-        this.runPolicyErrorMessage(error),
-      );
+      this.notifications.danger('Run failed', this.runPolicyErrorMessage(error));
     } finally {
       this.runningPolicyId.set(null);
     }
@@ -473,7 +477,10 @@ export class BackupPoliciesPageComponent implements OnInit {
         : 'Choose a valid workspace resource.';
     }
 
-    if ((field === 'storage_mode' || field === 'storage_target_id') && this.storageModeSelectionBlocked()) {
+    if (
+      (field === 'storage_mode' || field === 'storage_target_id') &&
+      this.storageModeSelectionBlocked()
+    ) {
       return this.storageModeGuardrailMessage();
     }
 
@@ -691,10 +698,7 @@ export class BackupPoliciesPageComponent implements OnInit {
   private runPolicyErrorMessage(error: unknown): string {
     const meta = getApiErrorMeta(error);
 
-    if (
-      isWorkspaceLimitExceeded(error) &&
-      meta?.['metric'] === 'managed_storage_quota_gb'
-    ) {
+    if (isWorkspaceLimitExceeded(error) && meta?.['metric'] === 'managed_storage_quota_gb') {
       return 'Platform-managed storage quota is exhausted or already fully reserved by in-flight jobs. Reclaim capacity or switch the policy to customer-managed storage.';
     }
 
