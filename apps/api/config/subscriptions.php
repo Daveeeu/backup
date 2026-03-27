@@ -10,10 +10,11 @@ return [
             'price_monthly_amount' => 0,
             'features' => [
                 'managed_storage_enabled' => false,
+                'priority_support_placeholder' => false,
             ],
             'limits' => [
                 'max_agents' => 2,
-                'max_database_connections' => 3,
+                'max_db_connections' => 3,
                 'max_storage_targets' => 2,
                 'max_active_backup_policies' => 3,
                 'max_retention_days' => 7,
@@ -34,10 +35,11 @@ return [
             'price_monthly_amount' => 9900,
             'features' => [
                 'managed_storage_enabled' => true,
+                'priority_support_placeholder' => false,
             ],
             'limits' => [
                 'max_agents' => 10,
-                'max_database_connections' => 25,
+                'max_db_connections' => 25,
                 'max_storage_targets' => 8,
                 'max_active_backup_policies' => 20,
                 'max_retention_days' => 30,
@@ -51,17 +53,18 @@ return [
                 'cta_label' => 'Upgrade automation pending',
             ],
         ],
-        'enterprise' => [
-            'name' => 'Enterprise',
-            'description' => 'High-capacity plan for larger backup fleets with managed storage and longer retention envelopes.',
+        'business' => [
+            'name' => 'Business',
+            'description' => 'Higher-capacity plan for larger backup fleets with managed storage, longer retention envelopes and future premium support routing.',
             'currency' => 'USD',
             'price_monthly_amount' => 29900,
             'features' => [
                 'managed_storage_enabled' => true,
+                'priority_support_placeholder' => true,
             ],
             'limits' => [
                 'max_agents' => 100,
-                'max_database_connections' => 250,
+                'max_db_connections' => 250,
                 'max_storage_targets' => 25,
                 'max_active_backup_policies' => 200,
                 'max_retention_days' => 365,
@@ -70,8 +73,8 @@ return [
             ],
             'upgrade' => [
                 'billing_enabled' => false,
-                'title' => 'Enterprise onboarding',
-                'description' => 'Use this plan shape for larger workspace entitlements and managed storage lifecycle automation later.',
+                'title' => 'Business onboarding',
+                'description' => 'Use this plan shape for larger workspace entitlements, managed storage lifecycle automation and future billing integration.',
                 'cta_label' => 'Contact sales placeholder',
             ],
         ],

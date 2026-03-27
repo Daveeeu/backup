@@ -2,8 +2,9 @@
 
 namespace App\Application\Subscriptions\Services;
 
-use App\Domain\Subscriptions\Enums\PlanLimitKey;
 use App\Domain\Subscriptions\Enums\PlanFeatureKey;
+use App\Domain\Subscriptions\Enums\PlanLimitKey;
+use App\Domain\Subscriptions\Enums\WorkspaceSubscriptionStatus;
 use App\Models\Plan;
 use App\Models\Workspace;
 use App\Models\WorkspaceSubscription;
@@ -16,6 +17,11 @@ class WorkspacePlanResolver
         $workspace->loadMissing('currentSubscription.plan');
 
         return $workspace->currentSubscription;
+    }
+
+    public function resolveSubscriptionStatus(Workspace $workspace): WorkspaceSubscriptionStatus
+    {
+        return $this->resolveSubscription($workspace)?->status ?? WorkspaceSubscriptionStatus::Active;
     }
 
     public function resolvePlan(Workspace $workspace): Plan

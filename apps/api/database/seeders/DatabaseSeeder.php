@@ -9,7 +9,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            FreePlanSeeder::class,
+            SubscriptionPlanSeeder::class,
             LegalDocumentSeeder::class,
             LegacyManagedStorageConsentBackfillSeeder::class,
         ]);

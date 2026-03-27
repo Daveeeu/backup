@@ -5,7 +5,7 @@ namespace Database\Seeders;
 use App\Models\Plan;
 use Illuminate\Database\Seeder;
 
-class FreePlanSeeder extends Seeder
+class SubscriptionPlanSeeder extends Seeder
 {
     public function run(): void
     {

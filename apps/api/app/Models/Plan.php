@@ -12,6 +12,10 @@ class Plan extends Model
 
     public const CODE_FREE = 'free';
 
+    public const CODE_PRO = 'pro';
+
+    public const CODE_BUSINESS = 'business';
+
     protected $fillable = [
         'code',
         'name',

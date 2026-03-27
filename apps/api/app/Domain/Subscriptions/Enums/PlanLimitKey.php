@@ -56,7 +56,7 @@ enum PlanLimitKey: string
     {
         return match ($this) {
             self::Agents => ['max_agents'],
-            self::DatabaseConnections => ['max_database_connections', 'backup_sources'],
+            self::DatabaseConnections => ['max_db_connections', 'max_database_connections', 'backup_sources'],
             self::StorageTargets => ['max_storage_targets', 'backup_sources'],
             self::ActiveBackupPolicies => ['max_active_backup_policies', 'backup_sources'],
             self::ArtifactRetentionDays => ['max_retention_days', 'retention_days'],

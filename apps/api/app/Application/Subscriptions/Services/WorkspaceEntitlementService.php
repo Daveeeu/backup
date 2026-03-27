@@ -3,16 +3,17 @@
 namespace App\Application\Subscriptions\Services;
 
 use App\Application\Legal\Services\WorkspaceLegalDocumentService;
-use App\Domain\Legal\Enums\LegalDocumentCode;
 use App\Application\StorageAccounting\Services\StorageAccountingService;
 use App\Application\StorageTargets\Support\PlatformManagedStorageService;
 use App\Application\Subscriptions\Exceptions\WorkspaceFeatureConsentRequiredException;
 use App\Application\Subscriptions\Exceptions\WorkspaceFeatureUnavailableException;
 use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
+use App\Domain\Legal\Enums\LegalDocumentCode;
 use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Domain\StorageTargets\Enums\StorageTargetSource;
 use App\Domain\Subscriptions\Enums\PlanFeatureKey;
 use App\Domain\Subscriptions\Enums\PlanLimitKey;
+use App\Domain\Subscriptions\Enums\WorkspaceSubscriptionStatus;
 use App\Models\Plan;
 use App\Models\Workspace;
 use Symfony\Component\HttpFoundation\Response;
@@ -47,6 +48,11 @@ class WorkspaceEntitlementService
         return $this->planResolver->resolveFeature($this->plan($workspace), $feature);
     }
 
+    public function subscriptionStatus(Workspace $workspace): WorkspaceSubscriptionStatus
+    {
+        return $this->planResolver->resolveSubscriptionStatus($workspace);
+    }
+
     public function ensureFeatureEnabled(Workspace $workspace, PlanFeatureKey $feature): void
     {
         $plan = $this->plan($workspace);
@@ -64,6 +70,24 @@ class WorkspaceEntitlementService
     public function ensureManagedStorageFeatureAvailable(Workspace $workspace): void
     {
         $this->ensureFeatureEnabled($workspace, PlanFeatureKey::ManagedStorageEnabled);
+
+        $subscriptionStatus = $this->subscriptionStatus($workspace);
+
+        if (! $subscriptionStatus->allowsManagedStorageWrites()) {
+            throw new WorkspaceFeatureUnavailableException(
+                feature: PlanFeatureKey::ManagedStorageEnabled,
+                planCode: $this->plan($workspace)->code,
+                reason: $subscriptionStatus->managedStorageBlockedReason() ?? 'subscription_inactive',
+                upgradeRequired: false,
+                extraMeta: [
+                    'subscription_status' => $subscriptionStatus->value,
+                    'degradation_mode' => $subscriptionStatus->managedStorageDegradationMode(),
+                    'allows_existing_artifacts' => true,
+                    'allows_new_backups' => false,
+                ],
+                message: $this->managedStorageSubscriptionStatusMessage($subscriptionStatus),
+            );
+        }
 
         if ($this->platformManagedStorage->isConfigured()) {
             return;
@@ -164,8 +188,7 @@ class WorkspaceEntitlementService
         int $requestedBytes,
         int $currentBytes,
         array $extraMeta = [],
-    ): void
-    {
+    ): void {
         $plan = $this->plan($workspace);
         $limitGb = $this->planResolver->resolveLimit($plan, PlanLimitKey::ManagedStorageQuotaGb);
         $limitBytes = $this->managedStorageQuotaBytes($workspace, $plan);
@@ -207,7 +230,9 @@ class WorkspaceEntitlementService
     public function managedStorageSummary(Workspace $workspace): array
     {
         $plan = $this->plan($workspace);
-        $available = $this->planResolver->resolveFeature($plan, PlanFeatureKey::ManagedStorageEnabled);
+        $planFeatureEnabled = $this->planResolver->resolveFeature($plan, PlanFeatureKey::ManagedStorageEnabled);
+        $subscriptionStatus = $this->subscriptionStatus($workspace);
+        $subscriptionAllowsWrites = $subscriptionStatus->allowsManagedStorageWrites();
         $configured = $this->platformManagedStorage->isConfigured();
         $legalStatus = $this->workspaceLegalDocuments->acceptanceStatus(
             $workspace,
@@ -233,8 +258,14 @@ class WorkspaceEntitlementService
             ->first();
         $accepted = (bool) ($legalStatus['all_required_accepted'] ?? false);
         $primaryAcceptance = data_get($primaryDocument, 'acceptance');
+        $available = $planFeatureEnabled && $subscriptionAllowsWrites;
+        $degraded = $planFeatureEnabled && ! $subscriptionAllowsWrites;
 
         return [
+            'plan_feature_enabled' => $planFeatureEnabled,
+            'subscription_status' => $subscriptionStatus->value,
+            'subscription_status_label' => $subscriptionStatus->label(),
+            'subscription_allows_writes' => $subscriptionAllowsWrites,
             'available' => $available,
             'configured' => $configured,
             'ready' => $available && $configured && $accepted && ($legalStatus['required_document_count'] ?? 0) > 0,
@@ -255,6 +286,17 @@ class WorkspaceEntitlementService
                 : null,
             'retention_limit_days' => $retentionLimitDays,
             'requires_terms_acceptance' => $available && $configured && ! $accepted,
+            'degradation' => [
+                'active' => $degraded,
+                'mode' => $degraded ? $subscriptionStatus->managedStorageDegradationMode() : 'none',
+                'reason' => $degraded ? $subscriptionStatus->managedStorageBlockedReason() : null,
+                'allows_existing_artifacts' => $degraded,
+                'allows_new_backups' => $available,
+                'status_label' => $subscriptionStatus->label(),
+                'summary' => $degraded
+                    ? 'Existing platform-managed artifacts stay listed, restorable, and subject to retention or purge, but new managed backups are blocked until the subscription returns to an active state.'
+                    : null,
+            ],
             'legal' => $legalStatus,
             'terms' => [
                 'version' => data_get($primaryDocument, 'current_version.version'),
@@ -296,5 +338,15 @@ class WorkspaceEntitlementService
         $gigabytes = $bytes / self::BYTES_PER_GIGABYTE;
 
         return number_format($gigabytes, 2).' GB';
+    }
+
+    private function managedStorageSubscriptionStatusMessage(WorkspaceSubscriptionStatus $status): string
+    {
+        return match ($status) {
+            WorkspaceSubscriptionStatus::PastDue => 'Platform-managed storage is paused while the workspace subscription is past due. Existing artifacts remain available until retention or manual purge, but new managed backups are blocked.',
+            WorkspaceSubscriptionStatus::Canceled => 'Platform-managed storage is paused because the workspace subscription is canceled. Existing artifacts remain available until retention or manual purge, but new managed backups are blocked.',
+            WorkspaceSubscriptionStatus::Expired => 'Platform-managed storage is paused because the workspace subscription expired. Existing artifacts remain available until retention or manual purge, but new managed backups are blocked.',
+            default => 'Platform-managed storage is not available for the current workspace subscription state.',
+        };
     }
 }

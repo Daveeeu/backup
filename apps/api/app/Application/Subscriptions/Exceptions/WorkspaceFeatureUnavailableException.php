@@ -14,6 +14,7 @@ class WorkspaceFeatureUnavailableException extends RuntimeException
         private readonly string $reason = 'plan_upgrade_required',
         private readonly bool $upgradeRequired = true,
         private readonly int $status = Response::HTTP_UNPROCESSABLE_ENTITY,
+        private readonly array $extraMeta = [],
         ?string $message = null,
     ) {
         parent::__construct($message ?? $this->defaultMessage());
@@ -39,14 +40,14 @@ class WorkspaceFeatureUnavailableException extends RuntimeException
      */
     public function meta(): array
     {
-        return [
+        return array_merge([
             'code' => 'workspace_feature_unavailable',
             'feature_key' => $this->feature->value,
             'feature_label' => $this->feature->label(),
             'plan_code' => $this->planCode,
             'reason' => $this->reason,
             'upgrade_required' => $this->upgradeRequired,
-        ];
+        ], $this->extraMeta);
     }
 
     private function defaultMessage(): string

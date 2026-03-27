@@ -8,9 +8,9 @@ use App\Domain\Agents\Enums\AgentStatus;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Domain\Backups\Enums\BackupJobType;
 use App\Domain\StorageAccounting\Enums\StorageMode;
-use App\Domain\Subscriptions\Enums\PlanFeatureKey;
 use App\Domain\StorageTargets\Enums\StorageTargetProvider;
 use App\Domain\StorageTargets\Enums\StorageTargetSource;
+use App\Domain\Subscriptions\Enums\PlanFeatureKey;
 use App\Domain\Subscriptions\Enums\WorkspaceSubscriptionStatus;
 use App\Domain\Workspaces\Enums\WorkspaceRole;
 use App\Models\Agent;
@@ -316,9 +316,7 @@ class ManagedStorageFeatureTest extends TestCase
         $plan = Plan::query()->where('code', $planCode)->firstOrFail();
 
         $plan->forceFill([
-            'features' => array_merge($plan->features ?? [], [
-                'managed_storage_enabled' => in_array($planCode, ['pro', 'enterprise'], true),
-            ]),
+            'features' => $plan->features ?? [],
             'limits' => array_merge($plan->limits ?? [], $limitOverrides),
         ])->save();
 

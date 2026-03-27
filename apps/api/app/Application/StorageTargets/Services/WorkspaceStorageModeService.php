@@ -56,11 +56,15 @@ class WorkspaceStorageModeService
                     'mode' => StorageMode::PlatformManaged->value,
                     'label' => 'Platform-managed storage',
                     'description' => 'Backup artifacts land in the platform-managed object tier and count against workspace quota.',
+                    'plan_feature_enabled' => (bool) ($managedStorage['plan_feature_enabled'] ?? false),
                     'available' => (bool) ($managedStorage['available'] ?? false),
                     'eligible' => (bool) ($managedStorage['ready'] ?? false),
                     'ready' => (bool) ($managedStorage['ready'] ?? false),
                     'configured' => (bool) ($managedStorage['configured'] ?? false),
+                    'subscription_status' => $managedStorage['subscription_status'] ?? 'active',
+                    'subscription_allows_writes' => (bool) ($managedStorage['subscription_allows_writes'] ?? true),
                     'requires_legal_acceptance' => (bool) ($managedStorage['requires_terms_acceptance'] ?? false),
+                    'degradation' => $managedStorage['degradation'] ?? null,
                     'blocked_reason' => $this->platformManagedBlockedReason($managedStorage),
                     'quota_bytes' => $managedStorage['quota_bytes'] ?? null,
                     'usage_bytes' => (int) ($managedStorage['usage_bytes'] ?? 0),
@@ -82,10 +86,14 @@ class WorkspaceStorageModeService
 
         return [
             'default_storage_mode' => $this->defaultStorageMode($workspace)->value,
-            'feature_enabled' => (bool) ($managedStorage['available'] ?? false),
+            'feature_enabled' => (bool) ($managedStorage['plan_feature_enabled'] ?? false),
+            'plan_feature_enabled' => (bool) ($managedStorage['plan_feature_enabled'] ?? false),
             'available' => (bool) ($managedStorage['available'] ?? false)
                 && (bool) ($managedStorage['configured'] ?? false),
             'configured' => (bool) ($managedStorage['configured'] ?? false),
+            'subscription_status' => $managedStorage['subscription_status'] ?? 'active',
+            'subscription_status_label' => $managedStorage['subscription_status_label'] ?? 'Active',
+            'subscription_allows_writes' => (bool) ($managedStorage['subscription_allows_writes'] ?? true),
             'legal_accepted' => (bool) data_get($managedStorage, 'legal.all_required_accepted', false),
             'ready' => (bool) ($managedStorage['ready'] ?? false),
             'quota_gb' => $managedStorage['quota_gb'] ?? null,
@@ -96,6 +104,15 @@ class WorkspaceStorageModeService
             'retention_limit_days' => $managedStorage['retention_limit_days'] ?? null,
             'requires_terms_acceptance' => (bool) ($managedStorage['requires_terms_acceptance'] ?? false),
             'blocked_reason' => $this->platformManagedBlockedReason($managedStorage),
+            'degradation' => $managedStorage['degradation'] ?? [
+                'active' => false,
+                'mode' => 'none',
+                'reason' => null,
+                'allows_existing_artifacts' => false,
+                'allows_new_backups' => true,
+                'status_label' => $managedStorage['subscription_status_label'] ?? 'Active',
+                'summary' => null,
+            ],
             'legal' => $managedStorage['legal'] ?? [],
             'terms' => $managedStorage['terms'] ?? [],
             'target' => $managedStorage['target'] ?? null,
@@ -156,8 +173,12 @@ class WorkspaceStorageModeService
      */
     private function platformManagedBlockedReason(array $managedStorage): ?string
     {
-        if (! ($managedStorage['available'] ?? false)) {
+        if (! ($managedStorage['plan_feature_enabled'] ?? false)) {
             return 'feature_unavailable';
+        }
+
+        if (! ($managedStorage['subscription_allows_writes'] ?? true)) {
+            return data_get($managedStorage, 'degradation.reason', 'subscription_inactive');
         }
 
         if (! ($managedStorage['configured'] ?? false)) {

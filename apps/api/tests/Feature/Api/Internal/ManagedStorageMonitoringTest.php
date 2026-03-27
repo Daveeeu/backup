@@ -142,9 +142,7 @@ class ManagedStorageMonitoringTest extends TestCase
         $plan = Plan::query()->where('code', $planCode)->firstOrFail();
 
         $plan->forceFill([
-            'features' => array_merge($plan->features ?? [], [
-                'managed_storage_enabled' => in_array($planCode, ['pro', 'enterprise'], true),
-            ]),
+            'features' => $plan->features ?? [],
             'limits' => array_merge($plan->limits ?? [], $limitOverrides),
         ])->save();
 
