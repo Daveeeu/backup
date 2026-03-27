@@ -8,7 +8,6 @@ use App\Http\Requests\Api\V1\Agents\GenerateAgentRegistrationRequest;
 use App\Http\Resources\Api\V1\AgentRegistrationResource;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class WorkspaceAgentRegistrationController extends Controller
 {
@@ -16,12 +15,8 @@ class WorkspaceAgentRegistrationController extends Controller
         GenerateAgentRegistrationRequest $request,
         GenerateAgentRegistrationTokenAction $generateAgentRegistrationToken,
     ): JsonResponse {
-        $user = $request->user()->load('currentWorkspace');
-        $workspace = $user->currentWorkspace;
-
-        if ($workspace === null) {
-            throw new HttpException(409, 'No active workspace selected.');
-        }
+        $user = $request->user();
+        $workspace = $this->currentWorkspace($request);
 
         $this->authorize('manageAgents', $workspace);
 

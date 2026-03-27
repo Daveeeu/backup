@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Domain\Backups\Enums\BackupArtifactPurgeStatus;
 use App\Domain\StorageAccounting\Enums\StorageMode;
+use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class BackupArtifact extends Model
 {
+    use BelongsToWorkspace;
     use HasFactory;
     use SoftDeletes;
 

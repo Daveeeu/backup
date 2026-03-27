@@ -6,27 +6,30 @@ use App\Domain\Workspaces\Enums\WorkspaceRole;
 use App\Models\StorageTarget;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Policies\Concerns\AuthorizesWorkspaceAccess;
 
 class StorageTargetPolicy
 {
+    use AuthorizesWorkspaceAccess;
+
     public function viewAny(User $user, Workspace $workspace): bool
     {
-        return $user->hasAccessToWorkspace($workspace);
+        return $this->canViewWorkspace($user, $workspace);
     }
 
     public function create(User $user, Workspace $workspace): bool
     {
-        return $user->hasRoleAtLeast($workspace, WorkspaceRole::Operator);
+        return $this->canManageWorkspace($user, $workspace, WorkspaceRole::Operator);
     }
 
     public function view(User $user, StorageTarget $storageTarget): bool
     {
-        return $user->hasAccessToWorkspace($storageTarget->workspace);
+        return $this->canViewWorkspace($user, $storageTarget->workspace);
     }
 
     public function update(User $user, StorageTarget $storageTarget): bool
     {
-        return $user->hasRoleAtLeast($storageTarget->workspace, WorkspaceRole::Operator)
+        return $this->canManageWorkspace($user, $storageTarget->workspace, WorkspaceRole::Operator)
             && $storageTarget->isUserProvided();
     }
 

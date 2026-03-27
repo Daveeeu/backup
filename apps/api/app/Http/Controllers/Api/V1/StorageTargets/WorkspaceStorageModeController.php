@@ -8,11 +8,9 @@ use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Workspaces\UpdateWorkspaceStorageModePreferenceRequest;
 use App\Http\Resources\Api\V1\WorkspaceContextResource;
-use App\Models\Workspace;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class WorkspaceStorageModeController extends Controller
 {
@@ -75,16 +73,5 @@ class WorkspaceStorageModeController extends Controller
             ],
             message: 'Workspace default storage mode updated.',
         );
-    }
-
-    private function currentWorkspace(Request $request): Workspace
-    {
-        $workspace = $request->user()->load('currentWorkspace')->currentWorkspace;
-
-        if ($workspace === null) {
-            throw new HttpException(409, 'No active workspace selected.');
-        }
-
-        return $workspace;
     }
 }

@@ -10,11 +10,9 @@ use App\Http\Requests\Api\V1\DatabaseConnections\StoreDatabaseConnectionRequest;
 use App\Http\Requests\Api\V1\DatabaseConnections\UpdateDatabaseConnectionRequest;
 use App\Http\Resources\Api\V1\DatabaseConnectionResource;
 use App\Models\DatabaseConnection;
-use App\Models\Workspace;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class DatabaseConnectionController extends Controller
 {
@@ -27,7 +25,7 @@ class DatabaseConnectionController extends Controller
         return ApiResponse::success(
             data: [
                 'database_connections' => DatabaseConnectionResource::collection(
-                    $workspace->databaseConnections()->latest()->get()
+                    DatabaseConnection::query()->latest()->get()
                 ),
             ],
             message: 'Database connections retrieved.',
@@ -133,21 +131,10 @@ class DatabaseConnectionController extends Controller
         );
     }
 
-    private function currentWorkspace(Request $request): Workspace
-    {
-        $workspace = $request->user()->load('currentWorkspace')->currentWorkspace;
-
-        if ($workspace === null) {
-            throw new HttpException(409, 'No active workspace selected.');
-        }
-
-        return $workspace;
-    }
-
     private function databaseConnection(Request $request, int $databaseConnectionId): DatabaseConnection
     {
-        return $this->currentWorkspace($request)
-            ->databaseConnections()
-            ->findOrFail($databaseConnectionId);
+        $this->currentWorkspace($request);
+
+        return DatabaseConnection::query()->findOrFail($databaseConnectionId);
     }
 }

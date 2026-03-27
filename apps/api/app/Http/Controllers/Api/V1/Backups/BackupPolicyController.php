@@ -11,11 +11,9 @@ use App\Http\Requests\Api\V1\Backups\UpdateBackupPolicyRequest;
 use App\Http\Resources\Api\V1\BackupJobResource;
 use App\Http\Resources\Api\V1\BackupPolicyResource;
 use App\Models\BackupPolicy;
-use App\Models\Workspace;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class BackupPolicyController extends Controller
 {
@@ -28,7 +26,7 @@ class BackupPolicyController extends Controller
         return ApiResponse::success(
             data: [
                 'backup_policies' => BackupPolicyResource::collection(
-                    $workspace->backupPolicies()
+                    BackupPolicy::query()
                         ->with(['agent', 'databaseConnection', 'storageTarget'])
                         ->latest()
                         ->get()
@@ -140,21 +138,11 @@ class BackupPolicyController extends Controller
         );
     }
 
-    private function currentWorkspace(Request $request): Workspace
-    {
-        $workspace = $request->user()->load('currentWorkspace')->currentWorkspace;
-
-        if ($workspace === null) {
-            throw new HttpException(409, 'No active workspace selected.');
-        }
-
-        return $workspace;
-    }
-
     private function backupPolicy(Request $request, int $backupPolicyId): BackupPolicy
     {
-        return $this->currentWorkspace($request)
-            ->backupPolicies()
+        $this->currentWorkspace($request);
+
+        return BackupPolicy::query()
             ->with(['agent', 'databaseConnection', 'storageTarget'])
             ->findOrFail($backupPolicyId);
     }

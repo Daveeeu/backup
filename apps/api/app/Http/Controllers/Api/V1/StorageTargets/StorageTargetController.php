@@ -10,11 +10,9 @@ use App\Http\Requests\Api\V1\StorageTargets\StoreStorageTargetRequest;
 use App\Http\Requests\Api\V1\StorageTargets\UpdateStorageTargetRequest;
 use App\Http\Resources\Api\V1\StorageTargetResource;
 use App\Models\StorageTarget;
-use App\Models\Workspace;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class StorageTargetController extends Controller
 {
@@ -27,7 +25,7 @@ class StorageTargetController extends Controller
         return ApiResponse::success(
             data: [
                 'storage_targets' => StorageTargetResource::collection(
-                    $workspace->storageTargets()->latest()->get()
+                    StorageTarget::query()->latest()->get()
                 ),
             ],
             message: 'Storage targets retrieved.',
@@ -133,21 +131,10 @@ class StorageTargetController extends Controller
         );
     }
 
-    private function currentWorkspace(Request $request): Workspace
-    {
-        $workspace = $request->user()->load('currentWorkspace')->currentWorkspace;
-
-        if ($workspace === null) {
-            throw new HttpException(409, 'No active workspace selected.');
-        }
-
-        return $workspace;
-    }
-
     private function storageTarget(Request $request, int $storageTargetId): StorageTarget
     {
-        return $this->currentWorkspace($request)
-            ->storageTargets()
-            ->findOrFail($storageTargetId);
+        $this->currentWorkspace($request);
+
+        return StorageTarget::query()->findOrFail($storageTargetId);
     }
 }

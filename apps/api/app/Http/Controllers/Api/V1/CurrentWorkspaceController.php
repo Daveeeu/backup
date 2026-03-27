@@ -18,12 +18,8 @@ class CurrentWorkspaceController extends Controller
 {
     public function show(Request $request): JsonResponse
     {
-        $user = $request->user()->load([
-            'currentWorkspace.currentSubscription.plan',
-            'memberships',
-        ]);
-
-        $workspace = $user->currentWorkspace;
+        $user = $request->user()->load('memberships');
+        $workspace = $this->currentWorkspaceOrNull($request)?->loadMissing('currentSubscription.plan');
         $role = $workspace !== null ? $user->roleForWorkspace($workspace)?->value : null;
 
         return ApiResponse::success(
@@ -52,6 +48,7 @@ class CurrentWorkspaceController extends Controller
 
         $user = $request->user();
         $workspace = $switchWorkspace($user, $workspace, $request);
+        $this->syncCurrentWorkspaceContext($request, $workspace);
 
         return ApiResponse::success(
             data: [
@@ -68,8 +65,7 @@ class CurrentWorkspaceController extends Controller
         Request $request,
         WorkspaceSubscriptionSummaryService $workspaceSubscriptionSummary,
     ): JsonResponse {
-        $user = $request->user()->load('currentWorkspace.currentSubscription.plan');
-        $workspace = $user->currentWorkspace;
+        $workspace = $this->currentWorkspaceOrNull($request)?->loadMissing('currentSubscription.plan');
 
         return ApiResponse::success(
             data: [
@@ -88,8 +84,7 @@ class CurrentWorkspaceController extends Controller
         WorkspaceEntitlementService $entitlements,
         StorageAccountingService $storageAccounting,
     ): JsonResponse {
-        $user = $request->user()->load('currentWorkspace.currentSubscription.plan');
-        $workspace = $user->currentWorkspace;
+        $workspace = $this->currentWorkspaceOrNull($request)?->loadMissing('currentSubscription.plan');
 
         return ApiResponse::success(
             data: [

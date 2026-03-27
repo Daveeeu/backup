@@ -4,12 +4,14 @@ namespace App\Models;
 
 use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Domain\StorageAccounting\Enums\StorageUsageEventType;
+use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StorageUsageEvent extends Model
 {
+    use BelongsToWorkspace;
     use HasFactory;
 
     protected $fillable = [

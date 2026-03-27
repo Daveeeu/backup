@@ -11,11 +11,9 @@ use App\Http\Requests\Api\V1\Restores\RejectRestoreJobRequest;
 use App\Http\Requests\Api\V1\Restores\StoreRestoreJobRequest;
 use App\Http\Resources\Api\V1\RestoreJobResource;
 use App\Models\RestoreJob;
-use App\Models\Workspace;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class WorkspaceRestoreJobController extends Controller
 {
@@ -30,7 +28,7 @@ class WorkspaceRestoreJobController extends Controller
         $backupArtifactId = trim((string) $request->query('backup_artifact_id', ''));
         $agentId = $request->integer('agent_id');
 
-        $query = $workspace->restoreJobs()
+        $query = RestoreJob::query()
             ->with($this->relations())
             ->latest();
 
@@ -128,21 +126,11 @@ class WorkspaceRestoreJobController extends Controller
         );
     }
 
-    private function currentWorkspace(Request $request): Workspace
-    {
-        $workspace = $request->user()->load('currentWorkspace')->currentWorkspace;
-
-        if ($workspace === null) {
-            throw new HttpException(409, 'No active workspace selected.');
-        }
-
-        return $workspace;
-    }
-
     private function restoreJob(Request $request, string $restoreJobPublicId): RestoreJob
     {
-        return $this->currentWorkspace($request)
-            ->restoreJobs()
+        $this->currentWorkspace($request);
+
+        return RestoreJob::query()
             ->with($this->relations())
             ->where('public_id', $restoreJobPublicId)
             ->firstOrFail();

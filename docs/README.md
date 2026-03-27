@@ -19,3 +19,7 @@
 - [Plan capability model](/Users/jandl.david/Developer/backup/docs/plan-capability-model.md): seeded plans, capabilities, and subscription state semantics
 - [Platform-managed storage](/Users/jandl.david/Developer/backup/docs/platform-managed-storage.md): architecture, feature gating, quota enforcement, legal acceptance, compliance, and degradation rules
 - [Platform-managed storage operations](/Users/jandl.david/Developer/backup/docs/platform-managed-storage-operations.md): monitoring, purge verification, cost control, and incident recovery guidance
+
+## Platform safety rails
+
+- [Tenant enforcement](/Users/jandl.david/Developer/backup/docs/tenant-enforcement.md): request-scoped workspace context, model isolation, and internal bypass rules

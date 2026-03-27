@@ -46,16 +46,16 @@ Route::prefix('v1')->group(function () {
             ->middleware(['signed', 'throttle:6,1'])
             ->name('verification.verify');
 
-        Route::middleware(['auth:sanctum', 'throttle:workspace-read'])->group(function () {
+        Route::middleware(['auth:sanctum', 'workspace.context', 'throttle:workspace-read'])->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
         });
 
-        Route::middleware(['auth:sanctum', 'throttle:workspace-write'])->group(function () {
+        Route::middleware(['auth:sanctum', 'workspace.context', 'throttle:workspace-write'])->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);
         });
     });
 
-    Route::middleware(['auth:sanctum', 'throttle:workspace-write'])->group(function () {
+    Route::middleware(['auth:sanctum', 'workspace.context', 'throttle:workspace-write'])->group(function () {
         Route::post('/workspaces', [WorkspaceController::class, 'store']);
         Route::put('/workspaces/current', [CurrentWorkspaceController::class, 'update']);
         Route::post('/workspaces/current/agent-registrations', [WorkspaceAgentRegistrationController::class, 'store']);
@@ -80,7 +80,7 @@ Route::prefix('v1')->group(function () {
             ->middleware('throttle:resource-connection-test');
     });
 
-    Route::middleware(['auth:sanctum', 'throttle:workspace-read'])->group(function () {
+    Route::middleware(['auth:sanctum', 'workspace.context', 'throttle:workspace-read'])->group(function () {
         Route::get('/workspaces/current', [CurrentWorkspaceController::class, 'show']);
         Route::get('/workspaces/current/subscription-summary', [CurrentWorkspaceController::class, 'subscriptionSummary']);
         Route::get('/workspaces/current/storage-usage-summary', [CurrentWorkspaceController::class, 'storageUsageSummary']);
@@ -107,7 +107,7 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::prefix('internal')
-        ->middleware(['auth:sanctum', 'platform.scope:managed_storage.read', 'throttle:workspace-read'])
+        ->middleware(['auth:sanctum', 'workspace.context:bypass', 'platform.scope:managed_storage.read', 'throttle:workspace-read'])
         ->group(function () {
             Route::get('/managed-storage/overview', [ManagedStorageMonitoringController::class, 'overview']);
             Route::get('/managed-storage/workspaces', [ManagedStorageMonitoringController::class, 'workspaces']);

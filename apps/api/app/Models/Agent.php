@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Domain\Agents\Enums\AgentStatus;
+use App\Models\Concerns\BelongsToWorkspace;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Agent extends Model
 {
+    use BelongsToWorkspace;
     use HasFactory;
 
     protected $fillable = [

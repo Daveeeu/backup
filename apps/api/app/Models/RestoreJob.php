@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Domain\Restores\Enums\RestoreJobStatus;
+use App\Models\Concerns\BelongsToWorkspace;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RestoreJob extends Model
 {
+    use BelongsToWorkspace;
     use HasFactory;
 
     protected $fillable = [

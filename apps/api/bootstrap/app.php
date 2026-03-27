@@ -6,6 +6,7 @@ use App\Application\Subscriptions\Exceptions\WorkspaceFeatureUnavailableExceptio
 use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
 use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\EnsurePlatformScope;
+use App\Http\Middleware\ResolveCurrentWorkspaceContext;
 use App\Support\Http\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(AddSecurityHeaders::class);
         $middleware->alias([
             'platform.scope' => EnsurePlatformScope::class,
+            'workspace.context' => ResolveCurrentWorkspaceContext::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

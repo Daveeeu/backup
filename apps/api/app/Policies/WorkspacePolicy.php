@@ -5,9 +5,12 @@ namespace App\Policies;
 use App\Domain\Workspaces\Enums\WorkspaceRole;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Policies\Concerns\AuthorizesWorkspaceAccess;
 
 class WorkspacePolicy
 {
+    use AuthorizesWorkspaceAccess;
+
     public function create(User $user): bool
     {
         return $user->exists;
@@ -15,7 +18,7 @@ class WorkspacePolicy
 
     public function view(User $user, Workspace $workspace): bool
     {
-        return $user->hasAccessToWorkspace($workspace);
+        return $this->canViewWorkspace($user, $workspace);
     }
 
     public function switch(User $user, Workspace $workspace): bool
@@ -35,16 +38,16 @@ class WorkspacePolicy
 
     public function manageAgents(User $user, Workspace $workspace): bool
     {
-        return $user->hasRoleAtLeast($workspace, WorkspaceRole::Admin);
+        return $this->canManageWorkspace($user, $workspace, WorkspaceRole::Admin);
     }
 
     public function update(User $user, Workspace $workspace): bool
     {
-        return $user->hasRoleAtLeast($workspace, WorkspaceRole::Admin);
+        return $this->canManageWorkspace($user, $workspace, WorkspaceRole::Admin);
     }
 
     public function updateStorageMode(User $user, Workspace $workspace): bool
     {
-        return $user->hasRoleAtLeast($workspace, WorkspaceRole::Operator);
+        return $this->canManageWorkspace($user, $workspace, WorkspaceRole::Operator);
     }
 }

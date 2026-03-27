@@ -8,18 +8,12 @@ use App\Http\Resources\Api\V1\WorkspaceMemberResource;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class WorkspaceMemberController extends Controller
 {
     public function index(Request $request, ListWorkspaceMembersQuery $listWorkspaceMembers): JsonResponse
     {
-        $user = $request->user()->load('currentWorkspace');
-        $workspace = $user->currentWorkspace;
-
-        if ($workspace === null) {
-            throw new HttpException(409, 'No active workspace selected.');
-        }
+        $workspace = $this->currentWorkspace($request);
 
         $this->authorize('listMembers', $workspace);
 

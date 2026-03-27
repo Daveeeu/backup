@@ -7,11 +7,9 @@ use App\Domain\Backups\Enums\BackupArtifactPurgeStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\BackupArtifactResource;
 use App\Models\BackupArtifact;
-use App\Models\Workspace;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class WorkspaceBackupArtifactController extends Controller
 {
@@ -25,7 +23,7 @@ class WorkspaceBackupArtifactController extends Controller
         $backupJobId = trim((string) $request->query('backup_job_id', ''));
         $backupPolicyId = $request->integer('backup_policy_id');
 
-        $query = $workspace->backupArtifacts()
+        $query = BackupArtifact::query()
             ->with(['job', 'policy', 'agent'])
             ->latest('uploaded_at')
             ->latest('id');
@@ -116,16 +114,5 @@ class WorkspaceBackupArtifactController extends Controller
             ],
             message: 'Backup artifact purge history retrieved.',
         );
-    }
-
-    private function currentWorkspace(Request $request): Workspace
-    {
-        $workspace = $request->user()->load('currentWorkspace')->currentWorkspace;
-
-        if ($workspace === null) {
-            throw new HttpException(409, 'No active workspace selected.');
-        }
-
-        return $workspace;
     }
 }

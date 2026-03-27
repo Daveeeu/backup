@@ -9,7 +9,6 @@ use App\Models\Agent;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class WorkspaceAgentController extends Controller
 {
@@ -17,16 +16,11 @@ class WorkspaceAgentController extends Controller
         Request $request,
         ResolveAgentStatusAction $resolveAgentStatus,
     ): JsonResponse {
-        $user = $request->user()->load('currentWorkspace');
-        $workspace = $user->currentWorkspace;
-
-        if ($workspace === null) {
-            throw new HttpException(409, 'No active workspace selected.');
-        }
+        $workspace = $this->currentWorkspace($request);
 
         $this->authorize('viewAgents', $workspace);
 
-        $agents = $workspace->agents()
+        $agents = Agent::query()
             ->with(['workspace', 'latestIdentity'])
             ->latest()
             ->get()
@@ -45,17 +39,12 @@ class WorkspaceAgentController extends Controller
         string $agentPublicId,
         ResolveAgentStatusAction $resolveAgentStatus,
     ): JsonResponse {
-        $user = $request->user()->load('currentWorkspace');
-        $workspace = $user->currentWorkspace;
-
-        if ($workspace === null) {
-            throw new HttpException(409, 'No active workspace selected.');
-        }
+        $workspace = $this->currentWorkspace($request);
 
         $this->authorize('viewAgents', $workspace);
 
         /** @var Agent $agent */
-        $agent = $workspace->agents()
+        $agent = Agent::query()
             ->with(['workspace', 'latestIdentity'])
             ->where('public_id', $agentPublicId)
             ->firstOrFail();

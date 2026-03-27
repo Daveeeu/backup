@@ -6,11 +6,9 @@ use App\Domain\Backups\Enums\BackupJobType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\BackupJobResource;
 use App\Models\BackupJob;
-use App\Models\Workspace;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class BackupJobController extends Controller
 {
@@ -25,7 +23,7 @@ class BackupJobController extends Controller
         $agentId = $request->integer('agent_id');
         $status = trim((string) $request->query('status', ''));
 
-        $query = $workspace->backupJobs()
+        $query = BackupJob::query()
             ->with(['policy', 'agent', 'attempts', 'artifacts'])
             ->where('job_type', BackupJobType::BackupDatabase)
             ->latest();
@@ -50,16 +48,5 @@ class BackupJobController extends Controller
             ],
             message: 'Backup jobs retrieved.',
         );
-    }
-
-    private function currentWorkspace(Request $request): Workspace
-    {
-        $workspace = $request->user()->load('currentWorkspace')->currentWorkspace;
-
-        if ($workspace === null) {
-            throw new HttpException(409, 'No active workspace selected.');
-        }
-
-        return $workspace;
     }
 }
