@@ -2,7 +2,14 @@ import { Component, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthSessionService } from '../../../core/auth/auth-session.service';
 import { runtimeConfig } from '../../../core/config/runtime-config';
-import { WorkspaceUsageMetric } from '../../../core/resources/workspace-resources.models';
+import { getApiErrorMessage } from '../../../core/http/api-error.utils';
+import { NotificationService } from '../../../core/notifications/notification.service';
+import {
+  StorageMode,
+  StorageModeAvailabilityItem,
+  WorkspaceUsageMetric,
+} from '../../../core/resources/workspace-resources.models';
+import { WorkspaceStorageModeService } from '../../../core/storage/workspace-storage-mode.service';
 import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
@@ -19,6 +26,12 @@ type OnboardingCheck = {
   ready: boolean;
 };
 
+type ManagedStorageInfoCard = {
+  label: string;
+  value: string;
+  detail: string;
+};
+
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
@@ -28,7 +41,9 @@ type OnboardingCheck = {
 })
 export class DashboardPageComponent implements OnInit {
   private readonly auth = inject(AuthSessionService);
+  private readonly notifications = inject(NotificationService);
   private readonly subscriptionSummary = inject(WorkspaceSubscriptionSummaryService);
+  private readonly workspaceStorageModes = inject(WorkspaceStorageModeService);
 
   protected readonly user = this.auth.user;
   protected readonly currentWorkspace = this.auth.currentWorkspace;
@@ -39,6 +54,14 @@ export class DashboardPageComponent implements OnInit {
   protected readonly plan = this.subscriptionSummary.plan;
   protected readonly limitState = this.subscriptionSummary.limitState;
   protected readonly managedStorage = this.subscriptionSummary.managedStorage;
+  protected readonly storageModeAvailability = this.workspaceStorageModes.availability;
+  protected readonly storageModeOnboarding = this.workspaceStorageModes.onboarding;
+  protected readonly storageModeLoading = this.workspaceStorageModes.loading;
+  protected readonly storageModeSaving = this.workspaceStorageModes.saving;
+  protected readonly storageModeError = this.workspaceStorageModes.error;
+  protected readonly customerManagedOption = this.workspaceStorageModes.customerManaged;
+  protected readonly platformManagedOption = this.workspaceStorageModes.platformManaged;
+  protected readonly defaultStorageMode = this.workspaceStorageModes.defaultStorageMode;
   protected readonly planPriceLabel = computed(() => this.formatPrice());
   protected readonly managedStorageUsageLabel = computed(() => {
     const managed = this.managedStorage();
@@ -79,8 +102,8 @@ export class DashboardPageComponent implements OnInit {
         detail:
           'Use either a customer-owned bucket or the platform-managed storage tier before dispatching backups.',
         ready:
-          (metrics.get('storage_targets')?.current ?? 0) > 0 ||
-          (this.managedStorage()?.ready ?? false),
+          (this.customerManagedOption()?.ready ?? false) ||
+          (this.platformManagedOption()?.ready ?? false),
       },
       {
         label: 'Activate a guarded backup policy',
@@ -102,17 +125,184 @@ export class DashboardPageComponent implements OnInit {
       this.onboardingChecks().length > 0 &&
       this.onboardingReadyCount() === this.onboardingChecks().length,
   );
+  protected readonly platformSetupChecks = computed<OnboardingCheck[]>(() => {
+    const onboarding = this.storageModeOnboarding();
+    const platform = this.platformManagedOption();
+
+    return [
+      {
+        label: 'Subscription feature',
+        detail: 'The active workspace plan must expose platform-managed storage.',
+        ready: onboarding?.feature_enabled ?? false,
+      },
+      {
+        label: 'Legal package',
+        detail: 'Every current managed storage document version must be accepted first.',
+        ready: onboarding?.legal_accepted ?? false,
+      },
+      {
+        label: 'Quota and retention',
+        detail: 'Workspace quota and retention ceilings stay visible before the mode is selected.',
+        ready: (platform?.quota_bytes ?? 0) > 0 && (onboarding?.retention_limit_days ?? 0) > 0,
+      },
+      {
+        label: 'Destination provisioned',
+        detail: 'A platform-managed storage target is provisioned for policy selection after consent.',
+        ready: onboarding?.target !== null,
+      },
+    ];
+  });
+  protected readonly platformSetupReadyCount = computed(
+    () => this.platformSetupChecks().filter((item) => item.ready).length,
+  );
+  protected readonly managedStorageInfoCards = computed<ManagedStorageInfoCard[]>(() => {
+    const onboarding = this.storageModeOnboarding();
+    const platform = this.platformManagedOption();
+    const retentionDays = onboarding?.retention_limit_days ?? this.managedStorage()?.retention_limit_days;
+
+    return [
+      {
+        label: 'Platform tier',
+        value: onboarding?.storage_notice.title ?? 'Platform-managed object storage',
+        detail:
+          onboarding?.storage_notice.summary ??
+          'Artifacts are stored on platform infrastructure instead of a workspace-owned bucket.',
+      },
+      {
+        label: 'Quota',
+        value:
+          platform?.quota_bytes !== null && platform?.quota_bytes !== undefined
+            ? `${this.formatBytes(platform.quota_bytes)} allocated`
+            : 'Plan gated',
+        detail:
+          platform?.quota_bytes !== null && platform?.quota_bytes !== undefined
+            ? `${this.formatBytes(platform.usage_bytes ?? 0)} in use across platform-managed artifacts.`
+            : 'Managed quota appears only on workspaces whose plan enables the feature.',
+      },
+      {
+        label: 'Retention',
+        value: retentionDays ? `${retentionDays} day cap` : 'Policy-bound',
+        detail:
+          retentionDays !== null && retentionDays !== undefined
+            ? `Policies targeting platform-managed storage cannot exceed ${retentionDays} retention days on this plan.`
+            : 'Retention stays capped by the active workspace plan.',
+      },
+      {
+        label: 'Deletion',
+        value: onboarding?.deletion_notice.title ?? 'Retention-based purge',
+        detail:
+          onboarding?.deletion_notice.summary ??
+          'Expired artifacts are scheduled for purge and quota is reclaimed after deletion completes.',
+      },
+    ];
+  });
 
   async ngOnInit(): Promise<void> {
-    await this.reloadSummary();
+    await Promise.all([this.reloadSummary(), this.workspaceStorageModes.refresh()]);
   }
 
   protected async reloadSummary(): Promise<void> {
     await this.subscriptionSummary.refresh();
   }
 
+  protected async reloadStorageModes(): Promise<void> {
+    await this.workspaceStorageModes.refresh();
+  }
+
+  protected async setDefaultStorageMode(storageMode: StorageMode): Promise<void> {
+    if (this.defaultStorageMode() === storageMode) {
+      return;
+    }
+
+    try {
+      await this.workspaceStorageModes.setDefaultStorageMode(storageMode);
+      await this.subscriptionSummary.refresh();
+      this.notifications.success(
+        'Default storage mode updated',
+        storageMode === 'platform_managed'
+          ? 'New policies will default to platform-managed storage where the workspace is fully entitled.'
+          : 'New policies will default to customer-managed storage until operators choose otherwise.',
+      );
+    } catch (error) {
+      this.notifications.danger(
+        'Storage mode update failed',
+        getApiErrorMessage(error, 'The workspace default storage mode could not be updated.'),
+      );
+    }
+  }
+
   protected usageValue(metric: UsageCard): string {
     return metric.limit === null ? `${metric.current}` : `${metric.current} / ${metric.limit}`;
+  }
+
+  protected storageModeStateLabel(option: StorageModeAvailabilityItem | null): string {
+    if (!option) {
+      return 'Unavailable';
+    }
+
+    if (option.mode === 'customer_managed') {
+      return option.ready ? 'Ready' : 'Setup needed';
+    }
+
+    if (option.ready) {
+      return 'Ready';
+    }
+
+    if (option.available) {
+      return option.requires_legal_acceptance ? 'Consent required' : 'Config issue';
+    }
+
+    return 'Plan locked';
+  }
+
+  protected platformModeActionLabel(): string {
+    const option = this.platformManagedOption();
+    const onboarding = this.storageModeOnboarding();
+
+    if (this.defaultStorageMode() === 'platform_managed') {
+      return 'Current default';
+    }
+
+    if (option?.eligible) {
+      return 'Set as default';
+    }
+
+    if (onboarding?.feature_enabled && !onboarding.legal_accepted) {
+      return 'Review legal package';
+    }
+
+    return 'Plan required';
+  }
+
+  protected isModeDefault(storageMode: StorageMode): boolean {
+    return this.defaultStorageMode() === storageMode;
+  }
+
+  protected platformModeDisabled(): boolean {
+    return !this.platformManagedOption()?.eligible || this.isModeDefault('platform_managed');
+  }
+
+  protected customerModeDisabled(): boolean {
+    return this.isModeDefault('customer_managed') || this.storageModeSaving();
+  }
+
+  protected platformModeSummary(): string {
+    const onboarding = this.storageModeOnboarding();
+    const option = this.platformManagedOption();
+
+    if (!option?.available) {
+      return 'Platform-managed storage stays locked behind a qualifying workspace plan.';
+    }
+
+    if (!onboarding?.configured) {
+      return 'This environment does not currently expose the platform-managed object storage runtime.';
+    }
+
+    if (!onboarding.legal_accepted) {
+      return 'The plan is entitled, but every current managed storage document still needs explicit workspace acceptance.';
+    }
+
+    return 'Backups stored here land on platform infrastructure with quota and retention enforcement.';
   }
 
   private metricDetail(metric: WorkspaceUsageMetric): string {

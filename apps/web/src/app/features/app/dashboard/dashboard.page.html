@@ -196,6 +196,180 @@
       }
     </section>
 
+    <section class="activation-grid">
+      <app-ui-panel variant="strong" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Storage activation flow</p>
+            <h3>Choose the default storage mode for new backup policies.</h3>
+          </div>
+          <span class="summary-pill">{{ defaultStorageMode().replaceAll('_', ' ') }}</span>
+        </div>
+
+        <p class="plan-copy activation-copy">
+          Platform-managed storage means backup artifacts are stored on platform infrastructure.
+          Customer-managed storage keeps artifacts in buckets owned and configured by the workspace.
+        </p>
+
+        @if (storageModeLoading() && !storageModeAvailability()) {
+          <div class="mode-grid">
+            @for (card of [1, 2]; track card) {
+              <div class="mode-card skeleton-card">
+                <app-ui-skeleton width="8rem" />
+                <app-ui-skeleton width="14rem" height="2rem" />
+                <app-ui-skeleton width="100%" />
+                <app-ui-skeleton width="84%" />
+                <app-ui-skeleton shape="chip" width="8rem" />
+              </div>
+            }
+          </div>
+        } @else if (storageModeError()) {
+          <div class="state-block error">
+            <p>{{ storageModeError() }}</p>
+            <app-ui-button variant="secondary" (click)="reloadStorageModes()"> Retry </app-ui-button>
+          </div>
+        } @else {
+          <div class="mode-grid">
+            @if (customerManagedOption(); as option) {
+              <article class="mode-card" [class.active]="isModeDefault('customer_managed')">
+                <div class="mode-head">
+                  <div>
+                    <p class="eyebrow">Customer-managed</p>
+                    <h4>{{ option.label }}</h4>
+                  </div>
+                  <span class="summary-pill">{{ storageModeStateLabel(option) }}</span>
+                </div>
+
+                <p class="mode-copy">{{ option.description }}</p>
+
+                <div class="mode-metrics">
+                  <div>
+                    <span class="meta-label">Workspace targets</span>
+                    <span class="meta-value">{{ option.target_count }}</span>
+                  </div>
+                  <div>
+                    <span class="meta-label">Default posture</span>
+                    <span class="meta-value">Workspace-owned buckets</span>
+                  </div>
+                </div>
+
+                <div class="mode-actions">
+                  <app-ui-button
+                    variant="secondary"
+                    [disabled]="customerModeDisabled()"
+                    [loading]="storageModeSaving() && !isModeDefault('customer_managed')"
+                    (click)="setDefaultStorageMode('customer_managed')"
+                  >
+                    {{ isModeDefault('customer_managed') ? 'Current default' : 'Set as default' }}
+                  </app-ui-button>
+                  <a class="inline-link" routerLink="/app/storage-targets"> Manage storage targets </a>
+                </div>
+              </article>
+            }
+
+            @if (platformManagedOption(); as option) {
+              <article
+                class="mode-card premium"
+                [class.locked]="!option.available"
+                [class.attention]="option.available && !option.ready"
+                [class.active]="isModeDefault('platform_managed')"
+              >
+                <div class="mode-head">
+                  <div>
+                    <p class="eyebrow">Platform-managed</p>
+                    <h4>{{ option.label }}</h4>
+                  </div>
+                  <span class="summary-pill">{{ storageModeStateLabel(option) }}</span>
+                </div>
+
+                <p class="mode-copy">{{ platformModeSummary() }}</p>
+
+                <div class="mode-metrics">
+                  <div>
+                    <span class="meta-label">Quota</span>
+                    <span class="meta-value">
+                      {{
+                        option.quota_bytes !== null && option.quota_bytes !== undefined
+                          ? formatBytes(option.quota_bytes)
+                          : 'Plan gated'
+                      }}
+                    </span>
+                  </div>
+                  <div>
+                    <span class="meta-label">Retention</span>
+                    <span class="meta-value">
+                      {{
+                        option.retention_limit_days !== null &&
+                        option.retention_limit_days !== undefined
+                          ? option.retention_limit_days + ' days'
+                          : 'Plan bound'
+                      }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="mode-actions">
+                  @if (option.eligible) {
+                    <app-ui-button
+                      [disabled]="platformModeDisabled() || storageModeSaving()"
+                      [loading]="storageModeSaving() && !isModeDefault('platform_managed')"
+                      (click)="setDefaultStorageMode('platform_managed')"
+                    >
+                      {{ platformModeActionLabel() }}
+                    </app-ui-button>
+                  } @else if (storageModeOnboarding()?.feature_enabled && !storageModeOnboarding()?.legal_accepted) {
+                    <a class="inline-link strong" routerLink="/app/compliance">
+                      Review legal package
+                    </a>
+                  } @else {
+                    <app-ui-button variant="secondary" [disabled]="true">
+                      {{ platformModeActionLabel() }}
+                    </app-ui-button>
+                  }
+
+                  <a class="inline-link" routerLink="/app/compliance"> Compliance status </a>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </app-ui-panel>
+
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Managed storage setup</p>
+            <h3>Quota, retention and consent stay visible before activation.</h3>
+          </div>
+          <span class="summary-pill">
+            {{ platformSetupReadyCount() }}/{{ platformSetupChecks().length }} ready
+          </span>
+        </div>
+
+        <div class="check-list">
+          @for (item of platformSetupChecks(); track item.label) {
+            <div class="check-item" [class.ready]="item.ready">
+              <span class="check-dot"></span>
+              <div>
+                <strong>{{ item.label }}</strong>
+                <p>{{ item.detail }}</p>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="info-grid">
+          @for (card of managedStorageInfoCards(); track card.label) {
+            <div class="info-card">
+              <span class="hero-kpi-label">{{ card.label }}</span>
+              <strong>{{ card.value }}</strong>
+              <p>{{ card.detail }}</p>
+            </div>
+          }
+        </div>
+      </app-ui-panel>
+    </section>
+
     <section class="insight-grid">
       <app-ui-panel variant="soft" padding="lg">
         <div class="section-head">
@@ -259,19 +433,28 @@
 
         <div class="signal-list">
           <div class="signal-item">
-            <span class="signal-pill">Safe by default</span>
-            <p>Billing is absent, but plan-aware enforcement is already active.</p>
+            <span class="signal-pill"></span>
+            <div>
+              <strong>Safe by default</strong>
+              <p>Billing is absent, but plan-aware enforcement is already active.</p>
+            </div>
           </div>
           <div class="signal-item">
-            <span class="signal-pill">Storage direct</span>
-            <p>
-              Artifacts stay out of the Laravel API and land either in customer-owned storage or
-              the plan-gated managed storage tier.
-            </p>
+            <span class="signal-pill"></span>
+            <div>
+              <strong>Storage direct</strong>
+              <p>
+                Artifacts stay out of the Laravel API and land either in customer-owned storage or
+                the plan-gated managed storage tier.
+              </p>
+            </div>
           </div>
           <div class="signal-item">
-            <span class="signal-pill">Restore gated</span>
-            <p>Dangerous restore flows still require explicit approval before execution.</p>
+            <span class="signal-pill"></span>
+            <div>
+              <strong>Restore gated</strong>
+              <p>Dangerous restore flows still require explicit approval before execution.</p>
+            </div>
           </div>
         </div>
       </app-ui-panel>

@@ -14,8 +14,11 @@ import {
   DatabaseConnectionPayload,
   LegalDocumentCode,
   LegalDocumentStatusItem,
+  ManagedStorageOnboardingState,
   RestoreJobItem,
   RestoreJobPayload,
+  StorageMode,
+  StorageModeAvailability,
   StorageTarget,
   StorageTargetPayload,
   WorkspaceFeatureKey,
@@ -48,6 +51,40 @@ export class WorkspaceResourcesApiService {
     return this.http.get<ApiResponse<{ storage_targets: StorageTarget[] }>>(
       `${this.apiBaseUrl}/workspaces/current/storage-targets`,
     );
+  }
+
+  getStorageModeAvailability(): Observable<ApiResponse<{ availability: StorageModeAvailability }>> {
+    return this.http.get<ApiResponse<{ availability: StorageModeAvailability }>>(
+      `${this.apiBaseUrl}/workspaces/current/storage-mode-availability`,
+    );
+  }
+
+  getManagedStorageOnboardingState(): Observable<
+    ApiResponse<{ onboarding: ManagedStorageOnboardingState }>
+  > {
+    return this.http.get<ApiResponse<{ onboarding: ManagedStorageOnboardingState }>>(
+      `${this.apiBaseUrl}/workspaces/current/managed-storage/onboarding-state`,
+    );
+  }
+
+  updateStorageModePreference(
+    storageMode: StorageMode,
+  ): Observable<
+    ApiResponse<{
+      current_workspace: unknown;
+      availability: StorageModeAvailability;
+      onboarding: ManagedStorageOnboardingState;
+    }>
+  > {
+    return this.http.put<
+      ApiResponse<{
+        current_workspace: unknown;
+        availability: StorageModeAvailability;
+        onboarding: ManagedStorageOnboardingState;
+      }>
+    >(`${this.apiBaseUrl}/workspaces/current/storage-mode-preference`, {
+      storage_mode: storageMode,
+    });
   }
 
   createStorageTarget(

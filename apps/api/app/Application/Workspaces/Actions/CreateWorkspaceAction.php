@@ -3,6 +3,7 @@
 namespace App\Application\Workspaces\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Domain\Subscriptions\Enums\WorkspaceSubscriptionStatus;
 use App\Domain\Workspaces\Enums\WorkspaceRole;
 use App\Models\Plan;
@@ -39,7 +40,9 @@ class CreateWorkspaceAction
             $workspace = Workspace::query()->create([
                 'name' => trim($attributes['name']),
                 'slug' => ($this->generateWorkspaceSlug)($attributes['name']),
-                'settings' => [],
+                'settings' => [
+                    'default_storage_mode' => StorageMode::CustomerManaged->value,
+                ],
                 'created_by' => $user->getKey(),
             ]);
 

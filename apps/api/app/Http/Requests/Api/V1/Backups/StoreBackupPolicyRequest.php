@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api\V1\Backups;
 
 use App\Domain\Backups\Enums\BackupPolicyBackupType;
 use App\Domain\Backups\Enums\BackupPolicyScheduleType;
+use App\Domain\StorageAccounting\Enums\StorageMode;
 use Cron\CronExpression;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -38,6 +39,11 @@ class StoreBackupPolicyRequest extends FormRequest
                 'required',
                 'integer',
                 Rule::exists('storage_targets', 'id')->where('workspace_id', $workspaceId),
+            ],
+            'storage_mode' => [
+                'sometimes',
+                'string',
+                Rule::in(array_column(StorageMode::cases(), 'value')),
             ],
             'backup_type' => ['required', 'string', Rule::in(array_column(BackupPolicyBackupType::cases(), 'value'))],
             'schedule_type' => ['required', 'string', Rule::in(array_column(BackupPolicyScheduleType::cases(), 'value'))],

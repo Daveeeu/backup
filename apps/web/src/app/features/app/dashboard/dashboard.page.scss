@@ -6,9 +6,14 @@
 .hero-grid,
 .hero-stats,
 .usage-grid,
+.activation-grid,
 .insight-grid,
 .check-list,
-.signal-list {
+.signal-list,
+.mode-grid,
+.mode-metrics,
+.mode-actions,
+.info-grid {
   display: grid;
 }
 
@@ -21,10 +26,19 @@
   gap: 1rem;
 }
 
+.activation-grid,
+.insight-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
 .hero-main h2,
 .plan-panel h3,
 .usage-card h3,
-.insight-grid h3 {
+.activation-grid h3,
+.insight-grid h3,
+.mode-card h4,
+.info-card strong {
   margin: 0;
   font-family: 'Space Grotesk', sans-serif;
 }
@@ -44,7 +58,9 @@
 .check-item p,
 .signal-item p,
 .alert-card p,
-.managed-storage-card a {
+.managed-storage-card a,
+.mode-copy,
+.info-card p {
   margin: 0;
   color: var(--text-secondary);
   line-height: 1.6;
@@ -61,7 +77,9 @@
 .managed-storage-card,
 .check-item,
 .signal-item,
-.alert-card {
+.alert-card,
+.mode-card,
+.info-card {
   padding: 1rem 1.05rem;
   border-radius: 1.1rem;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -74,7 +92,9 @@
 .check-item,
 .signal-item,
 .alert-card,
-.usage-card {
+.usage-card,
+.mode-card,
+.info-card {
   transition:
     transform var(--transition-fast),
     border-color var(--transition-fast),
@@ -88,7 +108,9 @@
 .check-item:hover,
 .signal-item:hover,
 .alert-card:hover,
-.usage-card:hover {
+.usage-card:hover,
+.mode-card:hover,
+.info-card:hover {
   transform: translateY(-2px);
   border-color: var(--surface-border-strong);
   box-shadow: 0 20px 46px rgba(3, 10, 22, 0.22);
@@ -108,20 +130,23 @@
 .usage-head,
 .section-head,
 .check-item,
-.signal-item {
+.signal-item,
+.mode-head {
   display: flex;
 }
 
 .plan-price-row,
 .usage-head,
-.section-head {
+.section-head,
+.mode-head {
   justify-content: space-between;
   gap: 1rem;
 }
 
 .plan-price-row,
 .section-head,
-.signal-item {
+.signal-item,
+.mode-head {
   align-items: center;
 }
 
@@ -177,25 +202,39 @@
   font-size: 0.8rem;
 }
 
-.upgrade-card {
+.upgrade-card,
+.managed-storage-card,
+.mode-card,
+.info-card {
   display: grid;
   gap: 0.8rem;
 }
 
 .managed-storage-card {
-  display: grid;
-  gap: 0.8rem;
   margin-bottom: 1rem;
 }
 
-.managed-storage-card.locked {
+.managed-storage-card.locked,
+.mode-card.locked {
   border-color: rgba(148, 163, 184, 0.22);
   background: linear-gradient(180deg, rgba(148, 163, 184, 0.08), rgba(255, 255, 255, 0.04));
 }
 
-.managed-storage-card.attention {
+.managed-storage-card.attention,
+.mode-card.attention {
   border-color: rgba(251, 191, 36, 0.22);
   background: linear-gradient(180deg, rgba(251, 191, 36, 0.1), rgba(255, 255, 255, 0.04));
+}
+
+.mode-card.active {
+  border-color: rgba(125, 211, 252, 0.26);
+  background: linear-gradient(180deg, rgba(125, 211, 252, 0.12), rgba(255, 255, 255, 0.04));
+}
+
+.mode-card.premium {
+  background:
+    radial-gradient(circle at top right, rgba(125, 211, 252, 0.14), transparent 48%),
+    rgba(255, 255, 255, 0.04);
 }
 
 .upgrade-card.attention,
@@ -256,15 +295,48 @@
   background: linear-gradient(90deg, rgba(251, 113, 133, 0.9), rgba(248, 113, 113, 0.9));
 }
 
-.insight-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
 .check-list,
-.signal-list {
+.signal-list,
+.info-grid {
   gap: 0.8rem;
   margin-top: 1rem;
+}
+
+.mode-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.1rem;
+}
+
+.mode-copy,
+.activation-copy {
+  max-width: 62ch;
+}
+
+.mode-metrics,
+.mode-actions,
+.info-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.mode-metrics > div,
+.info-card {
+  min-width: 0;
+}
+
+.meta-label {
+  display: block;
+  margin-bottom: 0.24rem;
+  color: var(--text-tertiary);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.meta-value {
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 .check-item,
@@ -276,10 +348,18 @@
 .inline-link {
   color: var(--accent);
   text-decoration: none;
+  transition:
+    color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .inline-link:hover {
   color: var(--text-primary);
+  transform: translateY(-1px);
+}
+
+.inline-link.strong {
+  font-weight: 600;
 }
 
 .check-item.ready {
@@ -371,26 +451,29 @@
   }
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1120px) {
   .hero-grid,
+  .activation-grid,
   .insight-grid,
-  .hero-stats {
+  .hero-stats,
+  .mode-grid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 760px) {
-  .usage-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .skeleton-usage-grid {
+  .usage-grid,
+  .skeleton-usage-grid,
+  .mode-metrics,
+  .mode-actions,
+  .info-grid {
     grid-template-columns: 1fr;
   }
 
   .plan-price-row,
   .section-head,
-  .usage-head {
+  .usage-head,
+  .mode-head {
     flex-direction: column;
     align-items: stretch;
   }

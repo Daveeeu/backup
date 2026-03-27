@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\Legal\WorkspaceLegalAcceptanceController;
 use App\Http\Controllers\Api\V1\Legal\WorkspaceLegalDocumentController;
 use App\Http\Controllers\Api\V1\MetaController;
 use App\Http\Controllers\Api\V1\Restores\WorkspaceRestoreJobController;
+use App\Http\Controllers\Api\V1\StorageTargets\WorkspaceStorageModeController;
 use App\Http\Controllers\Api\V1\StorageTargets\StorageTargetController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentRegistrationController;
@@ -64,6 +65,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/workspaces/current/restore-jobs/{restoreJobPublicId}/approve', [WorkspaceRestoreJobController::class, 'approve']);
         Route::post('/workspaces/current/restore-jobs/{restoreJobPublicId}/reject', [WorkspaceRestoreJobController::class, 'reject']);
         Route::post('/workspaces/current/legal-acceptances', [WorkspaceLegalAcceptanceController::class, 'store']);
+        Route::put('/workspaces/current/storage-mode-preference', [WorkspaceStorageModeController::class, 'updatePreference']);
         Route::post('/workspaces/current/storage-targets', [StorageTargetController::class, 'store']);
         Route::put('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'update']);
         Route::delete('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'destroy']);
@@ -80,6 +82,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/workspaces/current', [CurrentWorkspaceController::class, 'show']);
         Route::get('/workspaces/current/subscription-summary', [CurrentWorkspaceController::class, 'subscriptionSummary']);
         Route::get('/workspaces/current/storage-usage-summary', [CurrentWorkspaceController::class, 'storageUsageSummary']);
+        Route::get('/workspaces/current/storage-mode-availability', [WorkspaceStorageModeController::class, 'availability']);
+        Route::get('/workspaces/current/managed-storage/onboarding-state', [WorkspaceStorageModeController::class, 'onboardingState']);
         Route::get('/workspaces/current/legal-documents/required', [WorkspaceLegalDocumentController::class, 'index']);
         Route::get('/workspaces/current/legal-documents/{documentCode}', [WorkspaceLegalDocumentController::class, 'show']);
         Route::get('/workspaces/current/legal-acceptances', [WorkspaceLegalAcceptanceController::class, 'index']);

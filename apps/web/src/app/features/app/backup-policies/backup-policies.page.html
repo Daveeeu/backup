@@ -308,7 +308,7 @@
               @if (
                 activePolicyCreateBlocked() ||
                 retentionLimitExceeded() ||
-                managedStorageSelectionBlocked()
+                storageModeSelectionBlocked()
               ) {
                 <div class="guardrail-card">
                   <p class="eyebrow">Plan guardrail</p>
@@ -317,8 +317,8 @@
                     {{
                       activePolicyCreateBlocked()
                         ? activePolicyLimitMessage()
-                        : managedStorageSelectionBlocked()
-                          ? managedStoragePolicyMessage()
+                        : storageModeSelectionBlocked()
+                          ? storageModeGuardrailMessage()
                           : retentionLimitMessage()
                     }}
                   </p>
@@ -382,11 +382,46 @@
                   }
                 </label>
 
+                <div class="field">
+                  <span class="field-label">Storage mode</span>
+                  <div class="mode-toggle-grid">
+                    <label class="mode-toggle" [class.active]="form.controls.storage_mode.getRawValue() === 'customer_managed'">
+                      <input type="radio" formControlName="storage_mode" value="customer_managed" />
+                      <span>
+                        <strong>Customer-managed</strong>
+                        <small>{{ storageModeSummary('customer_managed') }}</small>
+                      </span>
+                    </label>
+
+                    <label
+                      class="mode-toggle"
+                      [class.active]="form.controls.storage_mode.getRawValue() === 'platform_managed'"
+                      [class.locked]="storageModeOptionDisabled('platform_managed')"
+                    >
+                      <input
+                        type="radio"
+                        formControlName="storage_mode"
+                        value="platform_managed"
+                        [disabled]="storageModeOptionDisabled('platform_managed')"
+                      />
+                      <span>
+                        <strong>Platform-managed</strong>
+                        <small>{{ storageModeSummary('platform_managed') }}</small>
+                      </span>
+                    </label>
+                  </div>
+                  @if (fieldError('storage_mode'); as error) {
+                    <span class="field-error">{{ error }}</span>
+                  }
+                </div>
+              </div>
+
+              <div class="field-grid">
                 <label class="field">
                   <span class="field-label">Storage target</span>
                   <select class="glass-input" formControlName="storage_target_id">
                     <option [value]="0" disabled>Select storage target</option>
-                    @for (target of storageTargets(); track target.id) {
+                    @for (target of availableStorageTargets(); track target.id) {
                       <option [value]="target.id">{{ storageOptionLabel(target) }}</option>
                     }
                   </select>
@@ -394,9 +429,34 @@
                     <span class="field-error">{{ error }}</span>
                   }
                 </label>
+
+                <div class="guardrail-card subtle compact">
+                  <p class="eyebrow">Default storage mode</p>
+                  <h4>{{ defaultStorageMode().replaceAll('_', ' ') }}</h4>
+                  <p>
+                    {{
+                      defaultStorageMode() === 'platform_managed'
+                        ? 'New policies default to the platform-managed destination after consent and quota checks.'
+                        : 'New policies default to customer-managed storage unless operators intentionally switch modes.'
+                    }}
+                  </p>
+                </div>
               </div>
 
-              @if (selectedStorageTarget()?.is_platform_managed) {
+              @if (storageModeSelectionBlocked()) {
+                <div class="guardrail-card subtle">
+                  <p class="eyebrow">Storage mode guardrail</p>
+                  <h4>Policy dispatch stays gated until this storage mode is ready.</h4>
+                  <p>
+                    {{ storageModeGuardrailMessage() }}
+                  </p>
+                  @if (form.controls.storage_mode.getRawValue() === 'platform_managed') {
+                    <a class="inline-link" routerLink="/app/compliance"> Review legal package </a>
+                  } @else {
+                    <a class="inline-link" routerLink="/app/storage-targets"> Manage storage targets </a>
+                  }
+                </div>
+              } @else if (selectedStorageTarget()?.is_platform_managed) {
                 <div class="guardrail-card subtle">
                   <p class="eyebrow">Managed storage destination</p>
                   <h4>Policies targeting platform-managed storage stay subscription-aware.</h4>
@@ -491,6 +551,16 @@
                     {{ selectedStorageName(form.controls.storage_target_id.getRawValue()) }}
                   </span>
                 </div>
+                <div>
+                  <span class="meta-label">Mode</span>
+                  <span class="meta-value">
+                    {{
+                      form.controls.storage_mode.getRawValue() === 'platform_managed'
+                        ? 'Platform-managed'
+                        : 'Customer-managed'
+                    }}
+                  </span>
+                </div>
               </div>
 
               @if (formError(); as error) {
@@ -510,7 +580,7 @@
                     !canCreatePolicies() ||
                     activePolicyCreateBlocked() ||
                     retentionLimitExceeded() ||
-                    managedStorageSelectionBlocked()
+                    storageModeSelectionBlocked()
                   "
                   [loading]="saving()"
                 >

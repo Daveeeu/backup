@@ -1,5 +1,6 @@
 export type StorageTargetProvider = 's3' | 'minio';
 export type StorageTargetSource = 'user_provided' | 'platform_managed';
+export type StorageMode = 'customer_managed' | 'platform_managed';
 export type DatabaseConnectionDriver = 'postgres' | 'mysql';
 export type AgentStatus = 'pending' | 'active' | 'revoked' | 'offline';
 export type BackupScheduleType = 'manual' | 'cron';
@@ -124,6 +125,7 @@ export interface BackupPolicy {
   schedule_type: BackupScheduleType;
   cron_expression: string | null;
   retention_days: number;
+  storage_mode: StorageMode | null;
   compression_enabled: boolean;
   encryption_enabled: boolean;
   is_active: boolean;
@@ -385,6 +387,57 @@ export interface WorkspaceSubscriptionSummary {
   };
 }
 
+export interface StorageModeAvailabilityItem {
+  mode: StorageMode;
+  label: string;
+  description: string;
+  available: boolean;
+  eligible: boolean;
+  ready: boolean;
+  blocked_reason: string | null;
+  configured?: boolean;
+  requires_legal_acceptance?: boolean;
+  target_count: number;
+  default_target_id: number | null;
+  quota_bytes?: number | null;
+  usage_bytes?: number;
+  remaining_bytes?: number | null;
+  retention_limit_days?: number | null;
+}
+
+export interface StorageModeAvailability {
+  default_storage_mode: StorageMode;
+  modes: Record<StorageMode, StorageModeAvailabilityItem>;
+}
+
+export interface ManagedStorageOnboardingState {
+  default_storage_mode: StorageMode;
+  feature_enabled: boolean;
+  available: boolean;
+  configured: boolean;
+  legal_accepted: boolean;
+  ready: boolean;
+  quota_gb: number | null;
+  quota_bytes: number | null;
+  usage_bytes: number;
+  remaining_bytes: number | null;
+  usage_percentage: number | null;
+  retention_limit_days: number | null;
+  requires_terms_acceptance: boolean;
+  blocked_reason: string | null;
+  legal: WorkspaceLegalAcceptanceStatus;
+  terms: WorkspaceSubscriptionSummary['managed_storage']['terms'];
+  target: WorkspaceSubscriptionSummary['managed_storage']['target'];
+  storage_notice: {
+    title: string;
+    summary: string;
+  };
+  deletion_notice: {
+    title: string;
+    summary: string;
+  };
+}
+
 export interface StorageTargetPayload {
   name: string;
   provider: StorageTargetProvider;
@@ -413,6 +466,7 @@ export interface BackupPolicyPayload {
   agent_id: number;
   database_connection_id: number;
   storage_target_id: number;
+  storage_mode: StorageMode;
   backup_type: 'full';
   schedule_type: BackupScheduleType;
   cron_expression: string | null;

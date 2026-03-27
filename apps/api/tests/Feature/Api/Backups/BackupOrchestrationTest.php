@@ -8,7 +8,9 @@ use App\Domain\Agents\Enums\AgentStatus;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Domain\Backups\Enums\BackupPolicyScheduleType;
 use App\Domain\DatabaseConnections\Enums\DatabaseConnectionDriver;
+use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Domain\StorageTargets\Enums\StorageTargetProvider;
+use App\Domain\StorageTargets\Enums\StorageTargetSource;
 use App\Domain\Workspaces\Enums\WorkspaceRole;
 use App\Models\Agent;
 use App\Models\AgentIdentity;
@@ -59,7 +61,8 @@ class BackupOrchestrationTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.backup_policy.name', 'Nightly PostgreSQL')
             ->assertJsonPath('data.backup_policy.schedule_type', 'manual')
-            ->assertJsonPath('data.backup_policy.agent.id', $agent->getKey());
+            ->assertJsonPath('data.backup_policy.agent.id', $agent->getKey())
+            ->assertJsonPath('data.backup_policy.storage_mode', StorageMode::CustomerManaged->value);
 
         $this->assertDatabaseHas('backup_policies', [
             'id' => $backupPolicyId,
@@ -246,6 +249,70 @@ class BackupOrchestrationTest extends TestCase
             ->assertJsonPath('meta.code', 'workspace_limit_exceeded')
             ->assertJsonPath('meta.metric', 'artifact_retention_days')
             ->assertJsonPath('errors.retention_days.0', 'The Free plan allows backup artifact retention up to 7 days. The requested retention was 14 days.');
+    }
+
+    public function test_backup_policy_requires_matching_storage_mode_and_entitled_platform_target(): void
+    {
+        [$user, $workspace] = $this->createWorkspaceOperator(WorkspaceRole::Operator);
+        $databaseConnection = $this->createDatabaseConnection($workspace);
+        $customerTarget = $this->createStorageTarget($workspace);
+        $agent = $this->createAgent($workspace);
+
+        $platformTarget = StorageTarget::query()->create([
+            'workspace_id' => $workspace->getKey(),
+            'name' => 'Platform-managed storage',
+            'source' => StorageTargetSource::PlatformManaged,
+            'provider' => StorageTargetProvider::S3,
+            'bucket' => 'platform-managed-backups',
+            'region' => 'eu-central-1',
+            'endpoint' => 'https://managed-storage.example.internal',
+            'access_key' => '',
+            'secret_key' => '',
+            'prefix' => 'managed/workspaces/'.$workspace->getKey(),
+            'is_default' => false,
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/workspaces/current/backup-policies', [
+            'name' => 'Mismatch policy',
+            'agent_id' => $agent->getKey(),
+            'database_connection_id' => $databaseConnection->getKey(),
+            'storage_target_id' => $customerTarget->getKey(),
+            'storage_mode' => StorageMode::PlatformManaged->value,
+            'backup_type' => 'full',
+            'schedule_type' => 'manual',
+            'retention_days' => 7,
+            'compression_enabled' => true,
+            'encryption_enabled' => false,
+            'is_active' => false,
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath(
+                'errors.storage_mode.0',
+                'Select a storage mode that matches the chosen storage target.',
+            )
+            ->assertJsonPath(
+                'errors.storage_target_id.0',
+                'The selected storage target does not belong to the chosen storage mode.',
+            );
+
+        $this->postJson('/api/v1/workspaces/current/backup-policies', [
+            'name' => 'Platform policy',
+            'agent_id' => $agent->getKey(),
+            'database_connection_id' => $databaseConnection->getKey(),
+            'storage_target_id' => $platformTarget->getKey(),
+            'storage_mode' => StorageMode::PlatformManaged->value,
+            'backup_type' => 'full',
+            'schedule_type' => 'manual',
+            'retention_days' => 7,
+            'compression_enabled' => true,
+            'encryption_enabled' => false,
+            'is_active' => false,
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('meta.code', 'workspace_feature_unavailable')
+            ->assertJsonPath('meta.feature_key', 'managed_storage_enabled');
     }
 
     public function test_agent_can_poll_start_progress_and_complete_a_backup_job(): void

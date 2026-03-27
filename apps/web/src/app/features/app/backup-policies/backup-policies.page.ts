@@ -21,8 +21,10 @@ import {
   BackupPolicyPayload,
   BackupScheduleType,
   DatabaseConnectionItem,
+  StorageMode,
   StorageTarget,
 } from '../../../core/resources/workspace-resources.models';
+import { WorkspaceStorageModeService } from '../../../core/storage/workspace-storage-mode.service';
 import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
@@ -48,6 +50,7 @@ export class BackupPoliciesPageComponent implements OnInit {
   private readonly api = inject(WorkspaceResourcesApiService);
   private readonly notifications = inject(NotificationService);
   private readonly subscriptionSummary = inject(WorkspaceSubscriptionSummaryService);
+  private readonly workspaceStorageModes = inject(WorkspaceStorageModeService);
 
   protected readonly loading = signal(true);
   protected readonly saving = signal(false);
@@ -85,6 +88,7 @@ export class BackupPoliciesPageComponent implements OnInit {
     name: ['', [Validators.required, Validators.minLength(2)]],
     agent_id: [0, [Validators.required, Validators.min(1)]],
     database_connection_id: [0, [Validators.required, Validators.min(1)]],
+    storage_mode: ['customer_managed' as StorageMode, [Validators.required]],
     storage_target_id: [0, [Validators.required, Validators.min(1)]],
     backup_type: ['full' as const, [Validators.required]],
     schedule_type: ['manual' as BackupScheduleType, [Validators.required]],
@@ -112,6 +116,12 @@ export class BackupPoliciesPageComponent implements OnInit {
       startWith(this.form.controls.retention_days.getRawValue()),
     ),
     { initialValue: this.form.controls.retention_days.getRawValue() },
+  );
+  private readonly storageMode = toSignal(
+    this.form.controls.storage_mode.valueChanges.pipe(
+      startWith(this.form.controls.storage_mode.getRawValue()),
+    ),
+    { initialValue: this.form.controls.storage_mode.getRawValue() },
   );
   private readonly storageTargetId = toSignal(
     this.form.controls.storage_target_id.valueChanges.pipe(
@@ -154,9 +164,28 @@ export class BackupPoliciesPageComponent implements OnInit {
   );
   protected readonly plan = this.subscriptionSummary.plan;
   protected readonly managedStorage = this.subscriptionSummary.managedStorage;
+  protected readonly storageModeAvailability = this.workspaceStorageModes.availability;
+  protected readonly storageModeLoading = this.workspaceStorageModes.loading;
+  protected readonly defaultStorageMode = this.workspaceStorageModes.defaultStorageMode;
+  protected readonly customerManagedOption = this.workspaceStorageModes.customerManaged;
+  protected readonly platformManagedOption = this.workspaceStorageModes.platformManaged;
   protected readonly retentionLimit = computed(() => this.retentionMetric()?.limit ?? 3650);
   protected readonly selectedStorageTarget = computed(
     () => this.storageTargets().find((target) => target.id === this.storageTargetId()) ?? null,
+  );
+  protected readonly customerManagedTargets = computed(() =>
+    this.storageTargets().filter((target) => !target.is_platform_managed),
+  );
+  protected readonly platformManagedTargets = computed(() =>
+    this.storageTargets().filter((target) => target.is_platform_managed),
+  );
+  protected readonly availableStorageTargets = computed(() =>
+    this.storageMode() === 'platform_managed'
+      ? this.platformManagedTargets()
+      : this.customerManagedTargets(),
+  );
+  protected readonly selectedTargetMatchesMode = computed(() =>
+    this.availableStorageTargets().some((target) => target.id === this.storageTargetId()),
   );
   protected readonly activePolicyCreateBlocked = computed(() => {
     const metric = this.activePolicyMetric();
@@ -170,20 +199,21 @@ export class BackupPoliciesPageComponent implements OnInit {
   protected readonly retentionLimitExceeded = computed(
     () => Number(this.retentionDays()) > this.retentionLimit(),
   );
-  protected readonly managedStorageSelectionBlocked = computed(() => {
-    const target = this.selectedStorageTarget();
-
-    if (!target?.is_platform_managed) {
-      return false;
+  protected readonly storageModeSelectionBlocked = computed(() => {
+    if (this.storageMode() === 'platform_managed') {
+      return !(this.platformManagedOption()?.eligible ?? false) || !this.selectedTargetMatchesMode();
     }
 
-    return !(this.managedStorage()?.ready ?? false);
+    return this.availableStorageTargets().length === 0 || !this.selectedTargetMatchesMode();
   });
 
   constructor() {
     this.form.controls.schedule_type.valueChanges
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.applyScheduleValidators());
+    this.form.controls.storage_mode.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.syncStorageTargetForMode());
   }
 
   async ngOnInit(): Promise<void> {
@@ -203,7 +233,8 @@ export class BackupPoliciesPageComponent implements OnInit {
       name: '',
       agent_id: this.agents()[0]?.internal_id ?? 0,
       database_connection_id: this.databaseConnections()[0]?.id ?? 0,
-      storage_target_id: this.storageTargets()[0]?.id ?? 0,
+      storage_mode: this.preferredStorageMode(),
+      storage_target_id: 0,
       backup_type: 'full',
       schedule_type: 'manual',
       cron_expression: '',
@@ -216,6 +247,7 @@ export class BackupPoliciesPageComponent implements OnInit {
     this.validationErrors.set({});
     this.formError.set(null);
     this.applyScheduleValidators();
+    this.syncStorageTargetForMode();
   }
 
   protected openEdit(policy: BackupPolicy): void {
@@ -225,6 +257,9 @@ export class BackupPoliciesPageComponent implements OnInit {
       name: policy.name,
       agent_id: policy.agent?.id ?? 0,
       database_connection_id: policy.database_connection?.id ?? 0,
+      storage_mode:
+        policy.storage_mode ??
+        (policy.storage_target?.is_platform_managed ? 'platform_managed' : 'customer_managed'),
       storage_target_id: policy.storage_target?.id ?? 0,
       backup_type: policy.backup_type,
       schedule_type: policy.schedule_type,
@@ -238,6 +273,7 @@ export class BackupPoliciesPageComponent implements OnInit {
     this.validationErrors.set({});
     this.formError.set(null);
     this.applyScheduleValidators();
+    this.syncStorageTargetForMode();
   }
 
   protected closePanel(): void {
@@ -265,10 +301,11 @@ export class BackupPoliciesPageComponent implements OnInit {
       return;
     }
 
-    if (this.managedStorageSelectionBlocked()) {
-      this.formError.set(this.managedStoragePolicyMessage());
+    if (this.storageModeSelectionBlocked()) {
+      this.formError.set(this.storageModeGuardrailMessage());
       this.validationErrors.set({
-        storage_target_id: [this.managedStoragePolicyMessage()],
+        storage_mode: [this.storageModeGuardrailMessage()],
+        storage_target_id: [this.storageModeGuardrailMessage()],
       });
       return;
     }
@@ -368,6 +405,7 @@ export class BackupPoliciesPageComponent implements OnInit {
       | 'name'
       | 'agent_id'
       | 'database_connection_id'
+      | 'storage_mode'
       | 'storage_target_id'
       | 'cron_expression'
       | 'retention_days',
@@ -390,6 +428,10 @@ export class BackupPoliciesPageComponent implements OnInit {
       return field === 'retention_days'
         ? 'Use a retention window between 1 and 3650 days.'
         : 'Choose a valid workspace resource.';
+    }
+
+    if ((field === 'storage_mode' || field === 'storage_target_id') && this.storageModeSelectionBlocked()) {
+      return this.storageModeGuardrailMessage();
     }
 
     if (field === 'retention_days' && this.retentionLimitExceeded()) {
@@ -417,6 +459,22 @@ export class BackupPoliciesPageComponent implements OnInit {
     const source = target.is_platform_managed ? 'platform-managed' : 'user-provided';
 
     return `${target.name} · ${target.provider} · ${source}`;
+  }
+
+  protected storageModeOptionDisabled(storageMode: StorageMode): boolean {
+    if (storageMode === 'platform_managed') {
+      return !(this.platformManagedOption()?.eligible ?? false);
+    }
+
+    return false;
+  }
+
+  protected storageModeSummary(storageMode: StorageMode): string {
+    if (storageMode === 'platform_managed') {
+      return 'Store backup artifacts on platform-managed infrastructure with quota and retention enforcement.';
+    }
+
+    return 'Store backup artifacts in a workspace-owned S3 or MinIO compatible target.';
   }
 
   protected policyStateTone(policy: BackupPolicy): 'success' | 'warning' {
@@ -520,6 +578,14 @@ export class BackupPoliciesPageComponent implements OnInit {
     return 'Platform-managed storage is not ready for new policies right now.';
   }
 
+  protected storageModeGuardrailMessage(): string {
+    if (this.storageMode() === 'platform_managed') {
+      return this.managedStoragePolicyMessage();
+    }
+
+    return 'Add at least one customer-managed storage target before assigning policies to customer-managed storage.';
+  }
+
   private async loadPage(): Promise<void> {
     this.loading.set(true);
     this.pageError.set(null);
@@ -538,6 +604,7 @@ export class BackupPoliciesPageComponent implements OnInit {
         firstValueFrom(this.api.listDatabaseConnections()),
         firstValueFrom(this.api.listStorageTargets()),
         this.subscriptionSummary.refresh(),
+        this.workspaceStorageModes.refresh(),
       ]);
 
       this.policies.set(policiesResponse.data.backup_policies);
@@ -545,6 +612,7 @@ export class BackupPoliciesPageComponent implements OnInit {
       this.agents.set(agentsResponse.data.agents);
       this.databaseConnections.set(databaseConnectionsResponse.data.database_connections);
       this.storageTargets.set(storageTargetsResponse.data.storage_targets);
+      this.syncStorageTargetForMode();
     } catch (error) {
       this.pageError.set(
         getApiErrorMessage(
@@ -574,6 +642,7 @@ export class BackupPoliciesPageComponent implements OnInit {
       agent_id: Number(value.agent_id),
       database_connection_id: Number(value.database_connection_id),
       storage_target_id: Number(value.storage_target_id),
+      storage_mode: value.storage_mode,
       backup_type: 'full',
       schedule_type: value.schedule_type,
       cron_expression: value.schedule_type === 'cron' ? this.nullable(value.cron_expression) : null,
@@ -588,5 +657,53 @@ export class BackupPoliciesPageComponent implements OnInit {
     const trimmed = value.trim();
 
     return trimmed.length > 0 ? trimmed : null;
+  }
+
+  private preferredStorageMode(): StorageMode {
+    const preferred = this.defaultStorageMode();
+
+    if (preferred === 'platform_managed' && (this.platformManagedOption()?.eligible ?? false)) {
+      return 'platform_managed';
+    }
+
+    if (this.customerManagedTargets().length > 0) {
+      return 'customer_managed';
+    }
+
+    if (this.platformManagedTargets().length > 0) {
+      return 'platform_managed';
+    }
+
+    return 'customer_managed';
+  }
+
+  private preferredStorageTargetId(storageMode: StorageMode): number {
+    const targets =
+      storageMode === 'platform_managed'
+        ? this.platformManagedTargets()
+        : this.customerManagedTargets();
+
+    const preferred = targets.find((target) => target.is_default) ?? targets[0];
+
+    return preferred?.id ?? 0;
+  }
+
+  private syncStorageTargetForMode(): void {
+    const storageMode = this.form.controls.storage_mode.getRawValue();
+    const currentTargetId = Number(this.form.controls.storage_target_id.getRawValue());
+    const matchingTargetIds = new Set(
+      (storageMode === 'platform_managed'
+        ? this.platformManagedTargets()
+        : this.customerManagedTargets()
+      ).map((target) => target.id),
+    );
+
+    if (matchingTargetIds.has(currentTargetId)) {
+      return;
+    }
+
+    this.form.controls.storage_target_id.setValue(this.preferredStorageTargetId(storageMode), {
+      emitEvent: false,
+    });
   }
 }

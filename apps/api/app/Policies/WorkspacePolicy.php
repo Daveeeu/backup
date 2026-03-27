@@ -42,4 +42,9 @@ class WorkspacePolicy
     {
         return $user->hasRoleAtLeast($workspace, WorkspaceRole::Admin);
     }
+
+    public function updateStorageMode(User $user, Workspace $workspace): bool
+    {
+        return $user->hasRoleAtLeast($workspace, WorkspaceRole::Operator);
+    }
 }

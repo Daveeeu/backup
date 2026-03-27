@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Models\BackupPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -23,6 +24,9 @@ class BackupPolicyResource extends JsonResource
             'schedule_type' => $policy->schedule_type->value,
             'cron_expression' => $policy->cron_expression,
             'retention_days' => $policy->retention_days,
+            'storage_mode' => $policy->relationLoaded('storageTarget') && $policy->storageTarget !== null
+                ? StorageMode::fromStorageTargetSource($policy->storageTarget->source)->value
+                : null,
             'compression_enabled' => $policy->compression_enabled,
             'encryption_enabled' => $policy->encryption_enabled,
             'is_active' => $policy->is_active,

@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
+import { WorkspaceStorageModeService } from '../../../core/storage/workspace-storage-mode.service';
 
 describe('DashboardPageComponent', () => {
   beforeEach(async () => {
@@ -88,6 +89,64 @@ describe('DashboardPageComponent', () => {
         cta_label: 'Upgrade coming soon',
       },
     });
+    const availabilitySignal = signal({
+      default_storage_mode: 'customer_managed' as const,
+      modes: {
+        customer_managed: {
+          mode: 'customer_managed' as const,
+          label: 'Customer-managed storage',
+          description: 'Workspace-owned storage',
+          available: true,
+          eligible: true,
+          ready: false,
+          blocked_reason: 'missing_customer_storage_target',
+          target_count: 0,
+          default_target_id: null,
+        },
+        platform_managed: {
+          mode: 'platform_managed' as const,
+          label: 'Platform-managed storage',
+          description: 'Platform storage',
+          available: false,
+          eligible: false,
+          ready: false,
+          blocked_reason: 'feature_unavailable',
+          target_count: 0,
+          default_target_id: null,
+          quota_bytes: 0,
+          usage_bytes: 0,
+          remaining_bytes: 0,
+          retention_limit_days: 7,
+        },
+      },
+    });
+    const onboardingSignal = signal({
+      default_storage_mode: 'customer_managed' as const,
+      feature_enabled: false,
+      available: false,
+      configured: true,
+      legal_accepted: false,
+      ready: false,
+      quota_gb: 0,
+      quota_bytes: 0,
+      usage_bytes: 0,
+      remaining_bytes: 0,
+      usage_percentage: 0,
+      retention_limit_days: 7,
+      requires_terms_acceptance: false,
+      blocked_reason: 'feature_unavailable',
+      legal: summarySignal().managed_storage.legal,
+      terms: summarySignal().managed_storage.terms,
+      target: null,
+      storage_notice: {
+        title: 'Backups stay on platform infrastructure',
+        summary: 'Platform-managed storage keeps backup artifacts on platform infrastructure.',
+      },
+      deletion_notice: {
+        title: 'Retention and deletion stay enforced',
+        summary: 'Expired artifacts are purged after retention.',
+      },
+    });
 
     await TestBed.configureTestingModule({
       imports: [DashboardPageComponent],
@@ -105,6 +164,21 @@ describe('DashboardPageComponent', () => {
             managedStorage: signal(summarySignal().managed_storage).asReadonly(),
             usage: signal(summarySignal().usage).asReadonly(),
             refresh: async () => summarySignal(),
+          },
+        },
+        {
+          provide: WorkspaceStorageModeService,
+          useValue: {
+            loading: signal(false).asReadonly(),
+            saving: signal(false).asReadonly(),
+            error: signal(null).asReadonly(),
+            availability: availabilitySignal.asReadonly(),
+            onboarding: onboardingSignal.asReadonly(),
+            customerManaged: signal(availabilitySignal().modes.customer_managed).asReadonly(),
+            platformManaged: signal(availabilitySignal().modes.platform_managed).asReadonly(),
+            defaultStorageMode: signal('customer_managed').asReadonly(),
+            refresh: async () => undefined,
+            setDefaultStorageMode: async () => undefined,
           },
         },
       ],

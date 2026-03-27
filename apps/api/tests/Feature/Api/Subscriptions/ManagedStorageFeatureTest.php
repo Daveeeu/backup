@@ -7,6 +7,7 @@ use App\Application\StorageTargets\Support\PlatformManagedStorageService;
 use App\Domain\Agents\Enums\AgentStatus;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Domain\Backups\Enums\BackupJobType;
+use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Domain\Subscriptions\Enums\PlanFeatureKey;
 use App\Domain\StorageTargets\Enums\StorageTargetProvider;
 use App\Domain\StorageTargets\Enums\StorageTargetSource;
@@ -92,6 +93,35 @@ class ManagedStorageFeatureTest extends TestCase
             ->assertJsonPath('data.document.current_version.version', '2026-03-managed-storage-v1');
     }
 
+    public function test_storage_mode_activation_endpoints_expose_eligibility_quota_and_legal_state(): void
+    {
+        [$user, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Operator);
+        $this->assignPlan($workspace, 'pro');
+
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/v1/workspaces/current/storage-mode-availability')
+            ->assertOk()
+            ->assertJsonPath('data.availability.default_storage_mode', StorageMode::CustomerManaged->value)
+            ->assertJsonPath('data.availability.modes.customer_managed.available', true)
+            ->assertJsonPath('data.availability.modes.customer_managed.ready', false)
+            ->assertJsonPath('data.availability.modes.platform_managed.available', true)
+            ->assertJsonPath('data.availability.modes.platform_managed.eligible', false)
+            ->assertJsonPath('data.availability.modes.platform_managed.blocked_reason', 'legal_acceptance_required')
+            ->assertJsonPath('data.availability.modes.platform_managed.quota_bytes', 250 * 1024 * 1024 * 1024);
+
+        $this->getJson('/api/v1/workspaces/current/managed-storage/onboarding-state')
+            ->assertOk()
+            ->assertJsonPath('data.onboarding.feature_enabled', true)
+            ->assertJsonPath('data.onboarding.available', true)
+            ->assertJsonPath('data.onboarding.configured', true)
+            ->assertJsonPath('data.onboarding.legal_accepted', false)
+            ->assertJsonPath('data.onboarding.ready', false)
+            ->assertJsonPath('data.onboarding.retention_limit_days', 30)
+            ->assertJsonPath('data.onboarding.requires_terms_acceptance', true)
+            ->assertJsonPath('data.onboarding.storage_notice.title', 'Backups stay on platform infrastructure');
+    }
+
     public function test_free_plan_cannot_accept_managed_storage_legal_documents(): void
     {
         [$user, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Admin);
@@ -159,6 +189,49 @@ class ManagedStorageFeatureTest extends TestCase
         $response
             ->assertJsonPath('data.summary.managed_storage.legal.accepted_document_count', 3)
             ->assertJsonPath('data.summary.managed_storage.terms.accepted', true);
+    }
+
+    public function test_operator_can_set_platform_managed_storage_as_workspace_default_after_readiness_checks(): void
+    {
+        [$user, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Operator);
+        $this->assignPlan($workspace, 'pro');
+        $this->acceptManagedStorageDocuments($workspace);
+        app(PlatformManagedStorageService::class)->ensureWorkspaceStorageTarget($workspace);
+
+        Sanctum::actingAs($user);
+
+        $this->putJson('/api/v1/workspaces/current/storage-mode-preference', [
+            'storage_mode' => StorageMode::PlatformManaged->value,
+        ])
+            ->assertOk()
+            ->assertJsonPath(
+                'data.current_workspace.workspace.settings.default_storage_mode',
+                StorageMode::PlatformManaged->value,
+            )
+            ->assertJsonPath('data.availability.default_storage_mode', StorageMode::PlatformManaged->value)
+            ->assertJsonPath('data.onboarding.legal_accepted', true)
+            ->assertJsonPath('data.onboarding.ready', true);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'workspace_id' => $workspace->getKey(),
+            'actor_id' => $user->getKey(),
+            'event' => 'workspace.storage_mode_preference_updated',
+        ]);
+    }
+
+    public function test_platform_managed_storage_cannot_be_set_as_default_before_legal_acceptance(): void
+    {
+        [$user, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Operator);
+        $this->assignPlan($workspace, 'pro');
+
+        Sanctum::actingAs($user);
+
+        $this->putJson('/api/v1/workspaces/current/storage-mode-preference', [
+            'storage_mode' => StorageMode::PlatformManaged->value,
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('meta.code', 'workspace_feature_consent_required')
+            ->assertJsonPath('meta.feature_key', PlanFeatureKey::ManagedStorageEnabled->value);
     }
 
     public function test_managed_storage_artifact_registration_enforces_workspace_quota(): void

@@ -3,8 +3,9 @@
 namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
-use App\Application\Subscriptions\Services\WorkspaceEntitlementService;
+use App\Application\StorageTargets\Services\WorkspaceStorageModeService;
 use App\Application\Subscriptions\Services\WorkspaceLimitEnforcer;
+use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Models\BackupPolicy;
 use App\Models\User;
 use App\Models\Workspace;
@@ -16,7 +17,7 @@ class UpsertBackupPolicyAction
     public function __construct(
         private readonly AuditLogService $auditLogService,
         private readonly WorkspaceLimitEnforcer $workspaceLimitEnforcer,
-        private readonly WorkspaceEntitlementService $entitlements,
+        private readonly WorkspaceStorageModeService $workspaceStorageModes,
     ) {}
 
     /**
@@ -37,10 +38,13 @@ class UpsertBackupPolicyAction
             $isCreating = ! $backupPolicy->exists;
             $willBeActive = (bool) ($attributes['is_active'] ?? true);
             $storageTarget = $workspace->storageTargets()->findOrFail((int) $attributes['storage_target_id']);
-
-            if ($storageTarget->isPlatformManaged()) {
-                $this->entitlements->ensureManagedStorageReady($workspace);
-            }
+            $storageMode = $this->workspaceStorageModes->validatePolicyStorageMode(
+                workspace: $workspace,
+                storageTarget: $storageTarget,
+                requestedMode: isset($attributes['storage_mode'])
+                    ? StorageMode::from((string) $attributes['storage_mode'])
+                    : null,
+            );
 
             $this->workspaceLimitEnforcer->ensureActiveBackupPolicySlotAvailable(
                 workspace: $workspace,
@@ -86,6 +90,7 @@ class UpsertBackupPolicyAction
                     'schedule_type' => $backupPolicy->schedule_type->value,
                     'is_active' => $backupPolicy->is_active,
                     'storage_source' => $storageTarget->source->value,
+                    'storage_mode' => $storageMode->value,
                 ],
                 request: $request,
             );
