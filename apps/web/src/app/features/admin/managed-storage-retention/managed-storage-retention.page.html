@@ -1,0 +1,205 @@
+<div class="admin-page">
+  <section class="hero-grid">
+    <app-ui-panel variant="strong" padding="lg">
+      <p class="eyebrow">Lifecycle monitor</p>
+      <h2>Watch expiring artifacts, queued purges and retry pressure before storage drift hits quota accounting.</h2>
+      <p class="hero-copy">
+        Retention and purge automation is only as safe as its observability. This page stays focused
+        on expiring artifacts, stuck purge items and the workspaces currently carrying deletion
+        pressure.
+      </p>
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Filters</p>
+          <h3>Retention and purge focus</h3>
+        </div>
+        <app-ui-button variant="secondary" (click)="clearFilters()">Reset</app-ui-button>
+      </div>
+
+      <div class="filter-grid">
+        <label class="filter-field">
+          <span>Plan code</span>
+          <input
+            class="glass-input"
+            [value]="filters().plan ?? ''"
+            placeholder="free / pro / enterprise"
+            (change)="updatePlan($any($event.target).value)"
+          />
+        </label>
+
+        <label class="filter-field">
+          <span>Retention state</span>
+          <select
+            class="glass-input"
+            [value]="filters().retention_status ?? ''"
+            (change)="updateRetention($any($event.target).value)"
+          >
+            <option value="">All</option>
+            <option value="healthy">Healthy</option>
+            <option value="expiring">Expiring</option>
+            <option value="expired">Expired</option>
+            <option value="purge_queued">Purge queued</option>
+            <option value="purge_failed">Purge failed</option>
+          </select>
+        </label>
+
+        <label class="filter-field span-2">
+          <span>Retention window (days)</span>
+          <input
+            class="glass-input"
+            type="number"
+            min="1"
+            max="90"
+            [value]="filters().window_days"
+            (change)="updateWindowDays($any($event.target).value)"
+          />
+        </label>
+      </div>
+    </app-ui-panel>
+  </section>
+
+  @if (loading() && !expiring() && !purge()) {
+    <section class="stack">
+      @for (item of [1, 2, 3]; track item) {
+        <app-ui-panel variant="soft" padding="lg">
+          <div class="skeleton-block">
+            <app-ui-skeleton width="8rem" />
+            <app-ui-skeleton width="18rem" height="2rem" />
+            <app-ui-skeleton width="100%" />
+            <app-ui-skeleton width="86%" />
+          </div>
+        </app-ui-panel>
+      }
+    </section>
+  } @else if (error() && !expiring() && !purge()) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block error">
+        <p>{{ error() }}</p>
+        <app-ui-button variant="secondary" (click)="reload()">Retry</app-ui-button>
+      </div>
+    </app-ui-panel>
+  } @else {
+    <section class="stats-grid">
+      <app-ui-panel padding="lg" class="stat-card">
+        <p class="eyebrow">Expiring artifacts</p>
+        <h3>{{ expiring()?.summary?.expiring_artifact_count ?? 0 }}</h3>
+        <p>Artifacts reaching or crossing retention expiry in the selected monitoring window.</p>
+      </app-ui-panel>
+      <app-ui-panel padding="lg" class="stat-card attention">
+        <p class="eyebrow">Queued purges</p>
+        <h3>{{ purge()?.summary?.queued_artifact_count ?? 0 }}</h3>
+        <p>Artifacts already queued for purge but still not fully reclaimed.</p>
+      </app-ui-panel>
+      <app-ui-panel padding="lg" class="stat-card danger">
+        <p class="eyebrow">Failed purges</p>
+        <h3>{{ purge()?.summary?.failed_artifact_count ?? 0 }}</h3>
+        <p>Artifacts currently waiting on retry because physical deletion failed previously.</p>
+      </app-ui-panel>
+    </section>
+
+    <section class="content-grid">
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Expiring artifacts</p>
+            <h3>Retention pressure queue</h3>
+          </div>
+        </div>
+
+        <div class="artifact-list">
+          @for (artifact of expiring()?.artifacts ?? []; track artifact.id) {
+            <article class="artifact-item">
+              <div>
+                <div class="table-title">{{ artifact.workspace?.name ?? 'Unknown workspace' }}</div>
+                <div class="table-subtitle">
+                  {{ artifact.name }} · {{ formatBytes(artifact.size_bytes) }}
+                </div>
+              </div>
+              <div class="artifact-meta">
+                <strong>{{ formatDate(artifact.retention_expires_at) }}</strong>
+                <span>{{ artifact.plan?.name ?? 'No plan' }}</span>
+              </div>
+            </article>
+          }
+        </div>
+      </app-ui-panel>
+
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Purge queue</p>
+            <h3>Deletion execution state</h3>
+          </div>
+        </div>
+
+        <div class="artifact-list">
+          @for (artifact of purge()?.artifacts ?? []; track artifact.id) {
+            <article class="artifact-item">
+              <div>
+                <div class="table-title">{{ artifact.workspace?.name ?? 'Unknown workspace' }}</div>
+                <div class="table-subtitle">
+                  {{ artifact.name }} · {{ artifact.purge.last_error || 'No current error' }}
+                </div>
+              </div>
+              <div class="artifact-meta align-end">
+                <app-ui-status-badge
+                  [label]="artifact.purge.status ?? 'unknown'"
+                  [tone]="artifact.purge.status === 'failed' ? 'danger' : 'warning'"
+                />
+                <span>{{ formatDate(artifact.purge.scheduled_at) }}</span>
+              </div>
+            </article>
+          }
+        </div>
+      </app-ui-panel>
+    </section>
+
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Workspace retention status</p>
+          <h3>Where lifecycle automation needs attention</h3>
+        </div>
+      </div>
+
+      <div class="workspace-table-wrap">
+        <table class="workspace-table">
+          <thead>
+            <tr>
+              <th>Workspace</th>
+              <th>Retention</th>
+              <th>Expiring</th>
+              <th>Purge queue</th>
+              <th>Deleted bytes</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of workspaces(); track row.workspace.id) {
+              <tr>
+                <td>
+                  <div class="table-title">{{ row.workspace.name }}</div>
+                  <div class="table-subtitle">{{ row.workspace.slug }}</div>
+                </td>
+                <td>
+                  <app-ui-status-badge
+                    [label]="row.managed_storage.retention_state.replaceAll('_', ' ')"
+                    [tone]="retentionTone(row.managed_storage.retention_state)"
+                  />
+                </td>
+                <td>{{ row.managed_storage.expiring_artifact_count + row.managed_storage.expired_artifact_count }}</td>
+                <td>
+                  {{ row.managed_storage.purge_queued_count }} queued /
+                  {{ row.managed_storage.purge_failed_count }} failed
+                </td>
+                <td>{{ formatBytes(row.managed_storage.deleted_bytes) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-ui-panel>
+  }
+</div>

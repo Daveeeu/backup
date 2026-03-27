@@ -1,0 +1,225 @@
+<div class="admin-page">
+  <section class="hero-grid">
+    <app-ui-panel variant="strong" padding="lg">
+      <p class="eyebrow">Compliance posture</p>
+      <h2>Track which workspaces accepted the current managed storage legal package and who did it.</h2>
+      <p class="hero-copy">
+        This view is tuned for compliance and audit review. It surfaces document coverage, recent
+        acceptance actions and the workspaces still blocked by missing managed storage consent.
+      </p>
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Filters</p>
+          <h3>Narrow the acceptance set</h3>
+        </div>
+        <app-ui-button variant="secondary" (click)="clearFilters()">Reset</app-ui-button>
+      </div>
+
+      <div class="filter-grid">
+        <label class="filter-field">
+          <span>Plan code</span>
+          <input
+            class="glass-input"
+            [value]="filters().plan ?? ''"
+            placeholder="free / pro / enterprise"
+            (change)="updatePlan($any($event.target).value)"
+          />
+        </label>
+
+        <label class="filter-field">
+          <span>Acceptance</span>
+          <select
+            class="glass-input"
+            [value]="filters().acceptance_status ?? ''"
+            (change)="updateAcceptance($any($event.target).value)"
+          >
+            <option value="">All</option>
+            <option value="accepted">Accepted</option>
+            <option value="pending">Pending</option>
+            <option value="missing">Missing</option>
+            <option value="not_required">Not required</option>
+          </select>
+        </label>
+
+        <label class="filter-field span-2">
+          <span>Audit window (days)</span>
+          <input
+            class="glass-input"
+            type="number"
+            min="1"
+            max="90"
+            [value]="filters().days"
+            (change)="updateDays($any($event.target).value)"
+          />
+        </label>
+      </div>
+    </app-ui-panel>
+  </section>
+
+  @if (loading() && !summary()) {
+    <section class="stack">
+      @for (item of [1, 2, 3]; track item) {
+        <app-ui-panel variant="soft" padding="lg">
+          <div class="skeleton-block">
+            <app-ui-skeleton width="8rem" />
+            <app-ui-skeleton width="18rem" height="2rem" />
+            <app-ui-skeleton width="100%" />
+            <app-ui-skeleton width="86%" />
+          </div>
+        </app-ui-panel>
+      }
+    </section>
+  } @else if (error() && !summary()) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block error">
+        <p>{{ error() }}</p>
+        <app-ui-button variant="secondary" (click)="reload()">Retry</app-ui-button>
+      </div>
+    </app-ui-panel>
+  } @else if (summary(); as summary) {
+    <section class="stats-grid">
+      <app-ui-panel padding="lg" class="stat-card">
+        <p class="eyebrow">Accepted workspaces</p>
+        <h3>{{ summary.totals.accepted_workspaces }}</h3>
+        <p>Workspaces that accepted every current managed storage document version.</p>
+      </app-ui-panel>
+      <app-ui-panel padding="lg" class="stat-card attention">
+        <p class="eyebrow">Missing acceptances</p>
+        <h3>{{ summary.totals.missing_workspaces + summary.totals.pending_workspaces }}</h3>
+        <p>Workspaces still blocked by missing or partial legal consent coverage.</p>
+      </app-ui-panel>
+      <app-ui-panel padding="lg" class="stat-card">
+        <p class="eyebrow">Audit window</p>
+        <h3>{{ audit()?.total_events ?? 0 }}</h3>
+        <p>Managed storage legal and lifecycle audit events in the selected review window.</p>
+      </app-ui-panel>
+    </section>
+
+    <section class="content-grid">
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Document coverage</p>
+            <h3>Current required package</h3>
+          </div>
+        </div>
+
+        <div class="document-grid">
+          @for (document of summary.documents; track document.code) {
+            <article class="document-card">
+              <div>
+                <p class="eyebrow">{{ document.code.replaceAll('_', ' ') }}</p>
+                <h4>{{ document.title }}</h4>
+              </div>
+              <div class="card-metrics">
+                <div>
+                  <span>Version</span>
+                  <strong>{{ document.version }}</strong>
+                </div>
+                <div>
+                  <span>Accepted</span>
+                  <strong>{{ document.accepted_workspace_count }}</strong>
+                </div>
+                <div>
+                  <span>Pending</span>
+                  <strong>{{ document.pending_workspace_count }}</strong>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      </app-ui-panel>
+
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Recent acceptance trail</p>
+            <h3>Workspace-scoped legal confirmations</h3>
+          </div>
+        </div>
+
+        <div class="timeline">
+          @for (item of summary.recent_acceptances ?? []; track $index) {
+            <article class="timeline-item">
+              <div class="timeline-dot"></div>
+              <div>
+                <div class="table-title">
+                  {{ item.workspace.name ?? 'Unknown workspace' }} accepted {{ item.document_title }}
+                </div>
+                <div class="table-subtitle">
+                  {{ item.document_code }} · {{ item.document_version }} ·
+                  {{ formatDate(item.accepted_at) }}
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+      </app-ui-panel>
+    </section>
+
+    <section class="content-grid secondary">
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Workspace status</p>
+            <h3>Acceptance by workspace</h3>
+          </div>
+        </div>
+
+        <div class="workspace-table-wrap">
+          <table class="workspace-table">
+            <thead>
+              <tr>
+                <th>Workspace</th>
+                <th>Plan</th>
+                <th>Status</th>
+                <th>Missing docs</th>
+                <th>Last accepted</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of workspaces(); track row.workspace.id) {
+                <tr>
+                  <td>
+                    <div class="table-title">{{ row.workspace.name }}</div>
+                    <div class="table-subtitle">{{ row.workspace.slug }}</div>
+                  </td>
+                  <td>{{ row.plan.name }}</td>
+                  <td>
+                    <app-ui-status-badge
+                      [label]="row.legal.status.replaceAll('_', ' ')"
+                      [tone]="legalTone(row.legal.status)"
+                    />
+                  </td>
+                  <td class="mono">{{ row.legal.missing_document_codes.join(', ') || 'None' }}</td>
+                  <td>{{ formatDate(row.legal.last_accepted_at) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </app-ui-panel>
+
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Audit breakdown</p>
+            <h3>Managed storage events</h3>
+          </div>
+        </div>
+
+        <div class="event-list">
+          @for (event of audit()?.event_breakdown ?? []; track event.event) {
+            <article class="event-item">
+              <div class="table-title">{{ event.event }}</div>
+              <strong>{{ event.count }}</strong>
+            </article>
+          }
+        </div>
+      </app-ui-panel>
+    </section>
+  }
+</div>

@@ -96,6 +96,9 @@ export class AppShellComponent {
   ];
 
   protected readonly user = this.auth.user;
+  protected readonly internalConsoleAvailable = computed(() =>
+    this.auth.hasPlatformScope('managed_storage.read'),
+  );
   protected readonly currentWorkspace = this.auth.currentWorkspace;
   protected readonly memberships = computed(() =>
     this.auth.memberships().filter((membership) => membership.workspace !== undefined),
@@ -125,6 +128,10 @@ export class AppShellComponent {
 
   protected toggleUserMenu(): void {
     this.userMenuOpen.update((open) => !open);
+  }
+
+  protected closeUserMenu(): void {
+    this.userMenuOpen.set(false);
   }
 
   protected async onWorkspaceChange(workspaceId: string): Promise<void> {

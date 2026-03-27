@@ -1,0 +1,263 @@
+<div class="admin-page">
+  <section class="hero-grid">
+    <app-ui-panel variant="strong" padding="lg">
+      <p class="eyebrow">Managed storage ops cockpit</p>
+      <h2>See which workspaces are activated, close to quota, or drifting toward retention risk.</h2>
+      <p class="hero-copy">
+        This view stays internal-only and focuses on platform-managed storage readiness, active
+        usage pressure and the workspaces that need operator attention before lifecycle automation
+        turns into incidents.
+      </p>
+
+      @if (overview(); as overview) {
+        <div class="hero-kpis">
+          <div class="hero-kpi">
+            <span>Monitored workspaces</span>
+            <strong>{{ overview.stats.monitored_workspaces }}</strong>
+          </div>
+          <div class="hero-kpi">
+            <span>Quota attention</span>
+            <strong>{{ overview.stats.quota_warning_workspaces }}</strong>
+          </div>
+          <div class="hero-kpi">
+            <span>Retention attention</span>
+            <strong>{{ overview.stats.retention_attention_workspaces }}</strong>
+          </div>
+        </div>
+      }
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Filters</p>
+          <h3>Slice the internal fleet</h3>
+        </div>
+        <app-ui-button variant="secondary" (click)="clearFilters()">Reset</app-ui-button>
+      </div>
+
+      <div class="filter-grid">
+        <label class="filter-field">
+          <span>Plan code</span>
+          <input
+            class="glass-input"
+            [value]="filters().plan ?? ''"
+            placeholder="free / pro / enterprise"
+            (change)="updatePlan($any($event.target).value)"
+          />
+        </label>
+
+        <label class="filter-field">
+          <span>Acceptance</span>
+          <select
+            class="glass-input"
+            [value]="filters().acceptance_status ?? ''"
+            (change)="updateAcceptance($any($event.target).value)"
+          >
+            <option value="">All</option>
+            <option value="accepted">Accepted</option>
+            <option value="pending">Pending</option>
+            <option value="missing">Missing</option>
+            <option value="not_required">Not required</option>
+          </select>
+        </label>
+
+        <label class="filter-field">
+          <span>Usage</span>
+          <select
+            class="glass-input"
+            [value]="filters().usage_state ?? ''"
+            (change)="updateUsage($any($event.target).value)"
+          >
+            <option value="">All</option>
+            <option value="healthy">Healthy</option>
+            <option value="warning">Warning</option>
+            <option value="exhausted">Exhausted</option>
+            <option value="empty">Empty</option>
+          </select>
+        </label>
+
+        <label class="filter-field">
+          <span>Retention</span>
+          <select
+            class="glass-input"
+            [value]="filters().retention_status ?? ''"
+            (change)="updateRetention($any($event.target).value)"
+          >
+            <option value="">All</option>
+            <option value="healthy">Healthy</option>
+            <option value="expiring">Expiring</option>
+            <option value="expired">Expired</option>
+            <option value="purge_queued">Queued</option>
+            <option value="purge_failed">Failed</option>
+          </select>
+        </label>
+      </div>
+    </app-ui-panel>
+  </section>
+
+  @if (loading() && !overview()) {
+    <section class="stack">
+      @for (item of [1, 2, 3]; track item) {
+        <app-ui-panel variant="soft" padding="lg">
+          <div class="skeleton-block">
+            <app-ui-skeleton width="8rem" />
+            <app-ui-skeleton width="18rem" height="2rem" />
+            <app-ui-skeleton width="100%" />
+            <app-ui-skeleton width="86%" />
+          </div>
+        </app-ui-panel>
+      }
+    </section>
+  } @else if (error() && !overview()) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block error">
+        <p>{{ error() }}</p>
+        <app-ui-button variant="secondary" (click)="reload()">Retry</app-ui-button>
+      </div>
+    </app-ui-panel>
+  } @else if (overview(); as overview) {
+    <section class="stats-grid">
+      <app-ui-panel padding="lg" class="stat-card">
+        <p class="eyebrow">Used capacity</p>
+        <h3>{{ formatBytes(overview.stats.total_used_bytes) }}</h3>
+        <p>Committed bytes currently sitting on platform-managed infrastructure.</p>
+      </app-ui-panel>
+
+      <app-ui-panel padding="lg" class="stat-card">
+        <p class="eyebrow">Reserved capacity</p>
+        <h3>{{ formatBytes(overview.stats.total_reserved_bytes) }}</h3>
+        <p>Queued or running jobs already claiming future platform-managed storage capacity.</p>
+      </app-ui-panel>
+
+      <app-ui-panel padding="lg" class="stat-card">
+        <p class="eyebrow">Deleted footprint</p>
+        <h3>{{ formatBytes(overview.stats.total_deleted_bytes) }}</h3>
+        <p>Historical deleted bytes retained for auditability and future usage-based billing.</p>
+      </app-ui-panel>
+
+      <app-ui-panel padding="lg" class="stat-card">
+        <p class="eyebrow">Artifact count</p>
+        <h3>{{ overview.stats.total_artifact_count }}</h3>
+        <p>Active platform-managed artifacts currently represented in the storage ledger.</p>
+      </app-ui-panel>
+    </section>
+
+    <section class="content-grid">
+      <app-ui-panel variant="soft" padding="lg" class="workspace-panel">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Workspace monitor</p>
+            <h3>Managed storage workspaces</h3>
+          </div>
+          <a routerLink="/admin/managed-storage/compliance" class="inline-link">Compliance drilldown</a>
+        </div>
+
+        <div class="workspace-table-wrap">
+          <table class="workspace-table">
+            <thead>
+              <tr>
+                <th>Workspace</th>
+                <th>Plan</th>
+                <th>Activation</th>
+                <th>Legal</th>
+                <th>Quota</th>
+                <th>Retention</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of overview.workspaces; track row.workspace.id) {
+                <tr>
+                  <td>
+                    <div class="table-title">{{ row.workspace.name }}</div>
+                    <div class="table-subtitle">{{ row.workspace.slug }}</div>
+                  </td>
+                  <td>
+                    <div class="table-title">{{ row.plan.name }}</div>
+                    <div class="table-subtitle">{{ row.plan.code }}</div>
+                  </td>
+                  <td>
+                    <app-ui-status-badge
+                      [label]="activationLabel(row.activation_state)"
+                      [tone]="activationTone(row.activation_state)"
+                    />
+                  </td>
+                  <td>
+                    <div class="table-title">{{ row.legal.accepted_document_count }}/{{ row.legal.required_document_count }}</div>
+                    <div class="table-subtitle">
+                      {{ row.legal.missing_document_codes.length }} missing versions
+                    </div>
+                  </td>
+                  <td>
+                    <div class="table-title">
+                      {{ formatBytes(row.managed_storage.consumed_bytes) }}
+                    </div>
+                    <div class="table-subtitle">
+                      {{ row.managed_storage.usage_percentage ?? 0 }}% of quota
+                    </div>
+                  </td>
+                  <td>
+                    <app-ui-status-badge
+                      [label]="row.managed_storage.retention_state.replaceAll('_', ' ')"
+                      [tone]="retentionTone(row.managed_storage.retention_state)"
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </app-ui-panel>
+
+      <div class="side-stack">
+        <app-ui-panel variant="soft" padding="lg">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Usage leaderboard</p>
+              <h3>Highest committed workspaces</h3>
+            </div>
+          </div>
+
+          <div class="leaderboard">
+            @for (row of usageLeaders(); track row.workspace.id) {
+              <article class="leader-item">
+                <div>
+                  <div class="table-title">{{ row.workspace.name }}</div>
+                  <div class="table-subtitle">
+                    {{ formatBytes(row.managed_storage.consumed_bytes) }} committed
+                  </div>
+                </div>
+                <app-ui-status-badge
+                  [label]="row.managed_storage.usage_state"
+                  [tone]="usageTone(row.managed_storage.usage_state)"
+                  size="sm"
+                />
+              </article>
+            }
+          </div>
+        </app-ui-panel>
+
+        <app-ui-panel variant="soft" padding="lg">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">Plan mix</p>
+              <h3>Eligible fleet distribution</h3>
+            </div>
+          </div>
+
+          <div class="plan-list">
+            @for (plan of overview.plan_breakdown; track plan.plan_code) {
+              <article class="plan-item">
+                <div>
+                  <div class="table-title">{{ plan.plan_name }}</div>
+                  <div class="table-subtitle">{{ plan.workspace_count }} workspaces monitored</div>
+                </div>
+                <strong>{{ formatBytes(plan.used_bytes) }}</strong>
+              </article>
+            }
+          </div>
+        </app-ui-panel>
+      </div>
+    </section>
+  }
+</div>

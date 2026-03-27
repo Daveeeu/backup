@@ -8,12 +8,21 @@ import {
   AuthSessionState,
   AuthenticatedAccount,
   LoginPayload,
+  PlatformAccess,
+  PlatformScope,
   RegisterPayload,
   WorkspaceContext,
   WorkspaceMembership,
 } from './auth.models';
 
 const storageKey = 'backup-platform.auth-token';
+
+const emptyPlatformAccess: PlatformAccess = {
+  internal: false,
+  role: null,
+  role_label: null,
+  scopes: [],
+};
 
 @Injectable({
   providedIn: 'root',
@@ -42,9 +51,23 @@ export class AuthSessionService {
   readonly token = computed(() => this.state().token);
   readonly account = computed(() => this.state().account);
   readonly user = computed(() => this.state().account?.user ?? null);
+  readonly platformAccess = computed<PlatformAccess>(
+    () => this.state().account?.user.platform_access ?? emptyPlatformAccess,
+  );
+  readonly platformRole = computed(() => this.state().account?.user.platform_role ?? null);
   readonly currentWorkspace = computed(() => this.state().account?.current_workspace ?? null);
   readonly memberships = computed(() => this.state().account?.memberships ?? []);
   readonly workspaceSwitching = computed(() => this.state().workspaceSwitching);
+
+  hasPlatformScope(scope: PlatformScope): boolean {
+    const scopes = this.platformAccess().scopes;
+
+    return scopes.includes('internal_admin') || scopes.includes(scope);
+  }
+
+  hasAnyPlatformScope(scopes: PlatformScope[]): boolean {
+    return scopes.some((scope) => this.hasPlatformScope(scope));
+  }
 
   initialize(): Promise<void> {
     if (this.initializePromise) {

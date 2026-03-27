@@ -18,6 +18,13 @@ class UserResource extends JsonResource
             'email' => $this->email,
             'email_verified_at' => $this->email_verified_at?->toIso8601String(),
             'two_factor_enabled' => $this->hasTwoFactorEnabled(),
+            'platform_role' => $this->platform_role?->value,
+            'platform_access' => [
+                'internal' => $this->hasPlatformAccess(),
+                'role' => $this->platform_role?->value,
+                'role_label' => $this->platform_role?->label(),
+                'scopes' => $this->platformScopes(),
+            ],
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

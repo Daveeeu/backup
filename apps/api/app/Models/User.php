@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Domain\Platform\Enums\PlatformAccessScope;
+use App\Domain\Platform\Enums\PlatformRole;
 use App\Domain\Workspaces\Enums\WorkspaceRole;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -30,6 +32,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'current_workspace_id',
         'last_login_at',
         'last_login_ip',
+        'platform_role',
     ];
 
     /**
@@ -55,6 +58,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
             'password' => 'hashed',
+            'platform_role' => PlatformRole::class,
             'two_factor_confirmed_at' => 'datetime',
             'two_factor_recovery_codes' => 'array',
         ];
@@ -125,5 +129,37 @@ class User extends Authenticatable implements MustVerifyEmail
     public function hasTwoFactorEnabled(): bool
     {
         return $this->two_factor_confirmed_at !== null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function platformScopes(): array
+    {
+        return $this->platform_role?->scopes() ?? [];
+    }
+
+    public function hasPlatformAccess(): bool
+    {
+        return $this->platform_role !== null;
+    }
+
+    public function hasPlatformScope(string|PlatformAccessScope $scope): bool
+    {
+        return $this->platform_role?->hasScope($scope) ?? false;
+    }
+
+    /**
+     * @param  iterable<int, string|PlatformAccessScope>  $scopes
+     */
+    public function hasAnyPlatformScope(iterable $scopes): bool
+    {
+        foreach ($scopes as $scope) {
+            if ($this->hasPlatformScope($scope)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

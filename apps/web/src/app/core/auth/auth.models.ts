@@ -1,4 +1,17 @@
 export type WorkspaceRole = 'owner' | 'admin' | 'operator' | 'viewer';
+export type PlatformRole = 'platform_admin' | 'platform_ops' | 'platform_compliance';
+export type PlatformScope =
+  | 'internal_admin'
+  | 'managed_storage.read'
+  | 'managed_storage.ops'
+  | 'managed_storage.compliance';
+
+export interface PlatformAccess {
+  internal: boolean;
+  role: PlatformRole | null;
+  role_label: string | null;
+  scopes: PlatformScope[];
+}
 
 export interface WorkspaceSubscription {
   id?: string;
@@ -41,6 +54,8 @@ export interface AuthUser {
   email: string;
   email_verified_at: string | null;
   two_factor_enabled: boolean;
+  platform_role: PlatformRole | null;
+  platform_access: PlatformAccess;
   created_at: string;
   updated_at: string;
 }

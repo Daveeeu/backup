@@ -1,0 +1,126 @@
+<div class="admin-shell">
+  <div class="glow glow-left"></div>
+  <div class="glow glow-right"></div>
+
+  @if (sidebarOpen()) {
+    <button
+      type="button"
+      class="mobile-backdrop"
+      aria-label="Close navigation"
+      (click)="closeSidebar()"
+    ></button>
+  }
+
+  <aside class="sidebar" [class.open]="sidebarOpen()">
+    <div class="sidebar-header">
+      <app-ui-logo eyebrow="Internal Console" />
+
+      <button
+        type="button"
+        class="icon-button desktop-hidden"
+        aria-label="Close sidebar"
+        (click)="closeSidebar()"
+      >
+        ×
+      </button>
+    </div>
+
+    <nav class="sidebar-nav">
+      <p class="sidebar-label">Managed storage</p>
+
+      @for (link of visibleNavLinks(); track link.route) {
+        <a
+          class="nav-link"
+          [routerLink]="link.route"
+          routerLinkActive="active"
+          (click)="closeSidebar()"
+        >
+          <span class="nav-copy">
+            <span class="nav-title">{{ link.label }}</span>
+            <span class="nav-summary">{{ link.summary }}</span>
+          </span>
+          <span class="nav-badge">{{ link.badge }}</span>
+        </a>
+      }
+    </nav>
+
+    <app-ui-panel variant="soft" padding="sm">
+      <p class="sidebar-label">Access posture</p>
+      <div class="scope-stack">
+        <div class="scope-row">
+          <span class="scope-label">Role</span>
+          <strong>{{ platformAccess().role_label ?? 'Internal operator' }}</strong>
+        </div>
+        <div class="scope-row">
+          <span class="scope-label">Scopes</span>
+          <span>{{ platformAccess().scopes.length }}</span>
+        </div>
+      </div>
+    </app-ui-panel>
+
+    <app-ui-panel variant="strong" padding="sm">
+      <p class="sidebar-label">Isolation</p>
+      <h3 class="sidebar-metric">Platform-wide</h3>
+      <p class="module-summary">
+        This console is separated from customer workspace navigation and only renders internal
+        managed storage telemetry.
+      </p>
+    </app-ui-panel>
+  </aside>
+
+  <div class="shell-main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button
+          type="button"
+          class="icon-button desktop-hidden"
+          aria-label="Open sidebar"
+          (click)="toggleSidebar()"
+        >
+          ☰
+        </button>
+
+        <div>
+          <p class="eyebrow">Internal operations</p>
+          <h1>Monitor platform-managed storage adoption, legal posture and purge risk.</h1>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <a class="back-link" routerLink="/app/dashboard">Customer console</a>
+
+        <div class="user-menu" [class.open]="userMenuOpen()">
+          <button
+            type="button"
+            class="user-trigger"
+            aria-label="Open user menu"
+            (click)="toggleUserMenu()"
+          >
+            <span class="user-avatar">{{ userInitials() }}</span>
+            <span class="user-meta">
+              <span class="user-name">{{ user()?.name }}</span>
+              <span class="user-email">{{ platformAccess().role_label ?? user()?.email }}</span>
+            </span>
+          </button>
+
+          @if (userMenuOpen()) {
+            <div class="menu-popover">
+              <div class="menu-copy">
+                <p class="menu-title">{{ user()?.name }}</p>
+                <p class="menu-subtitle">{{ platformAccess().role_label ?? 'Internal operator' }}</p>
+              </div>
+
+              <app-ui-button variant="ghost" [fullWidth]="true" (click)="logout()">
+                Sign out
+              </app-ui-button>
+            </div>
+          }
+        </div>
+      </div>
+    </header>
+
+    <main class="shell-content">
+      <router-outlet />
+    </main>
+  </div>
+</div>

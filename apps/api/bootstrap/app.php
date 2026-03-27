@@ -4,6 +4,7 @@ use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
 use App\Application\Subscriptions\Exceptions\WorkspaceFeatureConsentRequiredException;
 use App\Application\Subscriptions\Exceptions\WorkspaceFeatureUnavailableException;
 use App\Http\Middleware\AddSecurityHeaders;
+use App\Http\Middleware\EnsurePlatformScope;
 use App\Support\Http\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -24,6 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->append(AddSecurityHeaders::class);
+        $middleware->alias([
+            'platform.scope' => EnsurePlatformScope::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->dontFlash([

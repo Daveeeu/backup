@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\CurrentWorkspaceController;
 use App\Http\Controllers\Api\V1\DatabaseConnections\DatabaseConnectionController;
 use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\Internal\ManagedStorageMonitoringController;
 use App\Http\Controllers\Api\V1\Legal\WorkspaceLegalAcceptanceController;
 use App\Http\Controllers\Api\V1\Legal\WorkspaceLegalDocumentController;
 use App\Http\Controllers\Api\V1\MetaController;
@@ -103,4 +104,16 @@ Route::prefix('v1')->group(function () {
         Route::get('/workspaces/current/database-connections', [DatabaseConnectionController::class, 'index']);
         Route::get('/workspaces/current/database-connections/{databaseConnectionId}', [DatabaseConnectionController::class, 'show']);
     });
+
+    Route::prefix('internal')
+        ->middleware(['auth:sanctum', 'platform.scope:managed_storage.read', 'throttle:workspace-read'])
+        ->group(function () {
+            Route::get('/managed-storage/overview', [ManagedStorageMonitoringController::class, 'overview']);
+            Route::get('/managed-storage/workspaces', [ManagedStorageMonitoringController::class, 'workspaces']);
+            Route::get('/managed-storage/usage-leaderboard', [ManagedStorageMonitoringController::class, 'usageLeaderboard']);
+            Route::get('/managed-storage/acceptance-summary', [ManagedStorageMonitoringController::class, 'acceptanceSummary']);
+            Route::get('/managed-storage/expiring-artifacts', [ManagedStorageMonitoringController::class, 'expiringArtifacts']);
+            Route::get('/managed-storage/purge-queue', [ManagedStorageMonitoringController::class, 'purgeQueue']);
+            Route::get('/managed-storage/audit-summary', [ManagedStorageMonitoringController::class, 'auditSummary']);
+        });
 });

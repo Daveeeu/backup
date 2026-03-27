@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authChildGuard, authGuard } from './core/auth/auth.guard';
 import { guestGuard } from './core/auth/guest.guard';
+import { platformAccessGuard, platformScopeChildGuard } from './core/auth/platform-access.guard';
 
 export const routes: Routes = [
   {
@@ -23,6 +24,14 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./core/layout/app-shell.component').then((module) => module.AppShellComponent),
     loadChildren: () => import('./features/app/app.routes').then((module) => module.APP_ROUTES),
+  },
+  {
+    path: 'admin',
+    canMatch: [authGuard, platformAccessGuard],
+    canActivateChild: [authChildGuard, platformScopeChildGuard],
+    loadComponent: () =>
+      import('./core/layout/admin-shell.component').then((module) => module.AdminShellComponent),
+    loadChildren: () => import('./features/admin/admin.routes').then((module) => module.ADMIN_ROUTES),
   },
   {
     path: '404',

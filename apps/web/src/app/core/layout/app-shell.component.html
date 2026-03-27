@@ -132,6 +132,12 @@
                 </p>
               </div>
 
+              @if (internalConsoleAvailable()) {
+                <a class="menu-link" routerLink="/admin/managed-storage/overview" (click)="closeUserMenu()">
+                  Open internal console
+                </a>
+              }
+
               <app-ui-button variant="ghost" [fullWidth]="true" (click)="logout()">
                 Sign out
               </app-ui-button>

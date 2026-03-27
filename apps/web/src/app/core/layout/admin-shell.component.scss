@@ -1,0 +1,349 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+}
+
+.admin-shell {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
+  min-height: 100dvh;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+.glow {
+  position: fixed;
+  width: 32rem;
+  height: 32rem;
+  border-radius: 50%;
+  filter: blur(88px);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.glow-left {
+  top: -11rem;
+  left: -8rem;
+  background: rgba(251, 191, 36, 0.16);
+}
+
+.glow-right {
+  right: -12rem;
+  bottom: -10rem;
+  background: rgba(125, 211, 252, 0.15);
+}
+
+.sidebar,
+.topbar,
+.shell-content {
+  position: relative;
+  z-index: 1;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.3rem;
+  border-radius: 1.65rem;
+  border: 1px solid var(--surface-border);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02)),
+    rgba(10, 14, 24, 0.78);
+  backdrop-filter: var(--blur-panel);
+  -webkit-backdrop-filter: var(--blur-panel);
+  box-shadow: var(--shadow-soft);
+  animation: rise-in 300ms ease both;
+}
+
+.sidebar-header,
+.topbar,
+.topbar-left,
+.topbar-right,
+.scope-row {
+  display: flex;
+}
+
+.sidebar-header,
+.topbar,
+.topbar-right,
+.scope-row {
+  align-items: center;
+}
+
+.sidebar-header,
+.topbar,
+.scope-row {
+  justify-content: space-between;
+}
+
+.sidebar-nav,
+.shell-main,
+.nav-copy,
+.user-meta,
+.scope-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-nav,
+.shell-main,
+.scope-stack {
+  gap: 0.9rem;
+}
+
+.sidebar-label,
+.eyebrow {
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: 0.74rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.nav-link,
+.back-link {
+  transition:
+    transform var(--transition-fast),
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1rem 1rem 1.05rem;
+  border-radius: 1.1rem;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.nav-link:hover,
+.nav-link.active {
+  transform: translateY(-2px);
+  border-color: rgba(251, 191, 36, 0.24);
+  background: rgba(251, 191, 36, 0.08);
+  box-shadow: 0 16px 36px rgba(3, 10, 22, 0.18);
+}
+
+.nav-copy,
+.user-meta {
+  gap: 0.2rem;
+}
+
+.nav-title,
+.sidebar-metric,
+.menu-title,
+.user-name {
+  margin: 0;
+  font-weight: 700;
+}
+
+.nav-summary,
+.module-summary,
+.user-email,
+.menu-subtitle,
+.scope-label {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.nav-badge,
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+}
+
+.nav-badge {
+  padding: 0.4rem 0.68rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+}
+
+.sidebar-metric {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 1.45rem;
+}
+
+.shell-main {
+  min-width: 0;
+  animation: rise-in 360ms ease both;
+}
+
+.topbar {
+  gap: 1.25rem;
+  padding: 1.25rem 1.35rem;
+  border-radius: 1.5rem;
+  border: 1px solid var(--surface-border);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02)),
+    rgba(8, 14, 28, 0.68);
+  backdrop-filter: var(--blur-panel);
+  -webkit-backdrop-filter: var(--blur-panel);
+  box-shadow: var(--shadow-soft);
+  position: sticky;
+  top: 1.5rem;
+}
+
+.topbar-left {
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.topbar-left h1 {
+  margin: 0.2rem 0 0;
+  max-width: 20ch;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(1.7rem, 2.4vw, 2.9rem);
+  line-height: 0.98;
+}
+
+.topbar-right {
+  gap: 0.85rem;
+}
+
+.back-link {
+  min-height: 3rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+}
+
+.back-link:hover {
+  transform: translateY(-1px);
+  border-color: rgba(125, 211, 252, 0.24);
+  background: rgba(125, 211, 252, 0.08);
+}
+
+.user-menu {
+  position: relative;
+}
+
+.user-trigger,
+.icon-button {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+}
+
+.user-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 3rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 1rem;
+  cursor: pointer;
+}
+
+.user-avatar,
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.user-avatar {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.9rem;
+  background: rgba(251, 191, 36, 0.16);
+  font-weight: 700;
+}
+
+.menu-popover {
+  position: absolute;
+  top: calc(100% + 0.65rem);
+  right: 0;
+  min-width: 15rem;
+  padding: 0.95rem;
+  border-radius: 1.15rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(9, 15, 30, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 22px 56px rgba(3, 9, 18, 0.42);
+}
+
+.menu-copy {
+  margin-bottom: 0.85rem;
+}
+
+.icon-button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.95rem;
+  cursor: pointer;
+}
+
+.desktop-hidden,
+.mobile-backdrop {
+  display: none;
+}
+
+.shell-content {
+  min-width: 0;
+}
+
+@media (max-width: 1080px) {
+  .admin-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: fixed;
+    inset: 1rem auto 1rem 1rem;
+    width: min(22rem, calc(100vw - 2rem));
+    transform: translateX(-120%);
+    transition: transform var(--transition-fast);
+    z-index: 20;
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .topbar {
+    top: 0;
+  }
+
+  .desktop-hidden {
+    display: inline-flex;
+  }
+
+  .mobile-backdrop {
+    position: fixed;
+    inset: 0;
+    display: block;
+    z-index: 10;
+    border: 0;
+    background: rgba(4, 8, 16, 0.5);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
+@media (max-width: 720px) {
+  .admin-shell {
+    padding: 1rem;
+  }
+
+  .topbar,
+  .topbar-right {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .topbar-left h1 {
+    max-width: none;
+  }
+}

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Domain\Platform\Enums\PlatformRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -40,6 +41,27 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
+        ]);
+    }
+
+    public function platformAdmin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'platform_role' => PlatformRole::Admin,
+        ]);
+    }
+
+    public function platformOps(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'platform_role' => PlatformRole::Ops,
+        ]);
+    }
+
+    public function platformCompliance(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'platform_role' => PlatformRole::Compliance,
         ]);
     }
 }
