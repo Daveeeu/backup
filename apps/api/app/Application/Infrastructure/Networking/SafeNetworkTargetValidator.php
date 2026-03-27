@@ -11,8 +11,11 @@ class SafeNetworkTargetValidator
         private readonly NetworkAddressResolver $resolver,
     ) {}
 
-    public function validateHost(string $host, string $targetType = 'resource_connection_test'): void
-    {
+    public function validateHost(
+        string $host,
+        ?int $port = null,
+        string $targetType = 'resource_connection_test',
+    ): ValidatedNetworkTarget {
         $normalizedHost = $this->normalizeHost($host);
 
         if ($normalizedHost === '') {
@@ -61,11 +64,11 @@ class SafeNetworkTargetValidator
             );
         }
 
-        if ($hostAllowlisted || $allowlistedIps !== []) {
-            return;
-        }
-
         foreach ($resolvedIps as $ip) {
+            if ($hostAllowlisted || $this->matchesAllowedCidr($ip)) {
+                continue;
+            }
+
             if (! $this->isPublicAddress($ip)) {
                 $this->block(
                     reason: 'resolved_private_or_reserved_ip',
@@ -76,14 +79,24 @@ class SafeNetworkTargetValidator
                 );
             }
         }
+
+        $validatedIp = $allowlistedIps[0] ?? $resolvedIps[0];
+
+        return new ValidatedNetworkTarget(
+            originalHost: $normalizedHost,
+            validatedIp: $validatedIp,
+            port: $port,
+            tlsServerName: filter_var($normalizedHost, FILTER_VALIDATE_IP) === false ? $normalizedHost : null,
+            resolvedIps: $resolvedIps,
+        );
     }
 
-    public function validateUrl(?string $url, string $targetType = 'resource_connection_test'): void
+    public function validateUrl(?string $url, string $targetType = 'resource_connection_test'): ?ValidatedNetworkTarget
     {
         $normalizedUrl = is_string($url) ? trim($url) : '';
 
         if ($normalizedUrl === '') {
-            return;
+            return null;
         }
 
         $parsed = parse_url($normalizedUrl);
@@ -110,7 +123,26 @@ class SafeNetworkTargetValidator
             );
         }
 
-        $this->validateHost($parsed['host'], $targetType);
+        $scheme = isset($parsed['scheme']) && is_string($parsed['scheme'])
+            ? strtolower($parsed['scheme'])
+            : null;
+        $port = isset($parsed['port']) && is_int($parsed['port'])
+            ? $parsed['port']
+            : $this->defaultPortForScheme($scheme);
+        $validatedTarget = $this->validateHost(
+            $parsed['host'],
+            $port,
+            $targetType,
+        );
+
+        return new ValidatedNetworkTarget(
+            originalHost: $validatedTarget->originalHost,
+            validatedIp: $validatedTarget->validatedIp,
+            port: $port,
+            scheme: $scheme,
+            tlsServerName: $validatedTarget->tlsServerName,
+            resolvedIps: $validatedTarget->resolvedIps,
+        );
     }
 
     private function normalizeHost(string $host): string
@@ -220,6 +252,15 @@ class SafeNetworkTargetValidator
         $mask = (~((1 << (8 - $remainingBits)) - 1)) & 0xFF;
 
         return (ord($ipBinary[$fullBytes]) & $mask) === (ord($subnetBinary[$fullBytes]) & $mask);
+    }
+
+    private function defaultPortForScheme(?string $scheme): ?int
+    {
+        return match ($scheme) {
+            'http' => 80,
+            'https' => 443,
+            default => null,
+        };
     }
 
     /**

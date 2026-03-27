@@ -17,14 +17,14 @@ class SafeNetworkTargetValidatorTest extends TestCase
         ]));
 
         try {
-            $validator->validateHost('localhost', 'database_connection_test');
+            $validator->validateHost('localhost', null, 'database_connection_test');
             $this->fail('Expected localhost to be blocked.');
         } catch (UnsafeNetworkTargetException $exception) {
             $this->assertSame('blocked_hostname', $exception->reason());
         }
 
         try {
-            $validator->validateHost('db.internal', 'database_connection_test');
+            $validator->validateHost('db.internal', null, 'database_connection_test');
             $this->fail('Expected .internal host to be blocked.');
         } catch (UnsafeNetworkTargetException $exception) {
             $this->assertSame('blocked_hostname', $exception->reason());
@@ -39,7 +39,7 @@ class SafeNetworkTargetValidatorTest extends TestCase
         ]));
 
         try {
-            $validator->validateHost('db.example.com', 'database_connection_test');
+            $validator->validateHost('db.example.com', null, 'database_connection_test');
             $this->fail('Expected private IP resolution to be blocked.');
         } catch (UnsafeNetworkTargetException $exception) {
             $this->assertSame('resolved_private_or_reserved_ip', $exception->reason());
@@ -60,10 +60,30 @@ class SafeNetworkTargetValidatorTest extends TestCase
             'storage.example.com' => ['93.184.216.34'],
         ]));
 
-        $validator->validateHost('db.example.com', 'database_connection_test');
-        $validator->validateUrl('https://storage.example.com', 'storage_target_connection_test');
+        $databaseTarget = $validator->validateHost('db.example.com', 5432, 'database_connection_test');
+        $storageTarget = $validator->validateUrl('https://storage.example.com', 'storage_target_connection_test');
 
-        $this->assertTrue(true);
+        $this->assertSame('93.184.216.34', $databaseTarget->validatedIp);
+        $this->assertSame(5432, $databaseTarget->port);
+        $this->assertSame('db.example.com', $databaseTarget->tlsServerName);
+        $this->assertNotNull($storageTarget);
+        $this->assertSame('https', $storageTarget->scheme);
+        $this->assertSame(443, $storageTarget->port);
+        $this->assertSame('storage.example.com', $storageTarget->tlsServerName);
+    }
+
+    public function test_it_blocks_mixed_public_and_private_resolution_sets(): void
+    {
+        $validator = new SafeNetworkTargetValidator(new FakeNetworkAddressResolver([
+            'db.example.com' => ['93.184.216.34', '10.20.30.40'],
+        ]));
+
+        try {
+            $validator->validateHost('db.example.com', 5432, 'database_connection_test');
+            $this->fail('Expected mixed public/private resolution to be blocked.');
+        } catch (UnsafeNetworkTargetException $exception) {
+            $this->assertSame('resolved_private_or_reserved_ip', $exception->reason());
+        }
     }
 
     public function test_it_blocks_non_http_storage_endpoint_schemes(): void
@@ -91,9 +111,10 @@ class SafeNetworkTargetValidatorTest extends TestCase
             'db.internal' => ['10.20.30.40'],
         ]));
 
-        $validator->validateHost('db.internal', 'database_connection_test');
+        $target = $validator->validateHost('db.internal', 5432, 'database_connection_test');
 
-        $this->assertTrue(true);
+        $this->assertSame('10.20.30.40', $target->validatedIp);
+        $this->assertSame(5432, $target->port);
     }
 }
 

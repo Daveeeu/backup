@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api\Settings;
 
 use App\Application\DatabaseConnections\Support\DatabaseConnectionTester;
+use App\Application\Infrastructure\Networking\NetworkAddressResolver;
 use App\Application\StorageTargets\Support\StorageTargetConnectionTester;
 use App\Domain\Workspaces\Enums\WorkspaceRole;
 use App\Models\DatabaseConnection;
@@ -196,6 +197,36 @@ class WorkspaceResourceSettingsTest extends TestCase
         ]);
     }
 
+    public function test_storage_target_connection_test_blocks_mixed_public_and_private_dns_resolution_sets(): void
+    {
+        [$operator, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Operator);
+
+        $this->app->bind(NetworkAddressResolver::class, fn (): FeatureTestNetworkAddressResolver => new FeatureTestNetworkAddressResolver([
+            'storage.example.com' => ['93.184.216.34', '10.20.30.40'],
+        ]));
+
+        $storageTarget = StorageTarget::query()->create([
+            'workspace_id' => $workspace->getKey(),
+            'name' => 'Rebinding candidate',
+            'provider' => 's3',
+            'bucket' => 'workspace-bucket',
+            'region' => 'eu-central-1',
+            'endpoint' => 'https://storage.example.com',
+            'access_key' => 'AKIATEST',
+            'secret_key' => 'top-secret',
+            'is_default' => true,
+        ]);
+
+        Sanctum::actingAs($operator);
+
+        $this->postJson('/api/v1/workspaces/current/storage-targets/'.$storageTarget->getKey().'/test')
+            ->assertStatus(422)
+            ->assertJsonPath(
+                'errors.connection.0',
+                'Connection tests do not allow "storage.example.com" because it resolves to a private or reserved IP address.',
+            );
+    }
+
     public function test_free_plan_blocks_creating_storage_targets_beyond_limit(): void
     {
         [$user] = $this->createWorkspaceUser(WorkspaceRole::Operator);
@@ -364,6 +395,36 @@ class WorkspaceResourceSettingsTest extends TestCase
         ]);
     }
 
+    public function test_database_connection_test_endpoint_blocks_mixed_public_and_private_dns_resolution_sets(): void
+    {
+        [$user, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Operator);
+
+        $this->app->bind(NetworkAddressResolver::class, fn (): FeatureTestNetworkAddressResolver => new FeatureTestNetworkAddressResolver([
+            'analytics.example.com' => ['93.184.216.34', '10.20.30.40'],
+        ]));
+
+        $databaseConnection = DatabaseConnection::query()->create([
+            'workspace_id' => $workspace->getKey(),
+            'name' => 'Analytics replica',
+            'driver' => 'postgres',
+            'host' => 'analytics.example.com',
+            'port' => 5432,
+            'database' => 'analytics',
+            'username' => 'analytics_user',
+            'password' => 'analytics-secret',
+            'ssl_mode' => 'prefer',
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/workspaces/current/database-connections/'.$databaseConnection->getKey().'/test')
+            ->assertStatus(422)
+            ->assertJsonPath(
+                'errors.connection.0',
+                'Connection tests do not allow "analytics.example.com" because it resolves to a private or reserved IP address.',
+            );
+    }
+
     public function test_free_plan_blocks_creating_database_connections_beyond_limit(): void
     {
         [$user] = $this->createWorkspaceUser(WorkspaceRole::Operator);
@@ -421,5 +482,20 @@ class WorkspaceResourceSettingsTest extends TestCase
         ])->save();
 
         return [$user, $workspace];
+    }
+}
+
+class FeatureTestNetworkAddressResolver implements NetworkAddressResolver
+{
+    /**
+     * @param  array<string, list<string>>  $records
+     */
+    public function __construct(
+        private readonly array $records,
+    ) {}
+
+    public function resolve(string $host): array
+    {
+        return $this->records[$host] ?? [];
     }
 }

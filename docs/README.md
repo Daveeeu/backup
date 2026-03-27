@@ -23,3 +23,4 @@
 ## Platform safety rails
 
 - [Tenant enforcement](/Users/jandl.david/Developer/backup/docs/tenant-enforcement.md): request-scoped workspace context, model isolation, and internal bypass rules
+- [Resource connection DNS pinning](/Users/jandl.david/Developer/backup/docs/resource-connection-dns-pinning.md): validated target flow, PDO/S3 pinning, and TOCTOU guardrails
