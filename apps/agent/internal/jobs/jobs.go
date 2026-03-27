@@ -667,12 +667,20 @@ func (job Job) databasePassword() string {
 		return job.resolvedSecrets.DatabaseConnection.Password.String()
 	}
 
+	if job.NeedsSecretResolution() {
+		return ""
+	}
+
 	return job.Payload.DatabaseConnection.Password
 }
 
 func (job Job) storageAccessKey() string {
 	if job.resolvedSecrets != nil && job.resolvedSecrets.StorageTarget.AccessKey.IsSet() {
 		return job.resolvedSecrets.StorageTarget.AccessKey.String()
+	}
+
+	if job.NeedsSecretResolution() {
+		return ""
 	}
 
 	return job.Payload.StorageTarget.AccessKey
@@ -683,12 +691,20 @@ func (job Job) storageSecretKey() string {
 		return job.resolvedSecrets.StorageTarget.SecretKey.String()
 	}
 
+	if job.NeedsSecretResolution() {
+		return ""
+	}
+
 	return job.Payload.StorageTarget.SecretKey
 }
 
 func (job Job) restoreTargetPassword() string {
 	if job.resolvedSecrets != nil && job.resolvedSecrets.RestoreTarget.Password.IsSet() {
 		return job.resolvedSecrets.RestoreTarget.Password.String()
+	}
+
+	if job.NeedsSecretResolution() {
+		return ""
 	}
 
 	return job.Payload.RestoreTarget.Password

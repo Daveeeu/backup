@@ -310,3 +310,39 @@ func TestClearResolvedSecretsZeroizesSensitiveBuffers(t *testing.T) {
 		t.Fatal("expected resolved secrets to be cleared")
 	}
 }
+
+func TestReferenceBackedJobSecretsDoNotFallbackToPayload(t *testing.T) {
+	job := Job{
+		Payload: Payload{
+			DatabaseConnection: DatabaseConnection{
+				Password: "legacy-db-password",
+			},
+			StorageTarget: StorageTarget{
+				AccessKey: "legacy-access-key",
+				SecretKey: "legacy-secret-key",
+			},
+			RestoreTarget: RestoreTarget{
+				Password: "legacy-restore-password",
+			},
+			SecretReference: &SecretReference{
+				ID: "sec_01",
+			},
+		},
+	}
+
+	if got := job.databasePassword(); got != "" {
+		t.Fatalf("expected empty database password for unresolved reference-backed job, got %q", got)
+	}
+
+	if got := job.storageAccessKey(); got != "" {
+		t.Fatalf("expected empty storage access key for unresolved reference-backed job, got %q", got)
+	}
+
+	if got := job.storageSecretKey(); got != "" {
+		t.Fatalf("expected empty storage secret key for unresolved reference-backed job, got %q", got)
+	}
+
+	if got := job.restoreTargetPassword(); got != "" {
+		t.Fatalf("expected empty restore password for unresolved reference-backed job, got %q", got)
+	}
+}

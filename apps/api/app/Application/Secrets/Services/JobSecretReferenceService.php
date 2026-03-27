@@ -9,6 +9,7 @@ use App\Models\Agent;
 use App\Models\BackupJob;
 use App\Models\SecretReference;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -16,6 +17,7 @@ class JobSecretReferenceService
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly LegacyJobSecretPayloadInspector $legacyPayloadInspector,
     ) {}
 
     /**
@@ -88,7 +90,7 @@ class JobSecretReferenceService
         $reference = $job->secretReference;
 
         if ($reference === null) {
-            return $this->legacySecretsFromPayload($job->payload ?? []);
+            return $this->resolveLegacyPayloadSecrets($job);
         }
 
         if ((int) $reference->agent_id !== (int) $agent->getKey()) {
@@ -205,36 +207,58 @@ class JobSecretReferenceService
     }
 
     /**
-     * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    private function legacySecretsFromPayload(array $payload): array
+    private function resolveLegacyPayloadSecrets(BackupJob $job): array
     {
-        $secrets = [];
-
-        $databasePassword = data_get($payload, 'database_connection.password');
-        if (is_string($databasePassword) && trim($databasePassword) !== '') {
-            $secrets['database_connection'] = [
-                'password' => $databasePassword,
-            ];
+        $payload = is_array($job->payload) ? $job->payload : [];
+        $legacySecrets = $this->legacyPayloadInspector->extractSecrets($payload);
+        if ($legacySecrets === []) {
+            throw new JobSecretUnavailableException(
+                codeValue: 'job_secret_unavailable',
+                message: 'The job does not have a secret reference or resolvable execution secret payload.',
+                statusCode: Response::HTTP_CONFLICT,
+            );
         }
 
-        $storageAccessKey = data_get($payload, 'storage_target.access_key');
-        $storageSecretKey = data_get($payload, 'storage_target.secret_key');
-        if ((is_string($storageAccessKey) && trim($storageAccessKey) !== '') || (is_string($storageSecretKey) && trim($storageSecretKey) !== '')) {
-            $secrets['storage_target'] = array_filter([
-                'access_key' => is_string($storageAccessKey) ? $storageAccessKey : null,
-                'secret_key' => is_string($storageSecretKey) ? $storageSecretKey : null,
-            ], static fn (mixed $value): bool => is_string($value) && trim($value) !== '');
+        $context = [
+            'job_public_id' => $job->public_id,
+            'workspace_id' => $job->workspace_id,
+            'agent_id' => $job->agent_id,
+            'fallback_mode' => $this->legacyPayloadMode(),
+            'legacy_fields' => $this->legacyPayloadInspector->presentFieldPaths($payload),
+        ];
+
+        Log::warning('Resolved backup job secrets from legacy plaintext payload.', $context);
+
+        $this->auditLogService->record(
+            event: 'backup_job.legacy_secret_payload_resolved',
+            actor: null,
+            workspace: $job->workspace,
+            auditable: $job,
+            metadata: $context,
+        );
+
+        if ($this->legacyPayloadMode() === 'disabled') {
+            throw new JobSecretUnavailableException(
+                codeValue: 'legacy_job_secret_payload_disabled',
+                message: 'Legacy plaintext job payload secrets are disabled. Migrate or sanitize the job payload before agent execution.',
+                statusCode: Response::HTTP_CONFLICT,
+                meta: [
+                    'fallback_mode' => 'disabled',
+                ],
+            );
         }
 
-        $restorePassword = data_get($payload, 'restore_target.password');
-        if (is_string($restorePassword) && trim($restorePassword) !== '') {
-            $secrets['restore_target'] = [
-                'password' => $restorePassword,
-            ];
-        }
+        return $legacySecrets;
+    }
 
-        return $secrets;
+    private function legacyPayloadMode(): string
+    {
+        $mode = strtolower((string) config('backups.legacy_job_secret_payload_mode', 'warn'));
+
+        return in_array($mode, ['warn', 'disabled'], true)
+            ? $mode
+            : 'warn';
     }
 }
