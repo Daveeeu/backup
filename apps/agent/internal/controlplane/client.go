@@ -38,6 +38,22 @@ type RegistrationResult struct {
 	Workspace    identity.WorkspaceRef
 }
 
+type CredentialRotation struct {
+	Recommended bool
+	Reason      string
+}
+
+type CheckInResult struct {
+	CheckedInAt string
+	Rotation    CredentialRotation
+}
+
+type RotateCredentialResult struct {
+	CredentialID         string
+	Credential           string
+	PreviousCredentialID string
+}
+
 type apiResponse[T any] struct {
 	Success bool   `json:"success"`
 	Message string `json:"message"`
@@ -90,6 +106,19 @@ type checkInResponseData struct {
 		Status string `json:"status"`
 	} `json:"agent"`
 	CheckedInAt string `json:"checked_in_at"`
+	Credential  struct {
+		ID                  string `json:"id"`
+		RotationRecommended bool   `json:"rotation_recommended"`
+		RotationReason      string `json:"rotation_reason"`
+	} `json:"credential"`
+}
+
+type rotateCredentialResponseData struct {
+	Credential struct {
+		ID                   string `json:"id"`
+		Secret               string `json:"secret"`
+		PreviousCredentialID string `json:"previous_credential_id"`
+	} `json:"credential"`
 }
 
 type pollJobsRequest struct {
@@ -211,7 +240,7 @@ func (client *Client) CheckIn(
 	ctx context.Context,
 	state identity.State,
 	descriptor Descriptor,
-) error {
+) (CheckInResult, error) {
 	var response checkInResponseData
 	if err := client.postJSON(ctx, "/api/v1/agents/check-in", checkInRequest{
 		Hostname: descriptor.Hostname,
@@ -219,7 +248,7 @@ func (client *Client) CheckIn(
 		Version:  descriptor.Version,
 		Labels:   descriptor.Labels,
 	}, client.agentHeaders(state), &response); err != nil {
-		return err
+		return CheckInResult{}, err
 	}
 
 	client.logger.Debug(
@@ -229,7 +258,33 @@ func (client *Client) CheckIn(
 		slog.String("checked_in_at", response.CheckedInAt),
 	)
 
-	return nil
+	return CheckInResult{
+		CheckedInAt: response.CheckedInAt,
+		Rotation: CredentialRotation{
+			Recommended: response.Credential.RotationRecommended,
+			Reason:      response.Credential.RotationReason,
+		},
+	}, nil
+}
+
+func (client *Client) RotateCredential(ctx context.Context, state identity.State) (RotateCredentialResult, error) {
+	var response rotateCredentialResponseData
+	if err := client.postJSON(ctx, "/api/v1/agents/credentials/rotate", map[string]any{}, client.agentHeaders(state), &response); err != nil {
+		return RotateCredentialResult{}, err
+	}
+
+	client.logger.Info(
+		"agent credential rotated",
+		slog.String("agent_id", state.AgentID),
+		slog.String("credential_id", response.Credential.ID),
+		slog.String("previous_credential_id", response.Credential.PreviousCredentialID),
+	)
+
+	return RotateCredentialResult{
+		CredentialID:         response.Credential.ID,
+		Credential:           response.Credential.Secret,
+		PreviousCredentialID: response.Credential.PreviousCredentialID,
+	}, nil
 }
 
 func (client *Client) PollJobs(ctx context.Context, state identity.State, limit int) ([]jobs.Job, error) {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Application\Agents\Exceptions\AgentCredentialException;
 use App\Application\Secrets\Exceptions\JobSecretUnavailableException;
 use App\Application\Subscriptions\Exceptions\WorkspaceFeatureConsentRequiredException;
 use App\Application\Subscriptions\Exceptions\WorkspaceFeatureUnavailableException;
@@ -101,6 +102,15 @@ return Application::configure(basePath: dirname(__DIR__))
             return ApiResponse::error(
                 message: $exception->getMessage(),
                 status: $exception->status(),
+                meta: $exception->meta(),
+            );
+        });
+
+        $exceptions->render(function (AgentCredentialException $exception, Request $request) {
+            return ApiResponse::error(
+                message: $exception->getMessage(),
+                status: $exception->status(),
+                errors: $exception->errors(),
                 meta: $exception->meta(),
             );
         });

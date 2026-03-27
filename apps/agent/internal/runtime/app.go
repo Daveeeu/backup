@@ -114,13 +114,14 @@ func (app *App) runControlLoop(
 	state identity.State,
 	descriptor controlplane.Descriptor,
 ) error {
-	if err := app.controlPlane.CheckIn(ctx, state, descriptor); err != nil {
+	if checkInResult, err := app.controlPlane.CheckIn(ctx, state, descriptor); err != nil {
 		app.healthState.MarkError(err)
 
 		if !app.handleRetryable("initial heartbeat", err) {
 			return err
 		}
 	} else {
+		state = app.maybeRotateCredential(ctx, state, checkInResult.Rotation)
 		app.healthState.MarkHeartbeat()
 	}
 
@@ -151,13 +152,15 @@ func (app *App) runControlLoop(
 		case <-ctx.Done():
 			return nil
 		case <-heartbeatTicker.C:
-			if err := app.controlPlane.CheckIn(ctx, state, descriptor); err != nil {
+			checkInResult, err := app.controlPlane.CheckIn(ctx, state, descriptor)
+			if err != nil {
 				app.healthState.MarkError(err)
 
 				if !app.handleRetryable("heartbeat", err) {
 					return err
 				}
 			} else {
+				state = app.maybeRotateCredential(ctx, state, checkInResult.Rotation)
 				app.healthState.MarkHeartbeat()
 			}
 		case <-jobPollTicker.C:
@@ -170,6 +173,68 @@ func (app *App) runControlLoop(
 			}
 		}
 	}
+}
+
+func (app *App) maybeRotateCredential(
+	ctx context.Context,
+	state identity.State,
+	rotation controlplane.CredentialRotation,
+) identity.State {
+	if !rotation.Recommended {
+		return state
+	}
+
+	result, err := app.controlPlane.RotateCredential(ctx, state)
+	if err != nil {
+		app.logger.Warn(
+			"agent credential rotation failed",
+			slog.String("agent_id", state.AgentID),
+			slog.String("credential_id", state.Credential.ID),
+			slog.String("reason", rotation.Reason),
+			slog.Any("error", err),
+		)
+
+		return state
+	}
+
+	updatedState, err := app.applyCredentialRotation(state, result)
+	if err != nil {
+		app.logger.Warn(
+			"agent credential rotation could not be persisted",
+			slog.String("agent_id", state.AgentID),
+			slog.String("credential_id", state.Credential.ID),
+			slog.Any("error", err),
+		)
+
+		return state
+	}
+
+	app.logger.Info(
+		"agent credential rotation activated",
+		slog.String("agent_id", updatedState.AgentID),
+		slog.String("credential_id", updatedState.Credential.ID),
+		slog.String("previous_credential_id", result.PreviousCredentialID),
+		slog.String("rotation_reason", rotation.Reason),
+	)
+
+	return updatedState
+}
+
+func (app *App) applyCredentialRotation(
+	state identity.State,
+	rotation controlplane.RotateCredentialResult,
+) (identity.State, error) {
+	updatedState := state
+	updatedState.Credential = identity.Credential{
+		ID:     rotation.CredentialID,
+		Secret: rotation.Credential,
+	}
+
+	if err := app.stateStore.Save(updatedState); err != nil {
+		return state, err
+	}
+
+	return updatedState, nil
 }
 
 func (app *App) pollAndProcessJobs(ctx context.Context, state identity.State) error {

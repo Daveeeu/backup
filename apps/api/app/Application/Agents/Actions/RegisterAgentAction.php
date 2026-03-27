@@ -18,6 +18,7 @@ class RegisterAgentAction
 {
     public function __construct(
         private readonly AgentSecretHasher $secretHasher,
+        private readonly IssueAgentCredentialAction $issueAgentCredential,
         private readonly AuditLogService $auditLogService,
         private readonly WorkspaceLimitEnforcer $workspaceLimitEnforcer,
     ) {}
@@ -62,20 +63,18 @@ class RegisterAgentAction
                 'registered_at' => now(),
             ]);
 
-            $credentialSecret = Str::random(80);
-
-            $identity = AgentIdentity::query()->create([
-                'public_id' => (string) Str::ulid(),
-                'agent_id' => $agent->getKey(),
-                'key_algorithm' => trim($attributes['key_algorithm']),
-                'public_key' => trim($attributes['public_key']),
-                'fingerprint' => trim($attributes['fingerprint']),
-                'credential_hash' => $this->secretHasher->make($credentialSecret),
-                'issued_at' => now(),
-                'metadata' => [
+            [
+                'identity' => $identity,
+                'credential_secret' => $credentialSecret,
+            ] = ($this->issueAgentCredential)(
+                agent: $agent,
+                keyAlgorithm: $attributes['key_algorithm'],
+                publicKey: $attributes['public_key'],
+                fingerprint: $attributes['fingerprint'],
+                metadata: [
                     'registration_public_id' => $registration->public_id,
                 ],
-            ]);
+            );
 
             $registration->forceFill([
                 'used_at' => now(),

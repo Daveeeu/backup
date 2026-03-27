@@ -88,6 +88,14 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(240)->by($credentialId !== '' ? $credentialId : (string) $request->ip());
         });
 
+        RateLimiter::for('agent-credential-rotate', function (Request $request) {
+            $credentialId = (string) $request->header('X-Agent-Credential-Id');
+
+            return Limit::perMinute(
+                max((int) config('agents.credential_rotate_rate_limit_per_minute', 12), 1)
+            )->by($credentialId !== '' ? $credentialId : (string) $request->ip());
+        });
+
         RateLimiter::for('resource-connection-test', function (Request $request) {
             return Limit::perMinute(20)->by((string) $request->user()?->getKey().'|'.(string) $request->ip());
         });

@@ -9,6 +9,10 @@ use Illuminate\Support\Facades\DB;
 
 class RecordAgentCheckInAction
 {
+    public function __construct(
+        private readonly FinalizeAgentCredentialRotationAction $finalizeAgentCredentialRotation,
+    ) {}
+
     /**
      * @param  array{
      *     hostname?: string|null,
@@ -23,6 +27,10 @@ class RecordAgentCheckInAction
         array $attributes,
     ): Agent {
         return DB::transaction(function () use ($agent, $identity, $attributes): Agent {
+            $identity->loadMissing('rotatedFrom');
+
+            ($this->finalizeAgentCredentialRotation)($identity);
+
             $now = now();
 
             $agent->forceFill([

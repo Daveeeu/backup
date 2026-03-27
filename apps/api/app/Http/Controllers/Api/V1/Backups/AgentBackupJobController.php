@@ -228,6 +228,7 @@ class AgentBackupJobController extends Controller
             agentPublicId: $request->header('X-Agent-Id'),
             credentialId: $request->header('X-Agent-Credential-Id'),
             credentialSecret: $request->bearerToken(),
+            ipAddress: $request->ip(),
         );
     }
 

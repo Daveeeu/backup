@@ -59,6 +59,16 @@ class Agent extends Model
         return $this->hasMany(AgentIdentity::class);
     }
 
+    public function activeIdentities(): HasMany
+    {
+        return $this->identities()
+            ->whereNull('revoked_at')
+            ->where(function ($query): void {
+                $query->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', now());
+            });
+    }
+
     public function backupPolicies(): HasMany
     {
         return $this->hasMany(BackupPolicy::class);
@@ -91,7 +101,10 @@ class Agent extends Model
 
     public function latestIdentity(): HasOne
     {
-        return $this->hasOne(AgentIdentity::class)->latestOfMany('issued_at');
+        return $this->hasOne(AgentIdentity::class)->ofMany(
+            ['issued_at' => 'max'],
+            fn ($query) => $query->whereNull('revoked_at')
+        );
     }
 
     public function effectiveStatus(?CarbonInterface $referenceTime = null): AgentStatus

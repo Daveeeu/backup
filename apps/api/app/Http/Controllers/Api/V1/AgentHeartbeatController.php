@@ -21,6 +21,7 @@ class AgentHeartbeatController extends Controller
             agentPublicId: $request->header('X-Agent-Id'),
             credentialId: $request->header('X-Agent-Credential-Id'),
             credentialSecret: $request->bearerToken(),
+            ipAddress: $request->ip(),
         );
 
         $agent = $recordAgentCheckIn(
@@ -33,6 +34,11 @@ class AgentHeartbeatController extends Controller
             data: [
                 'agent' => new AgentResource($agent),
                 'checked_in_at' => $agent->last_seen_at?->toIso8601String(),
+                'credential' => [
+                    'id' => $authenticated['identity']->public_id,
+                    'rotation_recommended' => $authenticated['rotation_recommended'],
+                    'rotation_reason' => $authenticated['rotation_reason'],
+                ],
             ],
             message: 'Agent check-in accepted.',
         );
