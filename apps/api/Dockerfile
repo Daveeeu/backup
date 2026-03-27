@@ -42,7 +42,12 @@ COPY apps/api/docker/supervisord.conf /etc/supervisord.conf
 COPY apps/api/docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini
 COPY --from=vendor /app /var/www/html
 
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /run/nginx
+RUN mkdir -p \
+        /var/www/html/storage/framework/cache/data \
+        /var/www/html/storage/framework/sessions \
+        /var/www/html/storage/framework/views \
+        /var/www/html/bootstrap/cache \
+    && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /run/nginx
 
 EXPOSE 80
 

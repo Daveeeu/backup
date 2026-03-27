@@ -33,11 +33,14 @@ docker compose --env-file infra/compose/.env.production -f infra/compose/docker-
 docker compose --env-file infra/compose/.env.production -f infra/compose/docker-compose.production.yml up -d --build
 ```
 
+The production example seeds the canonical plans and legal documents on API
+boot so first-run workspace creation works without manual seeding.
+
 ## Included services
 
 - `edge`: nginx reverse proxy for same-origin web and API access
 - `web`: Angular static bundle served by nginx
-- `api`: Laravel HTTP runtime with migrations on boot for the example stack
+- `api`: Laravel HTTP runtime with migrations and seeders on boot for the example stack
 - `queue`: Laravel queue worker
 - `scheduler`: Laravel scheduler worker
 - `postgres`
@@ -57,6 +60,10 @@ docker compose --env-file infra/compose/.env.production -f infra/compose/docker-
   - `SESSION_SECURE_COOKIE=true`
   - `SESSION_SAME_SITE=lax` for same-site subdomains, or `none` only when the frontend and API are on different sites behind HTTPS
   - `SESSION_DOMAIN=.example.com` when sharing cookies across subdomains
+- Keep same-origin session routes wired through the edge proxy:
+  - proxy `/sanctum/` to the Laravel API
+  - proxy `/api/` to the Laravel API
+  - proxy `/` to the Angular web container
 - Configure machine-token policy explicitly:
   - `API_TOKEN_DEFAULT_EXPIRATION_DAYS`
   - `API_TOKEN_MAX_EXPIRATION_DAYS`
