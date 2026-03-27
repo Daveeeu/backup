@@ -3,6 +3,7 @@
 namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\Backups\Services\ManagedStorageBackupEligibilityService;
 use App\Application\Restores\Actions\SyncRestoreJobExecutionStateAction;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Domain\Backups\Enums\BackupJobType;
@@ -17,6 +18,7 @@ class CompleteBackupJobAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly ManagedStorageBackupEligibilityService $managedStorageBackups,
         private readonly SyncRestoreJobExecutionStateAction $syncRestoreJobExecutionState,
     ) {}
 
@@ -70,6 +72,11 @@ class CompleteBackupJobAction
                     'agent_public_id' => $agent->public_id,
                     'artifact_count' => $artifacts->count(),
                 ],
+            );
+
+            $job = $this->managedStorageBackups->releaseReservation(
+                job: $job,
+                reason: 'backup_job_completed',
             );
 
             $this->syncRestoreJobExecutionState->complete($job->fresh('restoreJob.workspace'), $agent, $attributes);

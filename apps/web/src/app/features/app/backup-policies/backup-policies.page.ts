@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, startWith } from 'rxjs';
 import {
+  getApiErrorMeta,
   getApiErrorMessage,
   getValidationErrors,
   isWorkspaceFeatureConsentRequired,
@@ -170,6 +171,31 @@ export class BackupPoliciesPageComponent implements OnInit {
   protected readonly customerManagedOption = this.workspaceStorageModes.customerManaged;
   protected readonly platformManagedOption = this.workspaceStorageModes.platformManaged;
   protected readonly retentionLimit = computed(() => this.retentionMetric()?.limit ?? 3650);
+  protected readonly managedStorageReservedBytes = computed(
+    () => this.managedStorage()?.reserved_bytes ?? 0,
+  );
+  protected readonly managedStorageQuotaExhausted = computed(() => {
+    const managed = this.managedStorage();
+
+    return !!managed?.ready && (managed.remaining_bytes ?? 1) <= 0;
+  });
+  protected readonly managedStorageNearQuota = computed(() => {
+    const managed = this.managedStorage();
+
+    if (!managed?.ready) {
+      return false;
+    }
+
+    const quotaBytes = managed.quota_bytes ?? 0;
+    const warningThreshold = quotaBytes > 0
+      ? Math.min(5 * 1024 * 1024 * 1024, Math.max(Math.floor(quotaBytes * 0.2), 256 * 1024 * 1024))
+      : 5 * 1024 * 1024 * 1024;
+
+    return (
+      (managed.usage_percentage ?? 0) >= 80 ||
+      (managed.remaining_bytes ?? Number.MAX_SAFE_INTEGER) <= warningThreshold
+    );
+  });
   protected readonly selectedStorageTarget = computed(
     () => this.storageTargets().find((target) => target.id === this.storageTargetId()) ?? null,
   );
@@ -201,7 +227,11 @@ export class BackupPoliciesPageComponent implements OnInit {
   );
   protected readonly storageModeSelectionBlocked = computed(() => {
     if (this.storageMode() === 'platform_managed') {
-      return !(this.platformManagedOption()?.eligible ?? false) || !this.selectedTargetMatchesMode();
+      return (
+        !(this.platformManagedOption()?.eligible ?? false) ||
+        !this.selectedTargetMatchesMode() ||
+        this.managedStorageQuotaExhausted()
+      );
     }
 
     return this.availableStorageTargets().length === 0 || !this.selectedTargetMatchesMode();
@@ -353,6 +383,11 @@ export class BackupPoliciesPageComponent implements OnInit {
   }
 
   protected async runPolicy(policy: BackupPolicy): Promise<void> {
+    if (this.policyRunBlocked(policy)) {
+      this.notifications.danger('Run blocked', this.policyRunBlockedMessage(policy));
+      return;
+    }
+
     this.runningPolicyId.set(policy.id);
 
     try {
@@ -363,9 +398,17 @@ export class BackupPoliciesPageComponent implements OnInit {
       );
       await this.loadPage();
     } catch (error) {
+      if (
+        isWorkspaceLimitExceeded(error) ||
+        isWorkspaceFeatureUnavailable(error) ||
+        isWorkspaceFeatureConsentRequired(error)
+      ) {
+        await Promise.all([this.subscriptionSummary.refresh(), this.workspaceStorageModes.refresh()]);
+      }
+
       this.notifications.danger(
         'Run failed',
-        getApiErrorMessage(error, 'The backup job could not be queued.'),
+        this.runPolicyErrorMessage(error),
       );
     } finally {
       this.runningPolicyId.set(null);
@@ -575,6 +618,10 @@ export class BackupPoliciesPageComponent implements OnInit {
       return 'Accept the current managed storage legal documents before assigning backup policies to the platform-managed destination.';
     }
 
+    if (this.managedStorageQuotaExhausted()) {
+      return 'Platform-managed storage quota is exhausted. Purge expired artifacts or switch this policy to customer-managed storage before dispatching new backups.';
+    }
+
     return 'Platform-managed storage is not ready for new policies right now.';
   }
 
@@ -584,6 +631,86 @@ export class BackupPoliciesPageComponent implements OnInit {
     }
 
     return 'Add at least one customer-managed storage target before assigning policies to customer-managed storage.';
+  }
+
+  protected policyRunBlocked(policy: BackupPolicy): boolean {
+    if (policy.storage_mode !== 'platform_managed' && !policy.storage_target?.is_platform_managed) {
+      return false;
+    }
+
+    const managed = this.managedStorage();
+
+    return !managed?.ready || this.managedStorageQuotaExhausted();
+  }
+
+  protected policyRunBlockedMessage(policy: BackupPolicy): string {
+    if (policy.storage_mode === 'platform_managed' || policy.storage_target?.is_platform_managed) {
+      return this.managedStoragePolicyMessage();
+    }
+
+    return 'This policy can be dispatched.';
+  }
+
+  protected managedStorageWarningMessage(): string {
+    const managed = this.managedStorage();
+
+    if (!managed?.ready) {
+      return this.managedStoragePolicyMessage();
+    }
+
+    if (this.managedStorageQuotaExhausted()) {
+      return 'Managed storage is full. New platform-managed backup jobs stay blocked until capacity is reclaimed.';
+    }
+
+    const reservedBytes = this.managedStorageReservedBytes();
+
+    if (reservedBytes > 0) {
+      return `Managed storage is nearing capacity. ${this.formatBytes(reservedBytes)} is already reserved for queued or running backup jobs.`;
+    }
+
+    return 'Managed storage is nearing capacity. The next platform-managed backup may be rejected if it exceeds the remaining quota.';
+  }
+
+  protected managedStorageQuotaDetail(): string {
+    const managed = this.managedStorage();
+
+    if (!managed?.quota_bytes) {
+      return 'Managed storage quota is not allocated on this workspace.';
+    }
+
+    const reservedBytes = this.managedStorageReservedBytes();
+    const committedLabel = `${this.formatBytes(managed.usage_bytes)} committed`;
+
+    if (reservedBytes <= 0) {
+      return `${committedLabel} of ${this.formatBytes(managed.quota_bytes)} allocated.`;
+    }
+
+    return `${committedLabel}, ${this.formatBytes(reservedBytes)} reserved, ${this.formatBytes(managed.remaining_bytes ?? 0)} left.`;
+  }
+
+  private runPolicyErrorMessage(error: unknown): string {
+    const meta = getApiErrorMeta(error);
+
+    if (
+      isWorkspaceLimitExceeded(error) &&
+      meta?.['metric'] === 'managed_storage_quota_gb'
+    ) {
+      return 'Platform-managed storage quota is exhausted or already fully reserved by in-flight jobs. Reclaim capacity or switch the policy to customer-managed storage.';
+    }
+
+    return getApiErrorMessage(error, 'The backup job could not be queued.');
+  }
+
+  private formatBytes(bytes: number): string {
+    if (bytes <= 0) {
+      return '0 B';
+    }
+
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+    const value = bytes / 1024 ** exponent;
+
+    return `${value.toFixed(value >= 10 || exponent === 0 ? 0 : 1)} ${units[exponent]}`;
   }
 
   private async loadPage(): Promise<void> {

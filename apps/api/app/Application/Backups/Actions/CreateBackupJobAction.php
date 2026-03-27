@@ -3,10 +3,11 @@
 namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\Backups\Services\ManagedStorageBackupEligibilityService;
 use App\Application\StorageTargets\Support\StorageTargetPayloadFactory;
-use App\Application\Subscriptions\Services\WorkspaceEntitlementService;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Domain\Backups\Enums\BackupJobType;
+use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Models\BackupJob;
 use App\Models\BackupPolicy;
 use App\Models\User;
@@ -18,8 +19,8 @@ class CreateBackupJobAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly ManagedStorageBackupEligibilityService $managedStorageBackups,
         private readonly StorageTargetPayloadFactory $storageTargetPayloadFactory,
-        private readonly WorkspaceEntitlementService $entitlements,
     ) {}
 
     public function manual(BackupPolicy $policy, User $actor, Request $request): BackupJob
@@ -55,23 +56,22 @@ class CreateBackupJobAction
             $policy->loadMissing(['agent', 'databaseConnection', 'storageTarget', 'workspace']);
             $storageTarget = $policy->storageTarget;
             $workspace = $policy->workspace;
-
-            if ($storageTarget->isPlatformManaged()) {
-                $workspace = $this->entitlements->lockWorkspace($workspace);
-                $this->entitlements->ensureManagedStorageReady($workspace);
-
-                $currentBytes = $this->entitlements->managedStorageSummary($workspace)['usage_bytes'];
-                $this->entitlements->ensureManagedStorageQuotaAvailable($workspace, $currentBytes + 1, $currentBytes);
-            }
+            $jobPublicId = (string) Str::ulid();
+            $reservation = $storageTarget->isPlatformManaged()
+                ? $this->managedStorageBackups->prepareReservation($policy, $jobPublicId)
+                : null;
 
             $job = BackupJob::query()->create([
-                'public_id' => (string) Str::ulid(),
+                'public_id' => $jobPublicId,
                 'workspace_id' => $policy->workspace_id,
                 'backup_policy_id' => $policy->getKey(),
                 'agent_id' => $policy->agent_id,
                 'job_type' => $jobType,
                 'status' => BackupJobStatus::Pending,
                 'progress_percentage' => 0,
+                'managed_storage_reserved_bytes' => (int) ($reservation['reserved_bytes'] ?? 0),
+                'managed_storage_reservation_source' => $reservation['reservation_source'] ?? null,
+                'managed_storage_reserved_at' => $reservation !== null ? now() : null,
                 'payload' => [
                     'policy' => [
                         'id' => $policy->getKey(),
@@ -92,7 +92,16 @@ class CreateBackupJobAction
                         'password' => $policy->databaseConnection->password,
                         'ssl_mode' => $policy->databaseConnection->ssl_mode,
                     ],
-                    'storage_target' => $this->storageTargetPayloadFactory->forStorageTarget($storageTarget),
+                    'storage_target' => array_merge(
+                        $this->storageTargetPayloadFactory->forStorageTarget($storageTarget),
+                        [
+                            'storage_mode' => StorageMode::fromStorageTargetSource($storageTarget->source)->value,
+                        ],
+                    ),
+                    'managed_storage' => $reservation === null ? null : [
+                        'reserved_bytes' => (int) $reservation['reserved_bytes'],
+                        'reservation_source' => $reservation['reservation_source'],
+                    ],
                 ],
                 'queued_at' => now(),
             ]);
@@ -111,6 +120,8 @@ class CreateBackupJobAction
                     'job_public_id' => $job->public_id,
                     'job_type' => $jobType->value,
                     'agent_public_id' => $policy->agent->public_id,
+                    'storage_mode' => StorageMode::fromStorageTargetSource($storageTarget->source)->value,
+                    'managed_storage_reserved_bytes' => (int) ($reservation['reserved_bytes'] ?? 0),
                 ],
                 request: $request,
             );

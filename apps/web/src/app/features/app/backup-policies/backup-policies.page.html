@@ -124,6 +124,21 @@
             }
           </div>
 
+          @if (managedStorageNearQuota()) {
+            <div class="guardrail-card quota-alert" [class.limit]="managedStorageQuotaExhausted()">
+              <p class="eyebrow">Managed storage quota</p>
+              <h4>
+                {{
+                  managedStorageQuotaExhausted()
+                    ? 'Platform-managed dispatch is blocked'
+                    : 'Platform-managed dispatch is approaching the quota edge'
+                }}
+              </h4>
+              <p>{{ managedStorageWarningMessage() }}</p>
+              <p class="quota-detail">{{ managedStorageQuotaDetail() }}</p>
+            </div>
+          }
+
           @if (!canCreatePolicies()) {
             <div class="empty-card accent">
               <p class="eyebrow">Dependencies</p>
@@ -260,6 +275,7 @@
                     <div class="inline-actions">
                       <app-ui-button
                         variant="ghost"
+                        [disabled]="policyRunBlocked(policy)"
                         [loading]="isRunning(policy.id)"
                         (click)="runPolicy(policy)"
                       >
@@ -467,6 +483,7 @@
                         : managedStoragePolicyMessage()
                     }}
                   </p>
+                  <p class="quota-detail">{{ managedStorageQuotaDetail() }}</p>
                 </div>
               }
 

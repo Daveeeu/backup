@@ -108,6 +108,19 @@
         </div>
       }
 
+      @if (managedStorageWarning(); as warning) {
+        <div class="alert-card" [class.warning]="warning.tone === 'warning'">
+          <span class="upgrade-label">
+            {{ warning.tone === 'danger' ? 'Quota block' : 'Quota warning' }}
+          </span>
+          <h3>{{ warning.title }}</h3>
+          <p>{{ warning.detail }}</p>
+          <a class="inline-link" routerLink="/app/backup-policies">
+            Review backup policies
+          </a>
+        </div>
+      }
+
       <div class="upgrade-card" [class.attention]="limitState()?.has_reached_limit">
         <span class="upgrade-label">
           {{

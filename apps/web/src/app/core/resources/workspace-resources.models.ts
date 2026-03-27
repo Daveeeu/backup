@@ -172,6 +172,8 @@ export interface BackupJobItem {
   status: BackupJobStatus;
   job_type: BackupJobType;
   progress_percentage: number;
+  managed_storage_reserved_bytes?: number;
+  managed_storage_reservation_source?: string | null;
   status_message: string | null;
   error_message: string | null;
   result: Record<string, unknown>;
@@ -190,6 +192,8 @@ export interface BackupJobItem {
   dispatched_at: string | null;
   started_at: string | null;
   last_heartbeat_at: string | null;
+  managed_storage_reserved_at?: string | null;
+  managed_storage_reservation_released_at?: string | null;
   completed_at: string | null;
   failed_at: string | null;
   cancelled_at: string | null;
@@ -345,8 +349,11 @@ export interface WorkspaceSubscriptionSummary {
     quota_gb: number | null;
     quota_bytes: number | null;
     usage_bytes: number;
+    reserved_bytes?: number;
+    consumed_bytes?: number;
     remaining_bytes: number | null;
     artifact_count?: number;
+    reserved_artifact_count?: number;
     deleted_bytes?: number;
     deleted_artifact_count?: number;
     storage_mode?: string;
@@ -401,6 +408,7 @@ export interface StorageModeAvailabilityItem {
   default_target_id: number | null;
   quota_bytes?: number | null;
   usage_bytes?: number;
+  reserved_bytes?: number;
   remaining_bytes?: number | null;
   retention_limit_days?: number | null;
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Backups\Enums\BackupArtifactPurgeStatus;
 use App\Domain\StorageAccounting\Enums\StorageMode;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -36,8 +37,14 @@ class BackupArtifact extends Model
         'encryption_version',
         'metadata',
         'uploaded_at',
+        'retention_days',
         'retention_expires_at',
         'purge_scheduled_at',
+        'purge_status',
+        'purge_attempts',
+        'purge_requested_at',
+        'purged_at',
+        'purge_last_error',
         'deleted_at',
         'deletion_reason',
     ];
@@ -49,8 +56,13 @@ class BackupArtifact extends Model
             'size_bytes' => 'integer',
             'metadata' => 'array',
             'uploaded_at' => 'datetime',
+            'retention_days' => 'integer',
             'retention_expires_at' => 'datetime',
             'purge_scheduled_at' => 'datetime',
+            'purge_status' => BackupArtifactPurgeStatus::class,
+            'purge_attempts' => 'integer',
+            'purge_requested_at' => 'datetime',
+            'purged_at' => 'datetime',
             'deleted_at' => 'datetime',
         ];
     }
@@ -93,5 +105,10 @@ class BackupArtifact extends Model
     public function isPlatformManaged(): bool
     {
         return $this->storage_mode === StorageMode::PlatformManaged;
+    }
+
+    public function isExpired(): bool
+    {
+        return $this->retention_expires_at !== null && $this->retention_expires_at->lte(now());
     }
 }

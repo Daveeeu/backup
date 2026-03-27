@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Api\Subscriptions;
 
+use App\Application\Agents\Support\AgentSecretHasher;
 use App\Application\StorageAccounting\Services\StorageAccountingService;
+use App\Application\StorageTargets\Support\PlatformManagedStorageService;
 use App\Domain\Agents\Enums\AgentStatus;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Domain\Backups\Enums\BackupJobType;
@@ -24,6 +26,7 @@ use App\Models\Plan;
 use App\Models\StorageTarget;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Models\AgentIdentity;
 use App\Models\WorkspaceLegalAcceptance;
 use App\Models\WorkspaceMember;
 use App\Models\WorkspaceStorageUsage;
@@ -31,6 +34,7 @@ use App\Models\WorkspaceSubscription;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 class ManagedStorageAccountingTest extends TestCase
@@ -228,6 +232,195 @@ class ManagedStorageAccountingTest extends TestCase
         $this->assertSame(0, BackupJob::query()->where('backup_policy_id', $backupPolicy->getKey())->count());
     }
 
+    public function test_managed_storage_reservations_block_additional_backup_queueing_before_upload(): void
+    {
+        config([
+            'backups.managed_storage_reservation_default_bytes' => 768 * 1024 * 1024,
+        ]);
+
+        [$user, $workspace] = $this->createWorkspaceUser();
+        $this->assignPlan($workspace, 'pro', [
+            'managed_storage_quota_gb' => 1,
+        ]);
+        $this->acceptManagedStorageTerms($workspace, $user);
+
+        $agent = $this->createAgent($workspace);
+        $databaseConnection = $this->createDatabaseConnection($workspace);
+        $storageTarget = $this->createManagedStorageTarget($workspace);
+        $backupPolicy = $this->createManagedBackupPolicy($workspace, $agent, $databaseConnection, $storageTarget, 'Reserved backup');
+
+        Sanctum::actingAs($user);
+
+        $this->postJson("/api/v1/workspaces/current/backup-policies/{$backupPolicy->getKey()}/run")
+            ->assertCreated()
+            ->assertJsonPath('data.backup_job.managed_storage_reserved_bytes', 768 * 1024 * 1024);
+
+        $this->postJson("/api/v1/workspaces/current/backup-policies/{$backupPolicy->getKey()}/run")
+            ->assertStatus(422)
+            ->assertJsonPath('meta.code', 'workspace_limit_exceeded')
+            ->assertJsonPath('meta.metric', 'managed_storage_quota_gb')
+            ->assertJsonPath('meta.reservation_bytes', 768 * 1024 * 1024);
+
+        $this->assertDatabaseHas('workspace_storage_usages', [
+            'workspace_id' => $workspace->getKey(),
+            'storage_mode' => StorageMode::PlatformManaged->value,
+            'used_bytes' => 0,
+            'reserved_bytes' => 768 * 1024 * 1024,
+            'artifact_count' => 0,
+            'reserved_artifact_count' => 1,
+        ]);
+
+        $this->assertDatabaseHas('storage_usage_events', [
+            'workspace_id' => $workspace->getKey(),
+            'storage_mode' => StorageMode::PlatformManaged->value,
+            'event_type' => StorageUsageEventType::ReservationCreated->value,
+            'delta_reserved_bytes' => 768 * 1024 * 1024,
+            'resulting_reserved_bytes' => 768 * 1024 * 1024,
+        ]);
+    }
+
+    public function test_agent_poll_rejects_invalidated_managed_storage_jobs_and_releases_reservations(): void
+    {
+        config([
+            'backups.managed_storage_reservation_default_bytes' => 512 * 1024 * 1024,
+        ]);
+
+        [$user, $workspace] = $this->createWorkspaceUser();
+        $this->assignPlan($workspace, 'pro', [
+            'managed_storage_quota_gb' => 2,
+        ]);
+        $this->acceptManagedStorageTerms($workspace, $user);
+
+        $agent = $this->createAgent($workspace);
+        $databaseConnection = $this->createDatabaseConnection($workspace);
+        $storageTarget = $this->createManagedStorageTarget($workspace);
+        $backupPolicy = $this->createManagedBackupPolicy($workspace, $agent, $databaseConnection, $storageTarget, 'Dispatch preflight');
+
+        Sanctum::actingAs($user);
+
+        $runResponse = $this->postJson("/api/v1/workspaces/current/backup-policies/{$backupPolicy->getKey()}/run")
+            ->assertCreated();
+
+        $jobId = (string) $runResponse->json('data.backup_job.id');
+
+        $this->assertDatabaseHas('workspace_storage_usages', [
+            'workspace_id' => $workspace->getKey(),
+            'storage_mode' => StorageMode::PlatformManaged->value,
+            'reserved_bytes' => 512 * 1024 * 1024,
+            'reserved_artifact_count' => 1,
+        ]);
+
+        WorkspaceLegalAcceptance::query()
+            ->where('workspace_id', $workspace->getKey())
+            ->delete();
+
+        [$credentialId, $credentialSecret] = $this->createAgentCredential($agent);
+
+        $this->withHeaders($this->agentHeaders($agent, $credentialId, $credentialSecret))
+            ->postJson('/api/v1/agents/jobs/poll', [
+                'limit' => 5,
+            ])
+            ->assertOk()
+            ->assertJsonCount(0, 'data.jobs');
+
+        $this->assertDatabaseHas('backup_jobs', [
+            'public_id' => $jobId,
+            'status' => BackupJobStatus::Failed->value,
+        ]);
+
+        $this->assertDatabaseHas('workspace_storage_usages', [
+            'workspace_id' => $workspace->getKey(),
+            'storage_mode' => StorageMode::PlatformManaged->value,
+            'reserved_bytes' => 0,
+            'reserved_artifact_count' => 0,
+        ]);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'workspace_id' => $workspace->getKey(),
+            'event' => 'backup_job.dispatch_rejected',
+        ]);
+    }
+
+    public function test_artifact_registration_releases_failed_reservation_when_final_size_exceeds_reserved_capacity(): void
+    {
+        config([
+            'backups.managed_storage_reservation_default_bytes' => 512 * 1024 * 1024,
+        ]);
+
+        [$user, $workspace] = $this->createWorkspaceUser();
+        $this->assignPlan($workspace, 'pro', [
+            'managed_storage_quota_gb' => 1,
+        ]);
+        $this->acceptManagedStorageTerms($workspace, $user);
+
+        $agent = $this->createAgent($workspace);
+        $databaseConnection = $this->createDatabaseConnection($workspace);
+        $storageTarget = $this->createManagedStorageTarget($workspace);
+        $backupPolicy = $this->createManagedBackupPolicy($workspace, $agent, $databaseConnection, $storageTarget, 'Registration guard');
+
+        Sanctum::actingAs($user);
+
+        $firstRun = $this->postJson("/api/v1/workspaces/current/backup-policies/{$backupPolicy->getKey()}/run")
+            ->assertCreated();
+        $secondRun = $this->postJson("/api/v1/workspaces/current/backup-policies/{$backupPolicy->getKey()}/run")
+            ->assertCreated();
+
+        $firstJobId = (string) $firstRun->json('data.backup_job.id');
+        $secondJobId = (string) $secondRun->json('data.backup_job.id');
+        $storagePath = 'managed/workspaces/'.$workspace->getKey().'/quota-reject.sql.gz.enc';
+
+        $this->mock(PlatformManagedStorageService::class, function (MockInterface $mock) use ($storagePath): void {
+            $mock->shouldReceive('isConfigured')->andReturn(true);
+            $mock->shouldReceive('deleteObject')
+                ->once()
+                ->with($storagePath);
+        });
+
+        [$credentialId, $credentialSecret] = $this->createAgentCredential($agent);
+
+        $this->withHeaders($this->agentHeaders($agent, $credentialId, $credentialSecret))
+            ->postJson("/api/v1/agents/jobs/{$firstJobId}/artifacts", [
+                'name' => 'quota-reject.sql.gz.enc',
+                'storage_provider' => 's3',
+                'storage_bucket' => 'platform-managed-backups',
+                'storage_region' => 'eu-central-1',
+                'storage_endpoint' => 'https://managed-storage.example.test',
+                'storage_path' => $storagePath,
+                'size_bytes' => 700 * 1024 * 1024,
+                'checksum_sha256' => str_repeat('d', 64),
+                'compression_algorithm' => 'gzip',
+                'uploaded_at' => now()->toIso8601String(),
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('meta.code', 'workspace_limit_exceeded')
+            ->assertJsonPath('meta.additional_required_bytes', 188 * 1024 * 1024);
+
+        $this->assertNotNull(
+            BackupJob::query()
+                ->where('public_id', $firstJobId)
+                ->value('managed_storage_reservation_released_at'),
+        );
+        $this->assertDatabaseHas('backup_jobs', [
+            'public_id' => $secondJobId,
+            'managed_storage_reservation_released_at' => null,
+        ]);
+
+        $this->assertDatabaseHas('workspace_storage_usages', [
+            'workspace_id' => $workspace->getKey(),
+            'storage_mode' => StorageMode::PlatformManaged->value,
+            'used_bytes' => 0,
+            'reserved_bytes' => 512 * 1024 * 1024,
+            'reserved_artifact_count' => 1,
+        ]);
+
+        $this->assertDatabaseHas('storage_usage_events', [
+            'workspace_id' => $workspace->getKey(),
+            'storage_mode' => StorageMode::PlatformManaged->value,
+            'event_type' => StorageUsageEventType::ReservationReleased->value,
+            'delta_reserved_bytes' => -1 * (512 * 1024 * 1024),
+        ]);
+    }
+
     /**
      * @param  array<string, int|bool|string|null>  $limitOverrides
      */
@@ -314,6 +507,28 @@ class ManagedStorageAccountingTest extends TestCase
         ]);
     }
 
+    private function createManagedBackupPolicy(
+        Workspace $workspace,
+        Agent $agent,
+        DatabaseConnection $databaseConnection,
+        StorageTarget $storageTarget,
+        string $name,
+    ): BackupPolicy {
+        return BackupPolicy::query()->create([
+            'workspace_id' => $workspace->getKey(),
+            'agent_id' => $agent->getKey(),
+            'database_connection_id' => $databaseConnection->getKey(),
+            'storage_target_id' => $storageTarget->getKey(),
+            'name' => $name,
+            'backup_type' => 'full',
+            'schedule_type' => 'manual',
+            'retention_days' => 7,
+            'compression_enabled' => true,
+            'encryption_enabled' => true,
+            'is_active' => true,
+        ]);
+    }
+
     private function createAgent(Workspace $workspace): Agent
     {
         $suffix = Str::lower(Str::random(8));
@@ -345,6 +560,39 @@ class ManagedStorageAccountingTest extends TestCase
             'password' => 'secret-password',
             'ssl_mode' => 'prefer',
         ]);
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function createAgentCredential(Agent $agent): array
+    {
+        $credentialId = (string) Str::ulid();
+        $credentialSecret = 'agent-secret-'.Str::lower(Str::random(16));
+
+        AgentIdentity::query()->create([
+            'public_id' => $credentialId,
+            'agent_id' => $agent->getKey(),
+            'key_algorithm' => 'ed25519',
+            'public_key' => base64_encode(random_bytes(32)),
+            'fingerprint' => $agent->fingerprint,
+            'credential_hash' => app(AgentSecretHasher::class)->make($credentialSecret),
+            'issued_at' => now(),
+        ]);
+
+        return [$credentialId, $credentialSecret];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function agentHeaders(Agent $agent, string $credentialId, string $credentialSecret): array
+    {
+        return [
+            'Authorization' => 'Bearer '.$credentialSecret,
+            'X-Agent-Id' => $agent->public_id,
+            'X-Agent-Credential-Id' => $credentialId,
+        ];
     }
 
     private function createManagedArtifact(

@@ -3,6 +3,7 @@
 namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\Backups\Services\ManagedStorageBackupEligibilityService;
 use App\Application\Restores\Actions\SyncRestoreJobExecutionStateAction;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Models\Agent;
@@ -15,6 +16,7 @@ class FailBackupJobAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly ManagedStorageBackupEligibilityService $managedStorageBackups,
         private readonly SyncRestoreJobExecutionStateAction $syncRestoreJobExecutionState,
     ) {}
 
@@ -52,6 +54,14 @@ class FailBackupJobAction
                 metadata: [
                     'job_public_id' => $job->public_id,
                     'agent_public_id' => $agent->public_id,
+                    'retryable' => (bool) ($attributes['retryable'] ?? false),
+                ],
+            );
+
+            $job = $this->managedStorageBackups->releaseReservation(
+                job: $job,
+                reason: 'backup_job_failed',
+                metadata: [
                     'retryable' => (bool) ($attributes['retryable'] ?? false),
                 ],
             );

@@ -13,9 +13,6 @@ use Illuminate\Support\Facades\DB;
 
 class StorageAccountingService
 {
-    /**
-     * @param  array<string, mixed>|null  $previousState
-     */
     public function __construct(
         private readonly AuditLogService $auditLogService,
     ) {}
@@ -90,8 +87,10 @@ class StorageAccountingService
                 $current = $currentContributions[$key] ?? $this->emptyContribution();
                 $delta = [
                     'used_bytes' => $current['used_bytes'] - $previous['used_bytes'],
+                    'reserved_bytes' => 0,
                     'deleted_bytes' => $current['deleted_bytes'] - $previous['deleted_bytes'],
                     'artifact_count' => $current['artifact_count'] - $previous['artifact_count'],
+                    'reserved_artifact_count' => 0,
                     'deleted_artifact_count' => $current['deleted_artifact_count'] - $previous['deleted_artifact_count'],
                 ];
 
@@ -108,35 +107,69 @@ class StorageAccountingService
 
                 $usage->forceFill([
                     'used_bytes' => max(0, $usage->used_bytes + $delta['used_bytes']),
+                    'reserved_bytes' => max(0, $usage->reserved_bytes + $delta['reserved_bytes']),
                     'deleted_bytes' => max(0, $usage->deleted_bytes + $delta['deleted_bytes']),
                     'artifact_count' => max(0, $usage->artifact_count + $delta['artifact_count']),
+                    'reserved_artifact_count' => max(0, $usage->reserved_artifact_count + $delta['reserved_artifact_count']),
                     'deleted_artifact_count' => max(0, $usage->deleted_artifact_count + $delta['deleted_artifact_count']),
                 ])->save();
 
-                $event = StorageUsageEvent::query()->create([
-                    'workspace_id' => $workspaceId,
-                    'workspace_storage_usage_id' => $usage->getKey(),
-                    'backup_artifact_id' => $artifact->getKey(),
-                    'storage_mode' => $storageMode,
-                    'event_type' => $eventType,
-                    'delta_used_bytes' => $delta['used_bytes'],
-                    'delta_deleted_bytes' => $delta['deleted_bytes'],
-                    'delta_artifact_count' => $delta['artifact_count'],
-                    'delta_deleted_artifact_count' => $delta['deleted_artifact_count'],
-                    'resulting_used_bytes' => $usage->used_bytes,
-                    'resulting_deleted_bytes' => $usage->deleted_bytes,
-                    'resulting_artifact_count' => $usage->artifact_count,
-                    'resulting_deleted_artifact_count' => $usage->deleted_artifact_count,
-                    'metadata' => array_merge($metadata, [
+                $event = $this->recordUsageEvent(
+                    workspaceId: $workspaceId,
+                    usage: $usage,
+                    storageMode: $storageMode,
+                    eventType: $eventType,
+                    delta: $delta,
+                    backupArtifactId: $artifact->getKey(),
+                    metadata: array_merge($metadata, [
                         'artifact_public_id' => $artifact->public_id,
                         'storage_path' => $artifact->storage_path,
                     ]),
-                    'occurred_at' => now(),
-                ]);
+                );
 
-                $this->recordManagedStorageAudit($artifact, $storageMode, $eventType, $usage, $event);
+                $this->recordManagedStorageArtifactAudit($artifact, $storageMode, $eventType, $usage, $event);
             }
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    public function reserveCapacity(
+        Workspace $workspace,
+        StorageMode $storageMode,
+        int $bytes,
+        int $artifactCount = 1,
+        array $metadata = [],
+    ): WorkspaceStorageUsage {
+        return $this->adjustReservation(
+            workspace: $workspace,
+            storageMode: $storageMode,
+            deltaBytes: max($bytes, 0),
+            deltaArtifactCount: max($artifactCount, 0),
+            eventType: StorageUsageEventType::ReservationCreated,
+            metadata: $metadata,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    public function releaseReservedCapacity(
+        Workspace $workspace,
+        StorageMode $storageMode,
+        int $bytes,
+        int $artifactCount = 1,
+        array $metadata = [],
+    ): WorkspaceStorageUsage {
+        return $this->adjustReservation(
+            workspace: $workspace,
+            storageMode: $storageMode,
+            deltaBytes: -1 * max($bytes, 0),
+            deltaArtifactCount: -1 * max($artifactCount, 0),
+            eventType: StorageUsageEventType::ReservationReleased,
+            metadata: $metadata,
+        );
     }
 
     public function recalculateWorkspaceUsage(Workspace $workspace, StorageMode $storageMode): WorkspaceStorageUsage
@@ -146,8 +179,10 @@ class StorageAccountingService
             $aggregate = $this->aggregateUsage($workspace, $storageMode);
             $delta = [
                 'used_bytes' => $aggregate['used_bytes'] - $usage->used_bytes,
+                'reserved_bytes' => 0,
                 'deleted_bytes' => $aggregate['deleted_bytes'] - $usage->deleted_bytes,
                 'artifact_count' => $aggregate['artifact_count'] - $usage->artifact_count,
+                'reserved_artifact_count' => 0,
                 'deleted_artifact_count' => $aggregate['deleted_artifact_count'] - $usage->deleted_artifact_count,
             ];
 
@@ -159,25 +194,16 @@ class StorageAccountingService
                 'last_recalculated_at' => now(),
             ])->save();
 
-            $event = StorageUsageEvent::query()->create([
-                'workspace_id' => $workspace->getKey(),
-                'workspace_storage_usage_id' => $usage->getKey(),
-                'backup_artifact_id' => null,
-                'storage_mode' => $storageMode,
-                'event_type' => StorageUsageEventType::UsageRecalculated,
-                'delta_used_bytes' => $delta['used_bytes'],
-                'delta_deleted_bytes' => $delta['deleted_bytes'],
-                'delta_artifact_count' => $delta['artifact_count'],
-                'delta_deleted_artifact_count' => $delta['deleted_artifact_count'],
-                'resulting_used_bytes' => $usage->used_bytes,
-                'resulting_deleted_bytes' => $usage->deleted_bytes,
-                'resulting_artifact_count' => $usage->artifact_count,
-                'resulting_deleted_artifact_count' => $usage->deleted_artifact_count,
-                'metadata' => [
+            $event = $this->recordUsageEvent(
+                workspaceId: $workspace->getKey(),
+                usage: $usage,
+                storageMode: $storageMode,
+                eventType: StorageUsageEventType::UsageRecalculated,
+                delta: $delta,
+                metadata: [
                     'recalculated' => true,
                 ],
-                'occurred_at' => now(),
-            ]);
+            );
 
             if ($storageMode === StorageMode::PlatformManaged) {
                 $this->auditLogService->record(
@@ -187,8 +213,10 @@ class StorageAccountingService
                     metadata: [
                         'storage_mode' => $storageMode->value,
                         'used_bytes' => $usage->used_bytes,
+                        'reserved_bytes' => $usage->reserved_bytes,
                         'deleted_bytes' => $usage->deleted_bytes,
                         'artifact_count' => $usage->artifact_count,
+                        'reserved_artifact_count' => $usage->reserved_artifact_count,
                         'deleted_artifact_count' => $usage->deleted_artifact_count,
                         'storage_usage_event_id' => $event->getKey(),
                     ],
@@ -214,8 +242,11 @@ class StorageAccountingService
             return [
                 'storage_mode' => $storageMode->value,
                 'used_bytes' => $aggregate['used_bytes'],
+                'reserved_bytes' => 0,
+                'consumed_bytes' => $aggregate['used_bytes'],
                 'deleted_bytes' => $aggregate['deleted_bytes'],
                 'artifact_count' => $aggregate['artifact_count'],
+                'reserved_artifact_count' => 0,
                 'deleted_artifact_count' => $aggregate['deleted_artifact_count'],
                 'last_recalculated_at' => null,
             ];
@@ -224,8 +255,11 @@ class StorageAccountingService
         return [
             'storage_mode' => $storageMode->value,
             'used_bytes' => (int) $usage->used_bytes,
+            'reserved_bytes' => (int) $usage->reserved_bytes,
+            'consumed_bytes' => (int) $usage->used_bytes + (int) $usage->reserved_bytes,
             'deleted_bytes' => (int) $usage->deleted_bytes,
             'artifact_count' => (int) $usage->artifact_count,
+            'reserved_artifact_count' => (int) $usage->reserved_artifact_count,
             'deleted_artifact_count' => (int) $usage->deleted_artifact_count,
             'last_recalculated_at' => $usage->last_recalculated_at?->toIso8601String(),
         ];
@@ -238,7 +272,9 @@ class StorageAccountingService
     {
         $customerManaged = $this->usageSummary($workspace, StorageMode::CustomerManaged);
         $platformManaged = $this->usageSummary($workspace, StorageMode::PlatformManaged);
-        $remainingBytes = $platformQuotaBytes !== null ? max($platformQuotaBytes - $platformManaged['used_bytes'], 0) : null;
+        $remainingBytes = $platformQuotaBytes !== null
+            ? max($platformQuotaBytes - $platformManaged['consumed_bytes'], 0)
+            : null;
 
         return [
             'workspace_id' => $workspace->getKey(),
@@ -249,11 +285,78 @@ class StorageAccountingService
             ]),
             'totals' => [
                 'used_bytes' => $customerManaged['used_bytes'] + $platformManaged['used_bytes'],
+                'reserved_bytes' => $customerManaged['reserved_bytes'] + $platformManaged['reserved_bytes'],
+                'consumed_bytes' => $customerManaged['consumed_bytes'] + $platformManaged['consumed_bytes'],
                 'deleted_bytes' => $customerManaged['deleted_bytes'] + $platformManaged['deleted_bytes'],
                 'artifact_count' => $customerManaged['artifact_count'] + $platformManaged['artifact_count'],
+                'reserved_artifact_count' => $customerManaged['reserved_artifact_count'] + $platformManaged['reserved_artifact_count'],
                 'deleted_artifact_count' => $customerManaged['deleted_artifact_count'] + $platformManaged['deleted_artifact_count'],
             ],
         ];
+    }
+
+    public function lockUsageRecord(Workspace $workspace, StorageMode $storageMode): WorkspaceStorageUsage
+    {
+        return $this->lockUsage($workspace->getKey(), $storageMode);
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    private function adjustReservation(
+        Workspace $workspace,
+        StorageMode $storageMode,
+        int $deltaBytes,
+        int $deltaArtifactCount,
+        StorageUsageEventType $eventType,
+        array $metadata = [],
+    ): WorkspaceStorageUsage {
+        return DB::transaction(function () use (
+            $workspace,
+            $storageMode,
+            $deltaBytes,
+            $deltaArtifactCount,
+            $eventType,
+            $metadata,
+        ): WorkspaceStorageUsage {
+            $usage = $this->lockUsage($workspace->getKey(), $storageMode);
+
+            if ($deltaBytes === 0 && $deltaArtifactCount === 0) {
+                return $usage;
+            }
+
+            $usage->forceFill([
+                'reserved_bytes' => max(0, $usage->reserved_bytes + $deltaBytes),
+                'reserved_artifact_count' => max(0, $usage->reserved_artifact_count + $deltaArtifactCount),
+            ])->save();
+
+            $event = $this->recordUsageEvent(
+                workspaceId: $workspace->getKey(),
+                usage: $usage,
+                storageMode: $storageMode,
+                eventType: $eventType,
+                delta: [
+                    'used_bytes' => 0,
+                    'reserved_bytes' => $deltaBytes,
+                    'deleted_bytes' => 0,
+                    'artifact_count' => 0,
+                    'reserved_artifact_count' => $deltaArtifactCount,
+                    'deleted_artifact_count' => 0,
+                ],
+                metadata: $metadata,
+            );
+
+            $this->recordManagedStorageReservationAudit(
+                workspace: $workspace,
+                usage: $usage,
+                storageMode: $storageMode,
+                eventType: $eventType,
+                event: $event,
+                metadata: $metadata,
+            );
+
+            return $usage->fresh();
+        });
     }
 
     private function lockUsage(int $workspaceId, StorageMode $storageMode): WorkspaceStorageUsage
@@ -278,6 +381,42 @@ class StorageAccountingService
             ->where('storage_mode', $storageMode->value)
             ->lockForUpdate()
             ->firstOrFail();
+    }
+
+    /**
+     * @param  array<string, mixed>  $delta
+     * @param  array<string, mixed>  $metadata
+     */
+    private function recordUsageEvent(
+        int $workspaceId,
+        WorkspaceStorageUsage $usage,
+        StorageMode $storageMode,
+        StorageUsageEventType $eventType,
+        array $delta,
+        ?int $backupArtifactId = null,
+        array $metadata = [],
+    ): StorageUsageEvent {
+        return StorageUsageEvent::query()->create([
+            'workspace_id' => $workspaceId,
+            'workspace_storage_usage_id' => $usage->getKey(),
+            'backup_artifact_id' => $backupArtifactId,
+            'storage_mode' => $storageMode,
+            'event_type' => $eventType,
+            'delta_used_bytes' => (int) ($delta['used_bytes'] ?? 0),
+            'delta_reserved_bytes' => (int) ($delta['reserved_bytes'] ?? 0),
+            'delta_deleted_bytes' => (int) ($delta['deleted_bytes'] ?? 0),
+            'delta_artifact_count' => (int) ($delta['artifact_count'] ?? 0),
+            'delta_reserved_artifact_count' => (int) ($delta['reserved_artifact_count'] ?? 0),
+            'delta_deleted_artifact_count' => (int) ($delta['deleted_artifact_count'] ?? 0),
+            'resulting_used_bytes' => (int) $usage->used_bytes,
+            'resulting_reserved_bytes' => (int) $usage->reserved_bytes,
+            'resulting_deleted_bytes' => (int) $usage->deleted_bytes,
+            'resulting_artifact_count' => (int) $usage->artifact_count,
+            'resulting_reserved_artifact_count' => (int) $usage->reserved_artifact_count,
+            'resulting_deleted_artifact_count' => (int) $usage->deleted_artifact_count,
+            'metadata' => $metadata,
+            'occurred_at' => now(),
+        ]);
     }
 
     /**
@@ -353,7 +492,7 @@ class StorageAccountingService
         return $workspaceId.':'.$storageMode->value;
     }
 
-    private function recordManagedStorageAudit(
+    private function recordManagedStorageArtifactAudit(
         BackupArtifact $artifact,
         StorageMode $storageMode,
         StorageUsageEventType $eventType,
@@ -379,10 +518,49 @@ class StorageAccountingService
                 'artifact_public_id' => $artifact->public_id,
                 'storage_usage_event_id' => $event->getKey(),
                 'used_bytes' => $usage->used_bytes,
+                'reserved_bytes' => $usage->reserved_bytes,
                 'deleted_bytes' => $usage->deleted_bytes,
                 'artifact_count' => $usage->artifact_count,
+                'reserved_artifact_count' => $usage->reserved_artifact_count,
                 'deleted_artifact_count' => $usage->deleted_artifact_count,
             ],
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    private function recordManagedStorageReservationAudit(
+        Workspace $workspace,
+        WorkspaceStorageUsage $usage,
+        StorageMode $storageMode,
+        StorageUsageEventType $eventType,
+        StorageUsageEvent $event,
+        array $metadata = [],
+    ): void {
+        if ($storageMode !== StorageMode::PlatformManaged) {
+            return;
+        }
+
+        $auditEvent = match ($eventType) {
+            StorageUsageEventType::ReservationReleased => 'managed_storage.reservation_released',
+            default => 'managed_storage.reservation_recorded',
+        };
+
+        $this->auditLogService->record(
+            event: $auditEvent,
+            workspace: $workspace,
+            auditable: $usage,
+            metadata: array_merge($metadata, [
+                'storage_mode' => $storageMode->value,
+                'storage_usage_event_id' => $event->getKey(),
+                'used_bytes' => $usage->used_bytes,
+                'reserved_bytes' => $usage->reserved_bytes,
+                'deleted_bytes' => $usage->deleted_bytes,
+                'artifact_count' => $usage->artifact_count,
+                'reserved_artifact_count' => $usage->reserved_artifact_count,
+                'deleted_artifact_count' => $usage->deleted_artifact_count,
+            ]),
         );
     }
 }

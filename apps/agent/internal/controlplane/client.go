@@ -47,6 +47,7 @@ type apiResponse[T any] struct {
 type apiErrorResponse struct {
 	Message string              `json:"message"`
 	Errors  map[string][]string `json:"errors"`
+	Meta    map[string]any      `json:"meta"`
 }
 
 type registerRequest struct {
@@ -418,6 +419,9 @@ func (client *Client) postJSONOnce(
 				Path:      path,
 				Status:    response.StatusCode,
 				Message:   apiError.Message,
+				Code:      apiErrorCode(apiError.Meta),
+				Errors:    apiError.Errors,
+				Meta:      apiError.Meta,
 				Retryable: response.StatusCode == http.StatusTooManyRequests || response.StatusCode >= http.StatusInternalServerError,
 			}
 		}
@@ -455,4 +459,10 @@ func (client *Client) postJSONOnce(
 	}
 
 	return nil
+}
+
+func apiErrorCode(meta map[string]any) string {
+	code, _ := meta["code"].(string)
+
+	return code
 }

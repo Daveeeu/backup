@@ -2,14 +2,21 @@
 
 namespace App\Application\Backups\Actions;
 
+use App\Application\Backups\Services\ManagedStorageBackupEligibilityService;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Models\Agent;
 use App\Models\BackupJob;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class PollAgentBackupJobsAction
 {
+    public function __construct(
+        private readonly ManagedStorageBackupEligibilityService $managedStorageBackups,
+        private readonly RejectBackupJobDispatchAction $rejectBackupJobDispatch,
+    ) {}
+
     /**
      * @return Collection<int, BackupJob>
      */
@@ -37,15 +44,31 @@ class PollAgentBackupJobsAction
                 ->lockForUpdate()
                 ->get();
 
+            $dispatchableJobs = collect();
+
             foreach ($jobs as $job) {
+                try {
+                    $this->managedStorageBackups->ensureJobDispatchable($job);
+                } catch (Throwable $throwable) {
+                    ($this->rejectBackupJobDispatch)(
+                        job: $job,
+                        throwable: $throwable,
+                        reason: 'dispatch_preflight_failed',
+                    );
+
+                    continue;
+                }
+
                 $job->forceFill([
                     'status' => BackupJobStatus::Dispatched,
                     'dispatched_at' => now(),
                     'last_heartbeat_at' => now(),
                 ])->save();
+
+                $dispatchableJobs->push($job);
             }
 
-            return $jobs->map(fn (BackupJob $job) => $job->fresh()->load(['policy', 'agent']));
+            return $dispatchableJobs->map(fn (BackupJob $job) => $job->fresh()->load(['policy', 'agent']));
         });
     }
 }

@@ -6,6 +6,9 @@ type RequestError struct {
 	Path      string
 	Status    int
 	Message   string
+	Code      string
+	Errors    map[string][]string
+	Meta      map[string]any
 	Retryable bool
 	Err       error
 }
@@ -30,4 +33,13 @@ func IsRetryable(err error) bool {
 	}
 
 	return requestError.Retryable
+}
+
+func ErrorCode(err error) string {
+	requestError, ok := err.(*RequestError)
+	if !ok {
+		return ""
+	}
+
+	return requestError.Code
 }

@@ -194,10 +194,20 @@ h2 {
   gap: 0.35rem;
 }
 
+.quota-detail {
+  color: var(--text-tertiary);
+  font-size: 0.9rem;
+}
+
 .limit-card.limit,
 .guardrail-card {
   border-color: rgba(251, 113, 133, 0.22);
   background: rgba(251, 113, 133, 0.08);
+}
+
+.guardrail-card.quota-alert:not(.limit) {
+  border-color: rgba(251, 191, 36, 0.22);
+  background: rgba(251, 191, 36, 0.08);
 }
 
 .guardrail-card.subtle {

@@ -8,5 +8,7 @@ enum StorageUsageEventType: string
     case ArtifactUpdated = 'artifact_updated';
     case ArtifactDeleted = 'artifact_deleted';
     case ArtifactRestored = 'artifact_restored';
+    case ReservationCreated = 'reservation_created';
+    case ReservationReleased = 'reservation_released';
     case UsageRecalculated = 'usage_recalculated';
 }

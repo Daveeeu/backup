@@ -220,6 +220,10 @@ func (app *App) processJob(ctx context.Context, state identity.State, job jobs.J
 	)
 
 	if err := app.controlPlane.StartJob(ctx, state, job.ID); err != nil {
+		if app.shouldSkipRejectedJob(err, job) {
+			return nil
+		}
+
 		return err
 	}
 
@@ -263,6 +267,17 @@ func (app *App) processJob(ctx context.Context, state identity.State, job jobs.J
 				return failErr
 			}
 
+			if app.shouldSkipRejectedJob(failErr, job) {
+				app.logger.Warn(
+					"job failure report was rejected after local execution failure",
+					slog.String("job_id", job.ID),
+					slog.String("job_type", string(job.Type)),
+					slog.Any("error", failErr),
+				)
+
+				return nil
+			}
+
 			return fmt.Errorf("job %s failed locally (%v) and could not be reported: %w", job.ID, err, failErr)
 		}
 
@@ -302,6 +317,16 @@ func (app *App) processJob(ctx context.Context, state identity.State, job jobs.J
 					return failErr
 				}
 
+				if app.shouldSkipRejectedJob(failErr, job) {
+					app.logger.Warn(
+						"artifact registration failure could not be reported because the job was already rejected",
+						slog.String("job_id", job.ID),
+						slog.Any("error", failErr),
+					)
+
+					return nil
+				}
+
 				return fmt.Errorf("artifact registration failed for job %s (%v) and could not be reported: %w", job.ID, registerErr, failErr)
 			}
 
@@ -329,6 +354,10 @@ func (app *App) processJob(ctx context.Context, state identity.State, job jobs.J
 	if err := app.controlPlane.CompleteJob(ctx, state, job.ID, result.StatusMessage, result.Result); err != nil {
 		app.healthState.MarkError(err)
 
+		if app.shouldSkipRejectedJob(err, job) {
+			return nil
+		}
+
 		return err
 	}
 
@@ -339,6 +368,46 @@ func (app *App) processJob(ctx context.Context, state identity.State, job jobs.J
 	)
 
 	return nil
+}
+
+func (app *App) shouldSkipRejectedJob(err error, job jobs.Job) bool {
+	if controlplane.IsRetryable(err) {
+		return false
+	}
+
+	requestError, ok := err.(*controlplane.RequestError)
+	if !ok {
+		return false
+	}
+
+	switch requestError.Code {
+	case "workspace_limit_exceeded", "workspace_feature_unavailable", "workspace_feature_consent_required":
+		app.logger.Warn(
+			"control plane rejected backup job before completion",
+			slog.String("job_id", job.ID),
+			slog.String("job_type", string(job.Type)),
+			slog.Int("status", requestError.Status),
+			slog.String("code", requestError.Code),
+			slog.String("message", requestError.Message),
+		)
+
+		return true
+	}
+
+	if requestError.Status == 409 || requestError.Status == 422 {
+		app.logger.Warn(
+			"control plane rejected job transition",
+			slog.String("job_id", job.ID),
+			slog.String("job_type", string(job.Type)),
+			slog.Int("status", requestError.Status),
+			slog.String("code", requestError.Code),
+			slog.String("message", requestError.Message),
+		)
+
+		return true
+	}
+
+	return false
 }
 
 func (app *App) handleRetryable(operation string, err error) bool {

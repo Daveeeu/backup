@@ -32,6 +32,12 @@ type ManagedStorageInfoCard = {
   detail: string;
 };
 
+type ManagedStorageWarningState = {
+  tone: 'warning' | 'danger';
+  title: string;
+  detail: string;
+};
+
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
@@ -70,7 +76,43 @@ export class DashboardPageComponent implements OnInit {
       return 'Managed storage is not allocated on this workspace.';
     }
 
-    return `${this.formatBytes(managed.usage_bytes)} / ${this.formatBytes(managed.quota_bytes)}`;
+    const reservedBytes = managed.reserved_bytes ?? 0;
+    const committed = `${this.formatBytes(managed.usage_bytes)} / ${this.formatBytes(managed.quota_bytes)}`;
+
+    if (reservedBytes <= 0) {
+      return committed;
+    }
+
+    return `${committed} · ${this.formatBytes(reservedBytes)} reserved`;
+  });
+  protected readonly managedStorageWarning = computed<ManagedStorageWarningState | null>(() => {
+    const managed = this.managedStorage();
+
+    if (!managed?.available) {
+      return null;
+    }
+
+    if (managed.ready && (managed.remaining_bytes ?? 1) <= 0) {
+      return {
+        tone: 'danger',
+        title: 'Platform-managed quota is exhausted',
+        detail:
+          'New platform-managed backup jobs stay blocked until reserved or committed capacity is reclaimed.',
+      };
+    }
+
+    if (managed.ready && ((managed.reserved_bytes ?? 0) > 0 || (managed.usage_percentage ?? 0) >= 80)) {
+      return {
+        tone: 'warning',
+        title: 'Platform-managed capacity is getting tight',
+        detail:
+          (managed.reserved_bytes ?? 0) > 0
+            ? `${this.formatBytes(managed.reserved_bytes ?? 0)} is already reserved for queued or running backup jobs.`
+            : 'The next platform-managed backup may be rejected if it exceeds the remaining quota.',
+      };
+    }
+
+    return null;
   });
   protected readonly usageCards = computed<UsageCard[]>(() =>
     this.subscriptionSummary.usage().map((metric) => ({
@@ -176,7 +218,11 @@ export class DashboardPageComponent implements OnInit {
             : 'Plan gated',
         detail:
           platform?.quota_bytes !== null && platform?.quota_bytes !== undefined
-            ? `${this.formatBytes(platform.usage_bytes ?? 0)} in use across platform-managed artifacts.`
+            ? `${this.formatBytes(platform.usage_bytes ?? 0)} committed${
+                (platform.reserved_bytes ?? 0) > 0
+                  ? `, ${this.formatBytes(platform.reserved_bytes ?? 0)} reserved for queued jobs.`
+                  : ' across platform-managed artifacts.'
+              }`
             : 'Managed quota appears only on workspaces whose plan enables the feature.',
       },
       {

@@ -8,8 +8,10 @@ use App\Application\Backups\Actions\CompleteBackupJobAction;
 use App\Application\Backups\Actions\FailBackupJobAction;
 use App\Application\Backups\Actions\MarkBackupJobStartedAction;
 use App\Application\Backups\Actions\PollAgentBackupJobsAction;
+use App\Application\Backups\Actions\RejectBackupJobDispatchAction;
 use App\Application\Backups\Actions\RegisterBackupArtifactAction;
 use App\Application\Backups\Actions\UpdateBackupJobProgressAction;
+use App\Application\Backups\Services\ManagedStorageBackupEligibilityService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Backups\BackupJobProgressRequest;
 use App\Http\Requests\Api\V1\Backups\CompleteBackupJobRequest;
@@ -26,6 +28,7 @@ use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+use Throwable;
 
 class AgentBackupJobController extends Controller
 {
@@ -59,6 +62,8 @@ class AgentBackupJobController extends Controller
         string $jobPublicId,
         AuthenticateAgentIdentityAction $authenticateAgentIdentity,
         RecordAgentCheckInAction $recordAgentCheckIn,
+        ManagedStorageBackupEligibilityService $managedStorageBackups,
+        RejectBackupJobDispatchAction $rejectBackupJobDispatch,
         MarkBackupJobStartedAction $markBackupJobStarted,
     ): JsonResponse {
         ['agent' => $agent, 'identity' => $identity] = $this->authenticate($request, $authenticateAgentIdentity);
@@ -68,6 +73,18 @@ class AgentBackupJobController extends Controller
 
         if (! in_array($job->status->value, ['pending', 'dispatched', 'running'], true)) {
             throw new ConflictHttpException('Backup job cannot be started in its current state.');
+        }
+
+        try {
+            $managedStorageBackups->ensureJobDispatchable($job);
+        } catch (Throwable $throwable) {
+            $rejectBackupJobDispatch(
+                job: $job,
+                throwable: $throwable,
+                reason: 'agent_start_preflight_failed',
+            );
+
+            throw $throwable;
         }
 
         $job = $markBackupJobStarted($agent, $job);

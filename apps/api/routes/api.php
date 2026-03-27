@@ -93,6 +93,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/workspaces/current/backup-policies', [BackupPolicyController::class, 'index']);
         Route::get('/workspaces/current/backup-policies/{backupPolicyId}', [BackupPolicyController::class, 'show']);
         Route::get('/workspaces/current/backup-jobs', [BackupJobController::class, 'index']);
+        Route::get('/workspaces/current/backup-artifacts/retention-summary', [WorkspaceBackupArtifactController::class, 'retentionSummary']);
+        Route::get('/workspaces/current/backup-artifacts/expiring', [WorkspaceBackupArtifactController::class, 'expiring']);
+        Route::get('/workspaces/current/backup-artifacts/purge-history', [WorkspaceBackupArtifactController::class, 'purgeHistory']);
         Route::get('/workspaces/current/backup-artifacts', [WorkspaceBackupArtifactController::class, 'index']);
         Route::get('/workspaces/current/restore-jobs', [WorkspaceRestoreJobController::class, 'index']);
         Route::get('/workspaces/current/storage-targets', [StorageTargetController::class, 'index']);

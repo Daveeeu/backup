@@ -16,8 +16,10 @@ class WorkspaceStorageUsage extends Model
         'workspace_id',
         'storage_mode',
         'used_bytes',
+        'reserved_bytes',
         'deleted_bytes',
         'artifact_count',
+        'reserved_artifact_count',
         'deleted_artifact_count',
         'last_recalculated_at',
     ];
@@ -27,8 +29,10 @@ class WorkspaceStorageUsage extends Model
         return [
             'storage_mode' => StorageMode::class,
             'used_bytes' => 'integer',
+            'reserved_bytes' => 'integer',
             'deleted_bytes' => 'integer',
             'artifact_count' => 'integer',
+            'reserved_artifact_count' => 'integer',
             'deleted_artifact_count' => 'integer',
             'last_recalculated_at' => 'datetime',
         ];

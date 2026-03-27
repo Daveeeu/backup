@@ -156,7 +156,15 @@ class WorkspaceEntitlementService
         );
     }
 
-    public function ensureManagedStorageQuotaAvailable(Workspace $workspace, int $requestedBytes, int $currentBytes): void
+    /**
+     * @param  array<string, mixed>  $extraMeta
+     */
+    public function ensureManagedStorageQuotaAvailable(
+        Workspace $workspace,
+        int $requestedBytes,
+        int $currentBytes,
+        array $extraMeta = [],
+    ): void
     {
         $plan = $this->plan($workspace);
         $limitGb = $this->planResolver->resolveLimit($plan, PlanLimitKey::ManagedStorageQuotaGb);
@@ -178,18 +186,18 @@ class WorkspaceEntitlementService
             planCode: $plan->code,
             field: 'managed_storage',
             message: sprintf(
-                'The %s plan includes %d GB of platform-managed storage. This workspace already uses %s and the requested artifact would exceed that quota.',
+                'The %s plan includes %d GB of platform-managed storage. This workspace already commits %s and the requested backup would exceed that quota.',
                 ucfirst($plan->code),
                 $limitGb,
                 $this->humanBytes($currentBytes),
             ),
-            extraMeta: [
+            extraMeta: array_merge([
                 'current_bytes' => $currentBytes,
                 'requested_bytes' => $requestedBytes,
                 'limit_bytes' => $limitBytes,
                 'storage_source' => StorageTargetSource::PlatformManaged->value,
                 'storage_mode' => StorageMode::PlatformManaged->value,
-            ],
+            ], $extraMeta),
         );
     }
 
@@ -215,7 +223,9 @@ class WorkspaceEntitlementService
         $quotaBytes = $quotaGb !== null ? $quotaGb * self::BYTES_PER_GIGABYTE : null;
         $usageSummary = $this->storageAccounting->usageSummary($workspace, StorageMode::PlatformManaged);
         $usageBytes = (int) $usageSummary['used_bytes'];
-        $remainingBytes = $quotaBytes !== null ? max($quotaBytes - $usageBytes, 0) : null;
+        $reservedBytes = (int) ($usageSummary['reserved_bytes'] ?? 0);
+        $consumedBytes = (int) ($usageSummary['consumed_bytes'] ?? ($usageBytes + $reservedBytes));
+        $remainingBytes = $quotaBytes !== null ? max($quotaBytes - $consumedBytes, 0) : null;
         $retentionLimitDays = $this->planResolver->resolveLimit($plan, PlanLimitKey::ArtifactRetentionDays);
         $target = $workspace->storageTargets()
             ->where('source', StorageTargetSource::PlatformManaged->value)
@@ -231,14 +241,17 @@ class WorkspaceEntitlementService
             'quota_gb' => $quotaGb,
             'quota_bytes' => $quotaBytes,
             'usage_bytes' => $usageBytes,
+            'reserved_bytes' => $reservedBytes,
+            'consumed_bytes' => $consumedBytes,
             'remaining_bytes' => $remainingBytes,
             'artifact_count' => (int) $usageSummary['artifact_count'],
+            'reserved_artifact_count' => (int) ($usageSummary['reserved_artifact_count'] ?? 0),
             'deleted_bytes' => (int) $usageSummary['deleted_bytes'],
             'deleted_artifact_count' => (int) $usageSummary['deleted_artifact_count'],
             'storage_mode' => $usageSummary['storage_mode'],
             'last_recalculated_at' => $usageSummary['last_recalculated_at'],
             'usage_percentage' => $quotaBytes !== null && $quotaBytes > 0
-                ? min((int) round(($usageBytes / $quotaBytes) * 100), 100)
+                ? min((int) round(($consumedBytes / $quotaBytes) * 100), 100)
                 : null,
             'retention_limit_days' => $retentionLimitDays,
             'requires_terms_acceptance' => $available && $configured && ! $accepted,
