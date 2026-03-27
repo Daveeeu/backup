@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Application\Infrastructure\Networking\DnsNetworkAddressResolver;
+use App\Application\Infrastructure\Networking\NetworkAddressResolver;
 use App\Models\BackupArtifact;
 use App\Models\BackupJob;
 use App\Models\BackupPolicy;
@@ -31,7 +33,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(NetworkAddressResolver::class, DnsNetworkAddressResolver::class);
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Application\DatabaseConnections\Actions;
 
 use App\Application\Audit\AuditLogService;
 use App\Application\DatabaseConnections\Support\DatabaseConnectionTester;
+use App\Application\Infrastructure\Networking\UnsafeNetworkTargetException;
 use App\Models\DatabaseConnection;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -41,15 +42,21 @@ class TestDatabaseConnectionAction
                 'message' => $message,
             ];
         } catch (Throwable $throwable) {
+            $metadata = [
+                'database_connection_id' => $databaseConnection->getKey(),
+                'success' => false,
+            ];
+
+            if ($throwable instanceof UnsafeNetworkTargetException) {
+                $metadata = array_merge($metadata, $throwable->meta());
+            }
+
             $this->auditLogService->record(
                 event: 'database_connection.connection_tested',
                 actor: $actor,
                 workspace: $databaseConnection->workspace,
                 auditable: $databaseConnection,
-                metadata: [
-                    'database_connection_id' => $databaseConnection->getKey(),
-                    'success' => false,
-                ],
+                metadata: $metadata,
                 request: $request,
             );
 

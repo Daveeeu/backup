@@ -137,6 +137,7 @@ class WorkspaceResourceSettingsTest extends TestCase
             'provider' => 's3',
             'bucket' => 'workspace-bucket',
             'region' => 'eu-central-1',
+            'endpoint' => 'https://storage.example.com',
             'access_key' => 'AKIATEST',
             'secret_key' => 'top-secret',
             'is_default' => true,
@@ -164,6 +165,35 @@ class WorkspaceResourceSettingsTest extends TestCase
             'access_key' => 'KEY',
             'secret_key' => 'SECRET',
         ])->assertForbidden();
+    }
+
+    public function test_storage_target_connection_test_blocks_private_endpoint_targets(): void
+    {
+        [$operator, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Operator);
+
+        $storageTarget = StorageTarget::query()->create([
+            'workspace_id' => $workspace->getKey(),
+            'name' => 'Internal MinIO',
+            'provider' => 'minio',
+            'bucket' => 'workspace-bucket',
+            'region' => 'eu-central-1',
+            'endpoint' => 'https://minio.internal',
+            'access_key' => 'AKIATEST',
+            'secret_key' => 'top-secret',
+            'is_default' => true,
+        ]);
+
+        Sanctum::actingAs($operator);
+
+        $this->postJson('/api/v1/workspaces/current/storage-targets/'.$storageTarget->getKey().'/test')
+            ->assertStatus(422)
+            ->assertJsonPath('errors.connection.0', 'Connection tests do not allow the host "minio.internal".');
+
+        $this->assertDatabaseHas('audit_logs', [
+            'workspace_id' => $workspace->getKey(),
+            'actor_id' => $operator->getKey(),
+            'event' => 'storage_target.connection_tested',
+        ]);
     }
 
     public function test_free_plan_blocks_creating_storage_targets_beyond_limit(): void
@@ -275,7 +305,7 @@ class WorkspaceResourceSettingsTest extends TestCase
             'workspace_id' => $workspace->getKey(),
             'name' => 'Analytics replica',
             'driver' => 'postgres',
-            'host' => 'analytics.internal',
+            'host' => 'analytics.example.com',
             'port' => 5432,
             'database' => 'analytics',
             'username' => 'analytics_user',
@@ -294,6 +324,38 @@ class WorkspaceResourceSettingsTest extends TestCase
         $this->postJson('/api/v1/workspaces/current/database-connections/'.$databaseConnection->getKey().'/test')
             ->assertOk()
             ->assertJsonPath('data.result.message', 'Database connection verified successfully.');
+
+        $this->assertDatabaseHas('audit_logs', [
+            'workspace_id' => $workspace->getKey(),
+            'actor_id' => $user->getKey(),
+            'event' => 'database_connection.connection_tested',
+        ]);
+    }
+
+    public function test_database_connection_test_endpoint_blocks_private_ip_targets(): void
+    {
+        [$user, $workspace] = $this->createWorkspaceUser(WorkspaceRole::Operator);
+
+        $databaseConnection = DatabaseConnection::query()->create([
+            'workspace_id' => $workspace->getKey(),
+            'name' => 'Loopback replica',
+            'driver' => 'postgres',
+            'host' => '127.0.0.1',
+            'port' => 5432,
+            'database' => 'analytics',
+            'username' => 'analytics_user',
+            'password' => 'analytics-secret',
+            'ssl_mode' => null,
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/v1/workspaces/current/database-connections/'.$databaseConnection->getKey().'/test')
+            ->assertStatus(422)
+            ->assertJsonPath(
+                'errors.connection.0',
+                'Connection tests do not allow "127.0.0.1" because it resolves to a private or reserved IP address.',
+            );
 
         $this->assertDatabaseHas('audit_logs', [
             'workspace_id' => $workspace->getKey(),
