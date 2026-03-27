@@ -227,6 +227,65 @@ func (app *App) processJob(ctx context.Context, state identity.State, job jobs.J
 		return err
 	}
 
+	if job.NeedsSecretResolution() {
+		resolvedSecrets, err := app.controlPlane.ResolveJobSecrets(ctx, state, job.ID)
+		if err != nil {
+			app.healthState.MarkError(err)
+
+			if controlplane.IsRetryable(err) {
+				return err
+			}
+
+			failResult := map[string]any{
+				"workflow":                 string(job.Type),
+				"job_type":                 string(job.Type),
+				"secret_resolution_failed": true,
+			}
+
+			if requestError, ok := err.(*controlplane.RequestError); ok && requestError.Code != "" {
+				failResult["error_code"] = requestError.Code
+			}
+
+			if failErr := app.controlPlane.FailJob(
+				ctx,
+				state,
+				job.ID,
+				err.Error(),
+				"Job secrets could not be resolved on the agent.",
+				false,
+				failResult,
+			); failErr != nil {
+				if controlplane.IsRetryable(failErr) {
+					return failErr
+				}
+
+				if app.shouldSkipRejectedJob(failErr, job) {
+					app.logger.Warn(
+						"job secret resolution failure could not be reported because the job was already rejected",
+						slog.String("job_id", job.ID),
+						slog.Any("error", failErr),
+					)
+
+					return nil
+				}
+
+				return fmt.Errorf("job secret resolution failed for job %s (%v) and could not be reported: %w", job.ID, err, failErr)
+			}
+
+			app.logger.Warn(
+				"job failed during secret resolution",
+				slog.String("job_id", job.ID),
+				slog.String("job_type", string(job.Type)),
+				slog.Any("error", err),
+			)
+
+			return nil
+		}
+
+		job.ApplyResolvedSecrets(resolvedSecrets)
+		defer job.ClearResolvedSecrets()
+	}
+
 	result, err := app.jobRunner.Execute(ctx, job, jobs.ProgressReporterFunc(func(
 		ctx context.Context,
 		job jobs.Job,

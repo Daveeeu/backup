@@ -1,8 +1,9 @@
 <?php
 
-use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
+use App\Application\Secrets\Exceptions\JobSecretUnavailableException;
 use App\Application\Subscriptions\Exceptions\WorkspaceFeatureConsentRequiredException;
 use App\Application\Subscriptions\Exceptions\WorkspaceFeatureUnavailableException;
+use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
 use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\EnsurePlatformScope;
 use App\Support\Http\ApiResponse;
@@ -36,6 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'target_password',
             'access_key',
             'secret_key',
+            'secret_payload',
             'registration_token',
             'authorization',
         ]);
@@ -89,6 +91,14 @@ return Application::configure(basePath: dirname(__DIR__))
                 message: $exception->getMessage(),
                 status: $exception->status(),
                 errors: $exception->errors(),
+                meta: $exception->meta(),
+            );
+        });
+
+        $exceptions->render(function (JobSecretUnavailableException $exception, Request $request) {
+            return ApiResponse::error(
+                message: $exception->getMessage(),
+                status: $exception->status(),
                 meta: $exception->meta(),
             );
         });

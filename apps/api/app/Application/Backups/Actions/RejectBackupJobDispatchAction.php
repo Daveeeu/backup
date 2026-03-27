@@ -4,6 +4,8 @@ namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
 use App\Application\Backups\Services\ManagedStorageBackupEligibilityService;
+use App\Application\Secrets\Services\JobSecretReferenceService;
+use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Models\BackupJob;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -13,6 +15,7 @@ class RejectBackupJobDispatchAction
     public function __construct(
         private readonly AuditLogService $auditLogService,
         private readonly ManagedStorageBackupEligibilityService $managedStorageBackups,
+        private readonly JobSecretReferenceService $jobSecretReferences,
     ) {}
 
     /**
@@ -36,7 +39,7 @@ class RejectBackupJobDispatchAction
             }
 
             $job->forceFill([
-                'status' => \App\Domain\Backups\Enums\BackupJobStatus::Failed,
+                'status' => BackupJobStatus::Failed,
                 'status_message' => 'Backup job was rejected before agent execution.',
                 'error_message' => $throwable->getMessage(),
                 'result' => array_merge($job->result ?? [], $result, [
@@ -55,6 +58,8 @@ class RejectBackupJobDispatchAction
                     'job_public_id' => $job->public_id,
                 ],
             );
+
+            $this->jobSecretReferences->releaseForJob($job, $reason);
 
             $this->auditLogService->record(
                 event: 'backup_job.dispatch_rejected',

@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -28,6 +29,8 @@ type Job struct {
 	Policy       *PolicySummary `json:"policy,omitempty"`
 	QueuedAt     string         `json:"queued_at,omitempty"`
 	DispatchedAt string         `json:"dispatched_at,omitempty"`
+
+	resolvedSecrets *ResolvedSecrets
 }
 
 type Payload struct {
@@ -37,6 +40,13 @@ type Payload struct {
 	Artifact           BackupArtifact     `json:"artifact"`
 	RestoreTarget      RestoreTarget      `json:"restore_target"`
 	RestoreRequest     RestoreRequest     `json:"restore_request"`
+	SecretReference    *SecretReference   `json:"secret_reference,omitempty"`
+}
+
+type SecretReference struct {
+	ID            string `json:"id"`
+	SchemaVersion int    `json:"schema_version,omitempty"`
+	ExpiresAt     string `json:"expires_at,omitempty"`
 }
 
 type PolicySummary struct {
@@ -113,6 +123,61 @@ type RestoreRequest struct {
 	ID          string `json:"id"`
 	TargetMode  string `json:"target_mode"`
 	RequestedAt string `json:"requested_at"`
+}
+
+type ResolvedSecrets struct {
+	DatabaseConnection DatabaseConnectionSecrets `json:"database_connection,omitempty"`
+	StorageTarget      StorageTargetSecrets      `json:"storage_target,omitempty"`
+	RestoreTarget      RestoreTargetSecrets      `json:"restore_target,omitempty"`
+}
+
+type DatabaseConnectionSecrets struct {
+	Password SecretValue `json:"password,omitempty"`
+}
+
+type StorageTargetSecrets struct {
+	AccessKey SecretValue `json:"access_key,omitempty"`
+	SecretKey SecretValue `json:"secret_key,omitempty"`
+}
+
+type RestoreTargetSecrets struct {
+	Password SecretValue `json:"password,omitempty"`
+}
+
+type SecretValue []byte
+
+func (value *SecretValue) UnmarshalJSON(data []byte) error {
+	var decoded string
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return err
+	}
+
+	*value = append((*value)[:0], decoded...)
+
+	return nil
+}
+
+func (value SecretValue) String() string {
+	return string(value)
+}
+
+func (value SecretValue) IsSet() bool {
+	return strings.TrimSpace(string(value)) != ""
+}
+
+func (value *SecretValue) Zero() {
+	for index := range *value {
+		(*value)[index] = 0
+	}
+
+	*value = (*value)[:0]
+}
+
+func (secrets *ResolvedSecrets) Zero() {
+	secrets.DatabaseConnection.Password.Zero()
+	secrets.StorageTarget.AccessKey.Zero()
+	secrets.StorageTarget.SecretKey.Zero()
+	secrets.RestoreTarget.Password.Zero()
 }
 
 type Artifact struct {
@@ -270,10 +335,18 @@ func validate(job Job) error {
 			"database_connection.username": job.Payload.DatabaseConnection.Username,
 			"storage_target.provider":      job.Payload.StorageTarget.Provider,
 			"storage_target.bucket":        job.Payload.StorageTarget.Bucket,
-			"storage_target.access_key":    job.Payload.StorageTarget.AccessKey,
-			"storage_target.secret_key":    job.Payload.StorageTarget.SecretKey,
+			"storage_target.access_key":    job.storageAccessKey(),
+			"storage_target.secret_key":    job.storageSecretKey(),
 		}); err != nil {
 			return err
+		}
+
+		if strings.TrimSpace(job.databasePassword()) == "" {
+			return &WorkflowError{
+				Code:      "missing_required_field",
+				Message:   "database_connection.password is required",
+				Retryable: false,
+			}
 		}
 
 		if job.Payload.DatabaseConnection.Port <= 0 || job.Payload.DatabaseConnection.Port > 65535 {
@@ -290,13 +363,13 @@ func validate(job Job) error {
 			"artifact.checksum_sha256":    job.Payload.Artifact.ChecksumSHA256,
 			"storage_target.provider":     job.Payload.StorageTarget.Provider,
 			"storage_target.bucket":       job.Payload.StorageTarget.Bucket,
-			"storage_target.access_key":   job.Payload.StorageTarget.AccessKey,
-			"storage_target.secret_key":   job.Payload.StorageTarget.SecretKey,
+			"storage_target.access_key":   job.storageAccessKey(),
+			"storage_target.secret_key":   job.storageSecretKey(),
 			"restore_target.driver":       job.Payload.RestoreTarget.Driver,
 			"restore_target.host":         job.Payload.RestoreTarget.Host,
 			"restore_target.database":     job.Payload.RestoreTarget.Database,
 			"restore_target.username":     job.Payload.RestoreTarget.Username,
-			"restore_target.password":     job.Payload.RestoreTarget.Password,
+			"restore_target.password":     job.restoreTargetPassword(),
 			"restore_request.id":          job.Payload.RestoreRequest.ID,
 			"restore_request.target_mode": job.Payload.RestoreRequest.TargetMode,
 		}); err != nil {
@@ -487,7 +560,7 @@ func (runner *Runner) backupInput(job Job) backup.Input {
 			Port:     job.Payload.DatabaseConnection.Port,
 			Database: job.Payload.DatabaseConnection.Database,
 			Username: job.Payload.DatabaseConnection.Username,
-			Password: job.Payload.DatabaseConnection.Password,
+			Password: job.databasePassword(),
 			SSLMode:  job.Payload.DatabaseConnection.SSLMode,
 		},
 		Storage: backup.StorageTarget{
@@ -495,8 +568,8 @@ func (runner *Runner) backupInput(job Job) backup.Input {
 			Bucket:    job.Payload.StorageTarget.Bucket,
 			Region:    job.Payload.StorageTarget.Region,
 			Endpoint:  job.Payload.StorageTarget.Endpoint,
-			AccessKey: job.Payload.StorageTarget.AccessKey,
-			SecretKey: job.Payload.StorageTarget.SecretKey,
+			AccessKey: job.storageAccessKey(),
+			SecretKey: job.storageSecretKey(),
 			Prefix:    job.Payload.StorageTarget.Prefix,
 		},
 	}
@@ -525,8 +598,8 @@ func (runner *Runner) restoreInput(job Job) backup.RestoreInput {
 			Bucket:    firstNonEmpty(job.Payload.Artifact.StorageBucket, job.Payload.StorageTarget.Bucket),
 			Region:    firstNonEmpty(job.Payload.Artifact.StorageRegion, job.Payload.StorageTarget.Region),
 			Endpoint:  firstNonEmpty(job.Payload.Artifact.StorageEndpoint, job.Payload.StorageTarget.Endpoint),
-			AccessKey: job.Payload.StorageTarget.AccessKey,
-			SecretKey: job.Payload.StorageTarget.SecretKey,
+			AccessKey: job.storageAccessKey(),
+			SecretKey: job.storageSecretKey(),
 			Prefix:    job.Payload.StorageTarget.Prefix,
 		},
 		Target: backup.RestoreTarget{
@@ -538,7 +611,7 @@ func (runner *Runner) restoreInput(job Job) backup.RestoreInput {
 			MaintenanceDatabase: job.Payload.RestoreTarget.MaintenanceDatabase,
 			Database:            job.Payload.RestoreTarget.Database,
 			Username:            job.Payload.RestoreTarget.Username,
-			Password:            job.Payload.RestoreTarget.Password,
+			Password:            job.restoreTargetPassword(),
 			SSLMode:             job.Payload.RestoreTarget.SSLMode,
 			OverwriteExisting:   job.Payload.RestoreTarget.OverwriteExisting,
 		},
@@ -570,4 +643,53 @@ func firstNonEmpty(values ...string) string {
 	}
 
 	return ""
+}
+
+func (job Job) NeedsSecretResolution() bool {
+	return job.Payload.SecretReference != nil && strings.TrimSpace(job.Payload.SecretReference.ID) != ""
+}
+
+func (job *Job) ApplyResolvedSecrets(secrets ResolvedSecrets) {
+	job.resolvedSecrets = &secrets
+}
+
+func (job *Job) ClearResolvedSecrets() {
+	if job.resolvedSecrets == nil {
+		return
+	}
+
+	job.resolvedSecrets.Zero()
+	job.resolvedSecrets = nil
+}
+
+func (job Job) databasePassword() string {
+	if job.resolvedSecrets != nil && job.resolvedSecrets.DatabaseConnection.Password.IsSet() {
+		return job.resolvedSecrets.DatabaseConnection.Password.String()
+	}
+
+	return job.Payload.DatabaseConnection.Password
+}
+
+func (job Job) storageAccessKey() string {
+	if job.resolvedSecrets != nil && job.resolvedSecrets.StorageTarget.AccessKey.IsSet() {
+		return job.resolvedSecrets.StorageTarget.AccessKey.String()
+	}
+
+	return job.Payload.StorageTarget.AccessKey
+}
+
+func (job Job) storageSecretKey() string {
+	if job.resolvedSecrets != nil && job.resolvedSecrets.StorageTarget.SecretKey.IsSet() {
+		return job.resolvedSecrets.StorageTarget.SecretKey.String()
+	}
+
+	return job.Payload.StorageTarget.SecretKey
+}
+
+func (job Job) restoreTargetPassword() string {
+	if job.resolvedSecrets != nil && job.resolvedSecrets.RestoreTarget.Password.IsSet() {
+		return job.resolvedSecrets.RestoreTarget.Password.String()
+	}
+
+	return job.Payload.RestoreTarget.Password
 }

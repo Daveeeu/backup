@@ -17,12 +17,14 @@ use App\Models\AgentIdentity;
 use App\Models\BackupJob;
 use App\Models\BackupPolicy;
 use App\Models\DatabaseConnection;
+use App\Models\SecretReference;
 use App\Models\StorageTarget;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -355,13 +357,22 @@ class BackupOrchestrationTest extends TestCase
             ->assertJsonCount(1, 'data.jobs')
             ->assertJsonPath('data.jobs.0.id', $jobPublicId)
             ->assertJsonPath('data.jobs.0.job_type', 'backup_database')
-            ->assertJsonPath('data.jobs.0.payload.database_connection.password', 'secret-password')
-            ->assertJsonPath('data.jobs.0.payload.storage_target.secret_key', 'storage-secret');
+            ->assertJsonMissingPath('data.jobs.0.payload.database_connection.password')
+            ->assertJsonMissingPath('data.jobs.0.payload.storage_target.access_key')
+            ->assertJsonMissingPath('data.jobs.0.payload.storage_target.secret_key')
+            ->assertJsonPath('data.jobs.0.payload.secret_reference.schema_version', 1);
 
         $this->withHeaders($headers)
             ->postJson("/api/v1/agents/jobs/{$jobPublicId}/start")
             ->assertOk()
             ->assertJsonPath('data.job.status', BackupJobStatus::Running->value);
+
+        $this->withHeaders($headers)
+            ->postJson("/api/v1/agents/jobs/{$jobPublicId}/secrets")
+            ->assertOk()
+            ->assertJsonPath('data.secrets.database_connection.password', 'secret-password')
+            ->assertJsonPath('data.secrets.storage_target.secret_key', 'storage-secret')
+            ->assertJsonPath('data.secrets.storage_target.access_key', 'storage-access');
 
         $this->withHeaders($headers)
             ->postJson("/api/v1/agents/jobs/{$jobPublicId}/progress", [
@@ -412,6 +423,27 @@ class BackupOrchestrationTest extends TestCase
             'status' => BackupJobStatus::Succeeded->value,
             'progress_percentage' => 100,
         ]);
+
+        $rawPayload = (string) DB::table('backup_jobs')
+            ->where('public_id', $jobPublicId)
+            ->value('payload');
+        $rawSecretPayload = (string) DB::table('secret_references')
+            ->where('backup_job_id', BackupJob::query()->where('public_id', $jobPublicId)->value('id'))
+            ->value('secret_payload');
+
+        $this->assertStringNotContainsString('secret-password', $rawPayload);
+        $this->assertStringNotContainsString('storage-secret', $rawPayload);
+        $this->assertStringNotContainsString('storage-access', $rawPayload);
+        $this->assertStringNotContainsString('secret-password', $rawSecretPayload);
+        $this->assertStringNotContainsString('storage-secret', $rawSecretPayload);
+
+        $secretReference = SecretReference::query()
+            ->where('backup_job_id', BackupJob::query()->where('public_id', $jobPublicId)->value('id'))
+            ->first();
+
+        $this->assertNotNull($secretReference);
+        $this->assertNotNull($secretReference->released_at);
+        $this->assertSame([], $secretReference->secret_payload);
 
         $this->assertDatabaseHas('backup_artifacts', [
             'backup_job_id' => BackupJob::query()->where('public_id', $jobPublicId)->value('id'),

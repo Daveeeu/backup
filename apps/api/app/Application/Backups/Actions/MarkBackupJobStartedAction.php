@@ -4,6 +4,7 @@ namespace App\Application\Backups\Actions;
 
 use App\Application\Audit\AuditLogService;
 use App\Application\Restores\Actions\SyncRestoreJobExecutionStateAction;
+use App\Application\Secrets\Services\JobSecretReferenceService;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Models\Agent;
 use App\Models\BackupJob;
@@ -15,6 +16,7 @@ class MarkBackupJobStartedAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly JobSecretReferenceService $jobSecretReferences,
         private readonly SyncRestoreJobExecutionStateAction $syncRestoreJobExecutionState,
     ) {}
 
@@ -48,6 +50,16 @@ class MarkBackupJobStartedAction
                 'last_heartbeat_at' => now(),
                 'status_message' => 'Job execution started.',
             ])->save();
+
+            $reference = $this->jobSecretReferences->activateForExecution($job->fresh('secretReference'));
+
+            if ($reference !== null) {
+                $payload = is_array($job->payload) ? $job->payload : [];
+                $payload['secret_reference'] = $this->jobSecretReferences->payloadMetadata($reference);
+                $job->forceFill([
+                    'payload' => $payload,
+                ])->save();
+            }
 
             $this->auditLogService->record(
                 event: 'backup_job.started',

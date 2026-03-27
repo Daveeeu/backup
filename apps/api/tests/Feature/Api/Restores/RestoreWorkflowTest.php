@@ -14,11 +14,13 @@ use App\Models\Agent;
 use App\Models\AgentIdentity;
 use App\Models\BackupArtifact;
 use App\Models\BackupJob;
+use App\Models\SecretReference;
 use App\Models\StorageTarget;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -84,12 +86,22 @@ class RestoreWorkflowTest extends TestCase
             ->assertJsonPath('data.jobs.0.id', $executionJobPublicId)
             ->assertJsonPath('data.jobs.0.job_type', BackupJobType::RestoreDatabase->value)
             ->assertJsonPath('data.jobs.0.payload.artifact.id', $artifact->public_id)
-            ->assertJsonPath('data.jobs.0.payload.restore_target.database', 'restore_app_20260326');
+            ->assertJsonPath('data.jobs.0.payload.restore_target.database', 'restore_app_20260326')
+            ->assertJsonMissingPath('data.jobs.0.payload.restore_target.password')
+            ->assertJsonMissingPath('data.jobs.0.payload.storage_target.access_key')
+            ->assertJsonMissingPath('data.jobs.0.payload.storage_target.secret_key')
+            ->assertJsonPath('data.jobs.0.payload.secret_reference.schema_version', 1);
 
         $this->withHeaders($headers)
             ->postJson("/api/v1/agents/jobs/{$executionJobPublicId}/start")
             ->assertOk()
             ->assertJsonPath('data.job.status', BackupJobStatus::Running->value);
+
+        $this->withHeaders($headers)
+            ->postJson("/api/v1/agents/jobs/{$executionJobPublicId}/secrets")
+            ->assertOk()
+            ->assertJsonPath('data.secrets.restore_target.password', 'restore-secret')
+            ->assertJsonPath('data.secrets.storage_target.secret_key', 'storage-secret');
 
         $this->withHeaders($headers)
             ->postJson("/api/v1/agents/jobs/{$executionJobPublicId}/progress", [
@@ -137,6 +149,31 @@ class RestoreWorkflowTest extends TestCase
             'job_type' => BackupJobType::RestoreDatabase->value,
             'status' => BackupJobStatus::Succeeded->value,
         ]);
+
+        $rawExecutionPayload = (string) DB::table('backup_jobs')
+            ->where('public_id', $executionJobPublicId)
+            ->value('payload');
+        $rawRestoreRow = json_encode(
+            DB::table('restore_jobs')->where('public_id', $restoreJobPublicId)->first(),
+            JSON_THROW_ON_ERROR,
+        );
+        $rawSecretPayload = (string) DB::table('secret_references')
+            ->where('backup_job_id', BackupJob::query()->where('public_id', $executionJobPublicId)->value('id'))
+            ->value('secret_payload');
+
+        $this->assertStringNotContainsString('restore-secret', $rawExecutionPayload);
+        $this->assertStringNotContainsString('storage-secret', $rawExecutionPayload);
+        $this->assertStringNotContainsString('restore-secret', $rawRestoreRow);
+        $this->assertStringNotContainsString('restore-secret', $rawSecretPayload);
+        $this->assertStringNotContainsString('storage-secret', $rawSecretPayload);
+
+        $secretReference = SecretReference::query()
+            ->where('backup_job_id', BackupJob::query()->where('public_id', $executionJobPublicId)->value('id'))
+            ->first();
+
+        $this->assertNotNull($secretReference);
+        $this->assertNotNull($secretReference->released_at);
+        $this->assertSame([], $secretReference->secret_payload);
 
         $this->assertDatabaseHas('audit_logs', [
             'workspace_id' => $workspace->getKey(),

@@ -8,10 +8,11 @@ use App\Application\Backups\Actions\CompleteBackupJobAction;
 use App\Application\Backups\Actions\FailBackupJobAction;
 use App\Application\Backups\Actions\MarkBackupJobStartedAction;
 use App\Application\Backups\Actions\PollAgentBackupJobsAction;
-use App\Application\Backups\Actions\RejectBackupJobDispatchAction;
 use App\Application\Backups\Actions\RegisterBackupArtifactAction;
+use App\Application\Backups\Actions\RejectBackupJobDispatchAction;
 use App\Application\Backups\Actions\UpdateBackupJobProgressAction;
 use App\Application\Backups\Services\ManagedStorageBackupEligibilityService;
+use App\Application\Secrets\Services\JobSecretReferenceService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Backups\BackupJobProgressRequest;
 use App\Http\Requests\Api\V1\Backups\CompleteBackupJobRequest;
@@ -121,6 +122,28 @@ class AgentBackupJobController extends Controller
         );
     }
 
+    public function secrets(
+        Request $request,
+        string $jobPublicId,
+        AuthenticateAgentIdentityAction $authenticateAgentIdentity,
+        RecordAgentCheckInAction $recordAgentCheckIn,
+        JobSecretReferenceService $jobSecretReferences,
+    ): JsonResponse {
+        ['agent' => $agent, 'identity' => $identity] = $this->authenticate($request, $authenticateAgentIdentity);
+        $recordAgentCheckIn($agent, $identity, []);
+
+        $job = $this->jobForAgent($agent, $jobPublicId);
+        $secrets = $jobSecretReferences->resolveForAgent($job, $agent);
+
+        return ApiResponse::success(
+            data: [
+                'secret_reference' => $job->secretReference === null ? null : $jobSecretReferences->payloadMetadata($job->secretReference),
+                'secrets' => $secrets,
+            ],
+            message: 'Backup job secrets resolved for agent execution.',
+        );
+    }
+
     public function storeArtifact(
         StoreBackupArtifactRequest $request,
         string $jobPublicId,
@@ -211,7 +234,7 @@ class AgentBackupJobController extends Controller
     private function jobForAgent(Agent $agent, string $jobPublicId): BackupJob
     {
         return $agent->backupJobs()
-            ->with(['policy', 'agent', 'attempts', 'artifacts', 'restoreJob'])
+            ->with(['policy', 'agent', 'attempts', 'artifacts', 'restoreJob', 'secretReference'])
             ->where('public_id', $jobPublicId)
             ->firstOrFail();
     }

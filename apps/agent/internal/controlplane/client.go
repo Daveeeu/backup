@@ -100,6 +100,15 @@ type pollJobsResponseData struct {
 	Jobs []jobs.Job `json:"jobs"`
 }
 
+type resolveJobSecretsResponseData struct {
+	SecretReference struct {
+		ID            string `json:"id"`
+		SchemaVersion int    `json:"schema_version"`
+		ExpiresAt     string `json:"expires_at"`
+	} `json:"secret_reference"`
+	Secrets jobs.ResolvedSecrets `json:"secrets"`
+}
+
 type jobProgressRequest struct {
 	ProgressPercentage int            `json:"progress_percentage"`
 	StatusMessage      string         `json:"status_message,omitempty"`
@@ -236,6 +245,25 @@ func (client *Client) PollJobs(ctx context.Context, state identity.State, limit 
 
 func (client *Client) StartJob(ctx context.Context, state identity.State, jobID string) error {
 	return client.postJSON(ctx, "/api/v1/agents/jobs/"+jobID+"/start", map[string]any{}, client.agentHeaders(state), nil)
+}
+
+func (client *Client) ResolveJobSecrets(
+	ctx context.Context,
+	state identity.State,
+	jobID string,
+) (jobs.ResolvedSecrets, error) {
+	var response resolveJobSecretsResponseData
+	if err := client.postJSON(
+		ctx,
+		"/api/v1/agents/jobs/"+jobID+"/secrets",
+		map[string]any{},
+		client.agentHeaders(state),
+		&response,
+	); err != nil {
+		return jobs.ResolvedSecrets{}, err
+	}
+
+	return response.Secrets, nil
 }
 
 func (client *Client) ReportJobProgress(

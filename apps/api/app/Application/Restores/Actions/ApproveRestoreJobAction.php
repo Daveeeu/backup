@@ -3,6 +3,7 @@
 namespace App\Application\Restores\Actions;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\Secrets\Services\JobSecretReferenceService;
 use App\Application\StorageTargets\Support\StorageTargetPayloadFactory;
 use App\Domain\Backups\Enums\BackupJobStatus;
 use App\Domain\Backups\Enums\BackupJobType;
@@ -19,6 +20,7 @@ class ApproveRestoreJobAction
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly JobSecretReferenceService $jobSecretReferences,
         private readonly StorageTargetPayloadFactory $storageTargetPayloadFactory,
     ) {}
 
@@ -48,6 +50,42 @@ class ApproveRestoreJobAction
                 throw new ConflictHttpException('The restore artifact no longer has a usable storage target.');
             }
 
+            $payload = [
+                'artifact' => [
+                    'id' => $restoreJob->artifact->public_id,
+                    'name' => $restoreJob->artifact->name,
+                    'storage_provider' => $restoreJob->artifact->storage_provider,
+                    'storage_bucket' => $restoreJob->artifact->storage_bucket,
+                    'storage_region' => $restoreJob->artifact->storage_region,
+                    'storage_endpoint' => $restoreJob->artifact->storage_endpoint,
+                    'storage_path' => $restoreJob->artifact->storage_path,
+                    'size_bytes' => $restoreJob->artifact->size_bytes,
+                    'checksum_sha256' => $restoreJob->artifact->checksum_sha256,
+                    'compression_algorithm' => $restoreJob->artifact->compression_algorithm,
+                    'encryption_algorithm' => $restoreJob->artifact->encryption_algorithm,
+                    'encryption_version' => $restoreJob->artifact->encryption_version,
+                    'metadata' => $restoreJob->artifact->metadata,
+                ],
+                'storage_target' => $this->storageTargetPayloadFactory->forStorageTarget($restoreJob->artifact->storageTarget),
+                'restore_target' => [
+                    'id' => $restoreJob->target->public_id,
+                    'name' => $restoreJob->target->name,
+                    'driver' => $restoreJob->target->driver->value,
+                    'host' => $restoreJob->target->host,
+                    'port' => $restoreJob->target->port,
+                    'maintenance_database' => $restoreJob->target->maintenance_database,
+                    'database' => $restoreJob->target->database,
+                    'username' => $restoreJob->target->username,
+                    'ssl_mode' => $restoreJob->target->ssl_mode,
+                    'overwrite_existing' => $restoreJob->target->overwrite_existing,
+                ],
+                'restore_request' => [
+                    'id' => $restoreJob->public_id,
+                    'target_mode' => $restoreJob->target_mode,
+                    'requested_at' => $restoreJob->requested_at?->toIso8601String(),
+                ],
+            ];
+
             $executionJob = BackupJob::query()->create([
                 'public_id' => (string) Str::ulid(),
                 'workspace_id' => $restoreJob->workspace_id,
@@ -56,45 +94,26 @@ class ApproveRestoreJobAction
                 'job_type' => BackupJobType::RestoreDatabase,
                 'status' => BackupJobStatus::Pending,
                 'progress_percentage' => 0,
-                'payload' => [
-                    'artifact' => [
-                        'id' => $restoreJob->artifact->public_id,
-                        'name' => $restoreJob->artifact->name,
-                        'storage_provider' => $restoreJob->artifact->storage_provider,
-                        'storage_bucket' => $restoreJob->artifact->storage_bucket,
-                        'storage_region' => $restoreJob->artifact->storage_region,
-                        'storage_endpoint' => $restoreJob->artifact->storage_endpoint,
-                        'storage_path' => $restoreJob->artifact->storage_path,
-                        'size_bytes' => $restoreJob->artifact->size_bytes,
-                        'checksum_sha256' => $restoreJob->artifact->checksum_sha256,
-                        'compression_algorithm' => $restoreJob->artifact->compression_algorithm,
-                        'encryption_algorithm' => $restoreJob->artifact->encryption_algorithm,
-                        'encryption_version' => $restoreJob->artifact->encryption_version,
-                        'metadata' => $restoreJob->artifact->metadata,
-                    ],
-                    'storage_target' => $this->storageTargetPayloadFactory->forStorageTarget($restoreJob->artifact->storageTarget),
-                    'restore_target' => [
-                        'id' => $restoreJob->target->public_id,
-                        'name' => $restoreJob->target->name,
-                        'driver' => $restoreJob->target->driver->value,
-                        'host' => $restoreJob->target->host,
-                        'port' => $restoreJob->target->port,
-                        'maintenance_database' => $restoreJob->target->maintenance_database,
-                        'database' => $restoreJob->target->database,
-                        'username' => $restoreJob->target->username,
-                        'password' => $restoreJob->target->password,
-                        'ssl_mode' => $restoreJob->target->ssl_mode,
-                        'overwrite_existing' => $restoreJob->target->overwrite_existing,
-                    ],
-                    'restore_request' => [
-                        'id' => $restoreJob->public_id,
-                        'target_mode' => $restoreJob->target_mode,
-                        'requested_at' => $restoreJob->requested_at?->toIso8601String(),
-                    ],
-                ],
+                'payload' => $payload,
                 'status_message' => 'Restore approval granted. Waiting for agent pickup.',
                 'queued_at' => now(),
             ]);
+
+            $secretReference = $this->jobSecretReferences->createForJob(
+                job: $executionJob,
+                secretPayload: [
+                    'storage_target' => $this->storageTargetPayloadFactory->secretPayloadForStorageTarget($restoreJob->artifact->storageTarget),
+                    'restore_target' => [
+                        'password' => $restoreJob->target->password,
+                    ],
+                ],
+            );
+
+            $executionJob->forceFill([
+                'payload' => array_merge($payload, [
+                    'secret_reference' => $this->jobSecretReferences->payloadMetadata($secretReference),
+                ]),
+            ])->save();
 
             $restoreJob->forceFill([
                 'execution_backup_job_id' => $executionJob->getKey(),

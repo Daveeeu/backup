@@ -89,4 +89,9 @@ class BackupJob extends Model
     {
         return $this->hasOne(RestoreJob::class, 'execution_backup_job_id');
     }
+
+    public function secretReference(): HasOne
+    {
+        return $this->hasOne(SecretReference::class);
+    }
 }

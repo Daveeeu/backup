@@ -29,7 +29,9 @@ class StorageTargetPayloadFactory
                 );
             }
 
-            return $this->platformManagedStorage->runtimePayload($storageTarget);
+            return collect($this->platformManagedStorage->runtimePayload($storageTarget))
+                ->except(['access_key', 'secret_key'])
+                ->all();
         }
 
         return [
@@ -40,9 +42,25 @@ class StorageTargetPayloadFactory
             'bucket' => $storageTarget->bucket,
             'region' => $storageTarget->region,
             'endpoint' => $storageTarget->endpoint,
-            'access_key' => $storageTarget->access_key,
-            'secret_key' => $storageTarget->secret_key,
             'prefix' => $storageTarget->prefix,
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function secretPayloadForStorageTarget(StorageTarget $storageTarget): array
+    {
+        if ($storageTarget->isPlatformManaged()) {
+            return collect($this->platformManagedStorage->runtimePayload($storageTarget))
+                ->only(['access_key', 'secret_key'])
+                ->filter(fn (?string $value): bool => is_string($value) && trim($value) !== '')
+                ->all();
+        }
+
+        return array_filter([
+            'access_key' => $storageTarget->access_key,
+            'secret_key' => $storageTarget->secret_key,
+        ], static fn (?string $value): bool => is_string($value) && trim($value) !== '');
     }
 }

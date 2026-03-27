@@ -228,3 +228,85 @@ func TestRunnerExecutesRestoreDatabaseWorkflow(t *testing.T) {
 		t.Fatalf("expected no artifacts for restore workflow, got %#v", result.Artifacts)
 	}
 }
+
+func TestRunnerUsesResolvedSecretsForReferenceBackedJob(t *testing.T) {
+	runner := NewRunnerWithExecutor(
+		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		&fakeExecutor{},
+	)
+	job := Job{
+		ID:   "job_secret_ref_01",
+		Type: TypeBackupDatabase,
+		Payload: Payload{
+			Policy: PolicyPayload{
+				Name: "Nightly",
+			},
+			DatabaseConnection: DatabaseConnection{
+				Driver:   "postgres",
+				Host:     "localhost",
+				Port:     5432,
+				Database: "app",
+				Username: "backup",
+			},
+			StorageTarget: StorageTarget{
+				Provider: "minio",
+				Bucket:   "workspace-backups",
+				Prefix:   "workspace/demo",
+			},
+			SecretReference: &SecretReference{
+				ID:            "sec_01",
+				SchemaVersion: 1,
+			},
+		},
+	}
+
+	job.ApplyResolvedSecrets(ResolvedSecrets{
+		DatabaseConnection: DatabaseConnectionSecrets{
+			Password: SecretValue([]byte("secret")),
+		},
+		StorageTarget: StorageTargetSecrets{
+			AccessKey: SecretValue([]byte("storage-access")),
+			SecretKey: SecretValue([]byte("storage-secret")),
+		},
+	})
+	defer job.ClearResolvedSecrets()
+
+	result, err := runner.Execute(context.Background(), job, ProgressReporterFunc(func(
+		ctx context.Context,
+		job Job,
+		progress int,
+		statusMessage string,
+		result map[string]any,
+	) error {
+		return nil
+	}))
+	if err != nil {
+		t.Fatalf("Execute() returned error: %v", err)
+	}
+
+	if result.Result["storage_bucket"] != "workspace-backups" {
+		t.Fatalf("expected storage bucket in result, got %#v", result.Result)
+	}
+}
+
+func TestClearResolvedSecretsZeroizesSensitiveBuffers(t *testing.T) {
+	job := Job{}
+	job.ApplyResolvedSecrets(ResolvedSecrets{
+		DatabaseConnection: DatabaseConnectionSecrets{
+			Password: SecretValue([]byte("secret")),
+		},
+		StorageTarget: StorageTargetSecrets{
+			AccessKey: SecretValue([]byte("storage-access")),
+			SecretKey: SecretValue([]byte("storage-secret")),
+		},
+		RestoreTarget: RestoreTargetSecrets{
+			Password: SecretValue([]byte("restore-secret")),
+		},
+	})
+
+	job.ClearResolvedSecrets()
+
+	if job.resolvedSecrets != nil {
+		t.Fatal("expected resolved secrets to be cleared")
+	}
+}

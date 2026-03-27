@@ -16,8 +16,8 @@ use App\Http\Controllers\Api\V1\Legal\WorkspaceLegalAcceptanceController;
 use App\Http\Controllers\Api\V1\Legal\WorkspaceLegalDocumentController;
 use App\Http\Controllers\Api\V1\MetaController;
 use App\Http\Controllers\Api\V1\Restores\WorkspaceRestoreJobController;
-use App\Http\Controllers\Api\V1\StorageTargets\WorkspaceStorageModeController;
 use App\Http\Controllers\Api\V1\StorageTargets\StorageTargetController;
+use App\Http\Controllers\Api\V1\StorageTargets\WorkspaceStorageModeController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentRegistrationController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
@@ -33,6 +33,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/agents/check-in', [AgentHeartbeatController::class, 'store'])->middleware('throttle:agent-check-in');
     Route::post('/agents/jobs/poll', [AgentBackupJobController::class, 'poll'])->middleware('throttle:agent-job-poll');
     Route::post('/agents/jobs/{jobPublicId}/start', [AgentBackupJobController::class, 'start'])->middleware('throttle:agent-job-report');
+    Route::post('/agents/jobs/{jobPublicId}/secrets', [AgentBackupJobController::class, 'secrets'])->middleware('throttle:agent-job-report');
     Route::post('/agents/jobs/{jobPublicId}/progress', [AgentBackupJobController::class, 'progress'])->middleware('throttle:agent-job-report');
     Route::post('/agents/jobs/{jobPublicId}/artifacts', [AgentBackupJobController::class, 'storeArtifact'])->middleware('throttle:agent-job-report');
     Route::post('/agents/jobs/{jobPublicId}/complete', [AgentBackupJobController::class, 'complete'])->middleware('throttle:agent-job-report');
