@@ -30,15 +30,31 @@
 ## Secret handling
 
 - Laravel avoids flashing sensitive inputs into exception bags.
-- Monolog context redaction masks passwords, secrets, tokens, authorization headers, and access keys.
+- Monolog context redaction masks passwords, passphrases, secrets, tokens, authorization headers, and access keys.
 - Agent structured logs redact the same sensitive categories.
 - Database and storage credentials are encrypted at rest in the Laravel models.
 
 ## Backup data path
 
 - The backend never proxies or stores backup file bodies.
-- Agents upload and download artifacts directly from user-owned S3 or MinIO targets.
+- Agents upload and download artifacts directly from S3-compatible storage targets.
+- This applies to both customer-managed buckets and platform-managed buckets.
 - The API stores only artifact metadata such as checksum, size, storage path, and encryption version.
+
+## Platform-managed storage safeguards
+
+- Platform-managed storage requires explicit plan entitlement.
+- Subscription state can block new managed backups even when the plan remains entitled.
+- Legal acceptance is versioned and workspace-scoped before activation.
+- Quota is checked before dispatch and again before artifact registration.
+- Retention expiry and purge reclaim storage usage through audited lifecycle events.
+
+## Privacy posture
+
+- Platform-managed storage means backup artifacts reside on platform-operated infrastructure. The UI states this explicitly before activation.
+- Legal documents disclose placeholder retention and deletion behavior before the workspace can enable the feature.
+- Acceptance history records who accepted which document version for which workspace.
+- Internal admin endpoints for managed storage are separated behind platform-only scopes.
 
 ## Restore safety model
 
@@ -60,3 +76,4 @@
 - add signed artifact manifests or envelope-key based encryption rotation
 - add CSP nonces if inline web scripts are introduced later
 - add dedicated WAF / ingress rules in front of the production edge
+- add dedicated metrics export and alert routing for managed storage capacity and purge backlog

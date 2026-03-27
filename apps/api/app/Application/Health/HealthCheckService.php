@@ -2,6 +2,12 @@
 
 namespace App\Application\Health;
 
+use App\Application\StorageTargets\Support\PlatformManagedStorageService;
+use App\Domain\Backups\Enums\BackupArtifactPurgeStatus;
+use App\Domain\StorageAccounting\Enums\StorageMode;
+use App\Domain\StorageTargets\Enums\StorageTargetSource;
+use App\Models\BackupArtifact;
+use App\Models\StorageTarget;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -9,6 +15,10 @@ use Throwable;
 
 class HealthCheckService
 {
+    public function __construct(
+        private readonly PlatformManagedStorageService $platformManagedStorage,
+    ) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -51,10 +61,11 @@ class HealthCheckService
             'cache' => $this->checkCache(),
             'queue' => $this->checkQueue(),
             'storage' => $this->checkStorage(),
+            'managed_storage' => $this->checkManagedStorage(),
         ];
 
         $failed = collect($dependencies)->contains(
-            fn (array $dependency): bool => $dependency['status'] !== 'ok'
+            fn (array $dependency): bool => $dependency['status'] === 'error'
         );
 
         return [
@@ -163,6 +174,59 @@ class HealthCheckService
                 'status' => 'error',
                 'disk' => $disk,
                 'driver' => $driver,
+                'message' => $exception->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function checkManagedStorage(): array
+    {
+        $configured = $this->platformManagedStorage->isConfigured();
+        $staleBefore = now()->subSeconds(max((int) config('backups.artifact_purge_stale_after_seconds', 1800), 60));
+
+        try {
+            $workspaceTargetCount = StorageTarget::query()
+                ->where('source', StorageTargetSource::PlatformManaged->value)
+                ->distinct()
+                ->count('workspace_id');
+
+            $purgeQueueQuery = BackupArtifact::withTrashed()
+                ->where('storage_mode', StorageMode::PlatformManaged->value);
+
+            $queuedArtifactCount = (clone $purgeQueueQuery)
+                ->where('purge_status', BackupArtifactPurgeStatus::Queued->value)
+                ->count();
+            $failedArtifactCount = (clone $purgeQueueQuery)
+                ->where('purge_status', BackupArtifactPurgeStatus::Failed->value)
+                ->count();
+            $staleQueuedArtifactCount = (clone $purgeQueueQuery)
+                ->where('purge_status', BackupArtifactPurgeStatus::Queued->value)
+                ->whereNotNull('purge_requested_at')
+                ->where('purge_requested_at', '<=', $staleBefore)
+                ->count();
+
+            $status = (! $configured || $failedArtifactCount > 0 || $staleQueuedArtifactCount > 0)
+                ? 'warning'
+                : 'ok';
+
+            return [
+                'status' => $status,
+                'configured' => $configured,
+                'provider' => $this->platformManagedStorage->provider()->value,
+                'workspace_target_count' => $workspaceTargetCount,
+                'queued_purge_artifact_count' => $queuedArtifactCount,
+                'failed_purge_artifact_count' => $failedArtifactCount,
+                'stale_queued_artifact_count' => $staleQueuedArtifactCount,
+                'stale_threshold_seconds' => max((int) config('backups.artifact_purge_stale_after_seconds', 1800), 60),
+            ];
+        } catch (Throwable $exception) {
+            return [
+                'status' => 'error',
+                'configured' => $configured,
+                'provider' => $this->platformManagedStorage->provider()->value,
                 'message' => $exception->getMessage(),
             ];
         }

@@ -33,7 +33,7 @@ Protected workload host / Docker runtime
 - Control plane stores metadata, not backup file payloads.
 - Restore is approval-gated and defaulted toward fresh database targets.
 - Workspace membership, plan limits, and audit logging are enforced in the API.
-- Storage stays user-owned through S3-compatible credentials and prefixes.
+- Storage supports both workspace-owned buckets and platform-managed object storage.
 
 ## Main domains
 
@@ -72,13 +72,32 @@ Protected workload host / Docker runtime
 
 ### Plans and usage
 
-- The current plan model is free-tier only.
+- The current plan model is capability-based and seeded with `free`, `pro`, and `business`.
 - Limits are enforced server-side for:
   - agents per workspace
   - database connections
   - storage targets
   - active backup policies
   - retention ceiling
+- Managed storage adds:
+  - plan feature gating
+  - subscription state gating
+  - legal acceptance gating
+  - quota reservation and accounting
+  - retention and purge accounting
+
+### Platform-managed storage
+
+- The backend can provision a workspace-scoped platform-managed target backed by platform runtime credentials.
+- Backup artifacts still move directly between agent and object storage.
+- Managed storage is controlled by:
+  - plan capabilities
+  - subscription status
+  - legal document acceptance
+  - quota availability
+  - retention policy limits
+- Existing managed artifacts degrade to read-oriented visibility when subscription state no longer allows writes.
+- Internal admin/compliance endpoints summarize usage, legal posture, retention risk, and purge backlog.
 
 ## Health and operability
 
@@ -92,6 +111,13 @@ Protected workload host / Docker runtime
 - Web:
   - `/healthz` in the production nginx container
 - Structured smoke checks live in [`scripts/smoke-test.sh`](/Users/jandl.david/Developer/backup/scripts/smoke-test.sh)
+- Managed storage readiness contributes an operational summary to `/api/v1/health/ready`.
+
+## Related documentation
+
+- [Platform-managed storage](/Users/jandl.david/Developer/backup/docs/platform-managed-storage.md)
+- [Platform-managed storage operations](/Users/jandl.david/Developer/backup/docs/platform-managed-storage-operations.md)
+- [Plan capability model](/Users/jandl.david/Developer/backup/docs/plan-capability-model.md)
 
 ## Production packaging
 

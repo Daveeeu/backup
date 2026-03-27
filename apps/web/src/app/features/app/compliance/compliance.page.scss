@@ -183,6 +183,11 @@ h2 {
 .document-body {
   color: var(--text-secondary);
   line-height: 1.7;
+  font-size: 0.97rem;
+}
+
+.document-body :is(p, ul, ol, blockquote) {
+  margin: 0 0 0.9rem;
 }
 
 .document-body :is(h1, h2, h3) {

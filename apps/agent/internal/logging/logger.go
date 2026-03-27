@@ -108,6 +108,7 @@ func isSensitiveKey(key string) bool {
 	}
 
 	return strings.Contains(normalized, "password") ||
+		strings.Contains(normalized, "passphrase") ||
 		strings.Contains(normalized, "secret") ||
 		strings.Contains(normalized, "token") ||
 		normalized == "authorization" ||

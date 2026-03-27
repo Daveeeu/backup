@@ -4,9 +4,9 @@
       <p class="eyebrow">Compliance gate</p>
       <h2>Review and record the legal package behind platform-managed storage.</h2>
       <p class="hero-copy">
-        Managed storage stays blocked until the workspace accepts every current required document.
-        Each acceptance is versioned, workspace-scoped and audit-ready for later billing and
-        compliance expansion.
+        Platform-managed storage stays blocked until the workspace accepts every current required
+        document. Each acceptance is versioned, workspace-scoped, and audit-ready for later billing
+        and compliance expansion.
       </p>
       <div class="hero-actions">
         <a class="inline-link" routerLink="/app/managed-storage">Managed storage center</a>
@@ -21,13 +21,13 @@
       <p class="hero-copy">
         {{
           managedStorage()?.ready
-            ? 'The current workspace already accepted every current managed storage document version.'
+            ? 'The current workspace already accepted every current platform-managed storage document version.'
             : managedStorage()?.degradation?.active
               ? managedStorage()?.degradation?.summary ||
                 'Existing managed artifacts remain visible, but new managed backups stay blocked until the subscription becomes write-eligible again.'
               : managedStorage()?.plan_feature_enabled
-                ? 'An admin must review and confirm every required document before the platform-managed target can be used.'
-                : 'Document review is visible, but activation remains locked until the plan exposes managed storage.'
+                ? 'An admin must review and confirm every required document before the platform-managed destination can be used.'
+                : 'Document review is visible, but activation remains locked until the plan exposes platform-managed storage.'
         }}
       </p>
 
@@ -194,7 +194,7 @@
               <strong>Environment not configured</strong>
               <p>
                 The platform-managed storage runtime is not configured in this environment, so legal
-                acceptance cannot activate it yet.
+                acceptance cannot activate the destination yet.
               </p>
             </div>
           } @else if (status()?.all_required_accepted) {
@@ -210,7 +210,7 @@
               <strong>Activation blocked until every checkbox is confirmed</strong>
               <p>
                 This step records workspace-scoped acceptance for the current published document
-                versions and provisions the managed storage target.
+                versions and unlocks the platform-managed destination for future backup policies.
               </p>
             </div>
 

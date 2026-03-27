@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests\Api\V1\Internal\ManagedStorage;
 
+use App\Domain\ManagedStorage\Enums\ManagedStorageRetentionState;
+use App\Domain\ManagedStorage\Enums\ManagedStorageUsageState;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class ManagedStorageMonitoringRequest extends FormRequest
 {
@@ -19,8 +22,8 @@ class ManagedStorageMonitoringRequest extends FormRequest
         return [
             'plan' => ['sometimes', 'nullable', 'string', 'max:64', 'exists:plans,code'],
             'acceptance_status' => ['sometimes', 'nullable', 'in:accepted,pending,missing,not_required'],
-            'usage_state' => ['sometimes', 'nullable', 'in:healthy,warning,exhausted,empty'],
-            'retention_status' => ['sometimes', 'nullable', 'in:healthy,expiring,expired,purge_queued,purge_failed'],
+            'usage_state' => ['sometimes', 'nullable', Rule::enum(ManagedStorageUsageState::class)],
+            'retention_status' => ['sometimes', 'nullable', Rule::enum(ManagedStorageRetentionState::class)],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'window_days' => ['sometimes', 'integer', 'min:1', 'max:90'],
             'days' => ['sometimes', 'integer', 'min:1', 'max:90'],

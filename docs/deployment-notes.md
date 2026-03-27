@@ -18,6 +18,8 @@ cp infra/compose/.env.production.example infra/compose/.env.production
 - `AWS_SECRET_ACCESS_KEY`
 - `AGENT_REGISTRATION_TOKEN`
 - `AGENT_ENCRYPTION_PASSPHRASE`
+- `MANAGED_STORAGE_ACCESS_KEY_ID`
+- `MANAGED_STORAGE_SECRET_ACCESS_KEY`
 
 3. Validate the stack:
 
@@ -51,6 +53,11 @@ docker compose --env-file infra/compose/.env.production -f infra/compose/docker-
 - Keep the agent profile disabled until a valid registration token is provisioned.
 - Rotate storage and agent credentials regularly.
 - Run database backups for PostgreSQL separately from platform-level customer backups.
+- Treat platform-managed storage as its own runtime:
+  - keep backend runtime credentials separate from customer credentials
+  - ensure the scheduler and queue workers run continuously for retention and purge
+  - monitor `/api/v1/health/ready` for managed storage warnings
+  - verify object lifecycle costs against workspace quota assumptions
 
 ## Health checks
 
@@ -58,6 +65,8 @@ docker compose --env-file infra/compose/.env.production -f infra/compose/docker-
 - `web`: `/healthz`
 - `api`: `/api/v1/health/ready`
 - `agent`: `/readyz`
+
+The API readiness payload includes a `managed_storage` dependency summary for configuration and purge backlog posture.
 
 ## CI alignment
 

@@ -1,14 +1,21 @@
-# Documentation
+# Documentation Index
 
-- [Architecture](architecture.md)
-- [Local development](local-development.md)
-- [Deployment notes](deployment-notes.md)
-- [Agent install guide](agent-install-guide.md)
-- [Security model](security-model.md)
-- [Backup flow](backup-flow.md)
-- [Restore flow](restore-flow.md)
-- [Agent onboarding](agent-onboarding.md)
-- [Agent runtime dependencies](agent-runtime-dependencies.md)
-- [Development conventions](development-conventions.md)
+## Core guides
 
-Use these documents as the baseline for extending the monorepo into the tenant, backup orchestration, scheduling, restore, and audit domains.
+- [Architecture](/Users/jandl.david/Developer/backup/docs/architecture.md): monorepo shape, runtime topology, and domain boundaries
+- [Local development](/Users/jandl.david/Developer/backup/docs/local-development.md): bootstrap, local stack, and managed storage dev setup
+- [Deployment notes](/Users/jandl.david/Developer/backup/docs/deployment-notes.md): production packaging, managed storage runtime requirements, and health checks
+- [Security model](/Users/jandl.david/Developer/backup/docs/security-model.md): trust boundaries, secret handling, restore safety, and managed storage privacy controls
+
+## Workflow guides
+
+- [Backup flow](/Users/jandl.david/Developer/backup/docs/backup-flow.md): backup job lifecycle and artifact metadata path
+- [Restore flow](/Users/jandl.david/Developer/backup/docs/restore-flow.md): approval-gated restore lifecycle
+- [Agent install guide](/Users/jandl.david/Developer/backup/docs/agent-install-guide.md): outbound agent install and runtime prerequisites
+- [Agent runtime dependencies](/Users/jandl.david/Developer/backup/docs/agent-runtime-dependencies.md): `pg_dump`, `mysqldump`, `psql`, and `mysql`
+
+## Subscription and managed storage
+
+- [Plan capability model](/Users/jandl.david/Developer/backup/docs/plan-capability-model.md): seeded plans, capabilities, and subscription state semantics
+- [Platform-managed storage](/Users/jandl.david/Developer/backup/docs/platform-managed-storage.md): architecture, feature gating, quota enforcement, legal acceptance, compliance, and degradation rules
+- [Platform-managed storage operations](/Users/jandl.david/Developer/backup/docs/platform-managed-storage-operations.md): monitoring, purge verification, cost control, and incident recovery guidance

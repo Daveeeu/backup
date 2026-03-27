@@ -15,12 +15,13 @@ class RedactSensitiveContextProcessorTest extends TestCase
         $processor = new RedactSensitiveContextProcessor;
 
         $record = $processor(new LogRecord(
-            datetime: new DateTimeImmutable(),
+            datetime: new DateTimeImmutable,
             channel: 'testing',
             level: Level::Info,
             message: 'payload',
             context: [
                 'password' => 'super-secret',
+                'encryption_passphrase' => 'backup-passphrase',
                 'nested' => [
                     'secret_key' => 'minio-secret',
                     'checksum_sha256' => 'abc123',
@@ -32,6 +33,7 @@ class RedactSensitiveContextProcessorTest extends TestCase
         ));
 
         $this->assertSame('[REDACTED]', $record->context['password']);
+        $this->assertSame('[REDACTED]', $record->context['encryption_passphrase']);
         $this->assertSame('[REDACTED]', $record->context['nested']['secret_key']);
         $this->assertSame('abc123', $record->context['nested']['checksum_sha256']);
         $this->assertSame('[REDACTED]', $record->extra['authorization']);

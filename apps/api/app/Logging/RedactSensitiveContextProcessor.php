@@ -44,6 +44,7 @@ class RedactSensitiveContextProcessor
         }
 
         return str_contains($key, 'password')
+            || str_contains($key, 'passphrase')
             || str_contains($key, 'secret')
             || str_contains($key, 'token')
             || $key === 'authorization'

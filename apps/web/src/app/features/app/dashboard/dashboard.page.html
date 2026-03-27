@@ -52,7 +52,7 @@
         <span class="plan-chip">
           {{
             managedStorage()?.plan_feature_enabled
-              ? 'Platform-managed capable'
+              ? 'Platform-managed eligible'
               : 'Customer-managed storage'
           }}
         </span>
@@ -68,7 +68,7 @@
         >
           <div class="section-head">
             <div>
-              <p class="eyebrow">Managed storage</p>
+              <p class="eyebrow">Platform-managed storage</p>
               <h3>
                 {{
                   managed.ready
@@ -104,7 +104,7 @@
           <p class="plan-copy">
             {{
               managed.ready
-                ? 'Backups can land in the platform-managed object tier with quota and retention enforcement.'
+                ? 'Backups can land on platform infrastructure with quota and retention enforcement.'
                 : managed.degradation?.active
                   ? managed.degradation?.summary ||
                     'The workspace still retains existing managed artifacts, but new platform-managed backups are blocked until the subscription is restored.'

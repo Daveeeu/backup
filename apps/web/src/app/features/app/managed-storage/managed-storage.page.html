@@ -1,12 +1,12 @@
 <div class="managed-storage-page">
   <section class="hero-grid">
     <app-ui-panel variant="strong" padding="lg" class="hero-main">
-      <p class="eyebrow">Managed storage center</p>
+      <p class="eyebrow">Platform-managed storage</p>
       <h2>Store backup artifacts on platform infrastructure without hiding the tradeoffs.</h2>
       <p class="hero-copy">
         Platform-managed storage is a subscription-aware artifact tier. The workspace sees quota,
-        retention, legal acceptance and deletion rules before any operator can switch new backup
-        policies onto it.
+        retention, legal acceptance, deletion rules, and degradation posture before any operator can
+        switch new backup policies onto it.
       </p>
 
       <div class="hero-actions">
@@ -209,7 +209,7 @@
         <div class="section-head">
           <div>
             <p class="eyebrow">Workspace entitlement</p>
-            <h3>Feature flags, quota and retention stay in one place.</h3>
+            <h3>Feature flags, quota, legal gating, and retention stay in one place.</h3>
           </div>
         </div>
 
@@ -230,7 +230,7 @@
         <div class="section-head">
           <div>
             <p class="eyebrow">Legal and audit posture</p>
-            <h3>Versioned acceptance is visible before activation.</h3>
+            <h3>Versioned acceptance is visible before activation and after rollout.</h3>
           </div>
           <app-ui-status-badge
             [label]="managedStorage()?.legal?.all_required_accepted ? 'Accepted' : 'Pending'"
@@ -256,8 +256,8 @@
 
         <p class="card-copy">
           Legal acceptance is workspace-scoped, versioned and auditable. Operators can review the
-          published texts, acceptance history and remaining missing documents before enabling the
-          platform destination.
+          published texts, acceptance history, and remaining missing documents before enabling the
+          platform-managed destination.
         </p>
 
         <a class="inline-link strong" routerLink="/app/compliance">Open compliance center</a>

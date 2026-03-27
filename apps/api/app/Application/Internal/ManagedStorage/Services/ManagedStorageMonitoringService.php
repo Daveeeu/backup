@@ -5,6 +5,8 @@ namespace App\Application\Internal\ManagedStorage\Services;
 use App\Application\Legal\Services\WorkspaceLegalDocumentService;
 use App\Application\Subscriptions\Services\WorkspacePlanResolver;
 use App\Domain\Backups\Enums\BackupArtifactPurgeStatus;
+use App\Domain\ManagedStorage\Enums\ManagedStorageRetentionState;
+use App\Domain\ManagedStorage\Enums\ManagedStorageUsageState;
 use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Domain\StorageTargets\Enums\StorageTargetSource;
 use App\Domain\Subscriptions\Enums\PlanFeatureKey;
@@ -45,10 +47,13 @@ class ManagedStorageMonitoringService
                 'active_workspaces' => $rows->where('managed_storage.active', true)->count(),
                 'pending_acceptance_workspaces' => $rows->where('legal.status', 'pending')->count(),
                 'quota_warning_workspaces' => $rows->filter(
-                    fn (array $row): bool => in_array($row['managed_storage']['usage_state'], ['warning', 'exhausted'], true)
+                    fn (array $row): bool => in_array($row['managed_storage']['usage_state'], [
+                        ManagedStorageUsageState::Warning->value,
+                        ManagedStorageUsageState::Exhausted->value,
+                    ], true)
                 )->count(),
                 'retention_attention_workspaces' => $rows->filter(
-                    fn (array $row): bool => $row['managed_storage']['retention_state'] !== 'healthy'
+                    fn (array $row): bool => $row['managed_storage']['retention_state'] !== ManagedStorageRetentionState::Healthy->value
                 )->count(),
                 'total_used_bytes' => $rows->sum(fn (array $row): int => (int) $row['managed_storage']['used_bytes']),
                 'total_reserved_bytes' => $rows->sum(fn (array $row): int => (int) $row['managed_storage']['reserved_bytes']),
@@ -495,7 +500,7 @@ class ManagedStorageMonitoringService
                         acceptanceStatus: $acceptanceStatus,
                         targetReady: $targetReady,
                         active: $active,
-                        usageState: $usageState,
+                        usageState: $usageState->value,
                     ),
                     'managed_storage' => [
                         'feature_enabled' => $featureEnabled,
@@ -517,7 +522,7 @@ class ManagedStorageMonitoringService
                         'consumed_bytes' => $consumedBytes,
                         'remaining_bytes' => $remainingBytes,
                         'usage_percentage' => $usagePercentage,
-                        'usage_state' => $usageState,
+                        'usage_state' => $usageState->value,
                         'artifact_count' => (int) ($usage?->artifact_count ?? 0),
                         'reserved_artifact_count' => (int) ($usage?->reserved_artifact_count ?? 0),
                         'deleted_bytes' => (int) ($usage?->deleted_bytes ?? 0),
@@ -527,7 +532,7 @@ class ManagedStorageMonitoringService
                         'purge_queued_count' => (int) $workspace->purge_queued_artifact_count,
                         'purge_failed_count' => (int) $workspace->purge_failed_artifact_count,
                         'retention_limit_days' => $retentionLimitDays,
-                        'retention_state' => $retentionState,
+                        'retention_state' => $retentionState->value,
                         'last_recalculated_at' => $usage?->last_recalculated_at?->toIso8601String(),
                     ],
                     'legal' => [
@@ -673,21 +678,25 @@ class ManagedStorageMonitoringService
         return true;
     }
 
-    private function usageState(?int $quotaBytes, int $consumedBytes, ?int $remainingBytes, int $reservedBytes): string
-    {
+    private function usageState(
+        ?int $quotaBytes,
+        int $consumedBytes,
+        ?int $remainingBytes,
+        int $reservedBytes,
+    ): ManagedStorageUsageState {
         if ($consumedBytes <= 0) {
-            return 'empty';
+            return ManagedStorageUsageState::Empty;
         }
 
         if ($quotaBytes !== null && $remainingBytes !== null && $remainingBytes <= 0) {
-            return 'exhausted';
+            return ManagedStorageUsageState::Exhausted;
         }
 
         if ($quotaBytes !== null && $quotaBytes > 0 && (($consumedBytes / $quotaBytes) >= 0.8 || $reservedBytes > 0)) {
-            return 'warning';
+            return ManagedStorageUsageState::Warning;
         }
 
-        return 'healthy';
+        return ManagedStorageUsageState::Healthy;
     }
 
     private function retentionState(
@@ -695,24 +704,24 @@ class ManagedStorageMonitoringService
         int $expiredCount,
         int $purgeQueuedCount,
         int $expiringCount,
-    ): string {
+    ): ManagedStorageRetentionState {
         if ($purgeFailedCount > 0) {
-            return 'purge_failed';
+            return ManagedStorageRetentionState::PurgeFailed;
         }
 
         if ($expiredCount > 0) {
-            return 'expired';
+            return ManagedStorageRetentionState::Expired;
         }
 
         if ($purgeQueuedCount > 0) {
-            return 'purge_queued';
+            return ManagedStorageRetentionState::PurgeQueued;
         }
 
         if ($expiringCount > 0) {
-            return 'expiring';
+            return ManagedStorageRetentionState::Expiring;
         }
 
-        return 'healthy';
+        return ManagedStorageRetentionState::Healthy;
     }
 
     private function activationState(
@@ -734,7 +743,7 @@ class ManagedStorageMonitoringService
             return 'awaiting_target';
         }
 
-        if ($usageState === 'exhausted') {
+        if ($usageState === ManagedStorageUsageState::Exhausted->value) {
             return 'quota_blocked';
         }
 

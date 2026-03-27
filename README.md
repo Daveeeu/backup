@@ -67,7 +67,8 @@ make prod-config
 
 - outbound-only agent model
 - approval-gated restore workflow
-- user-owned artifact storage
+- customer-managed and platform-managed artifact storage modes
+- platform-managed storage with legal gating, quota accounting, retention, and purge
 - free-plan usage enforcement
 - health endpoints, smoke checks, and container healthchecks
 - dark-first premium operator UI with glassmorphism design system
@@ -81,4 +82,6 @@ make prod-config
 - [Security model](/Users/jandl.david/Developer/backup/docs/security-model.md)
 - [Backup flow](/Users/jandl.david/Developer/backup/docs/backup-flow.md)
 - [Restore flow](/Users/jandl.david/Developer/backup/docs/restore-flow.md)
+- [Platform-managed storage](/Users/jandl.david/Developer/backup/docs/platform-managed-storage.md)
+- [Platform-managed storage operations](/Users/jandl.david/Developer/backup/docs/platform-managed-storage-operations.md)
 - [Docs index](/Users/jandl.david/Developer/backup/docs/README.md)

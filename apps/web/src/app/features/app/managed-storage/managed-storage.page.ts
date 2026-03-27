@@ -140,7 +140,7 @@ export class ManagedStoragePageComponent implements OnInit {
       return {
         tone: 'warning',
         badge: 'Unavailable',
-        title: 'Managed storage state is not available yet.',
+        title: 'Platform-managed storage state is not available yet.',
         detail:
           'Refresh the workspace summary to load plan entitlements, consent status and quota posture.',
         ctaLabel: 'Retry loading',
@@ -154,7 +154,7 @@ export class ManagedStoragePageComponent implements OnInit {
         badge: 'Ready',
         title: 'Platform-managed storage can be activated for new backup policies.',
         detail:
-          'The workspace plan, legal package, quota visibility and managed storage target are aligned for a controlled rollout.',
+          'The workspace plan, legal package, quota visibility and platform-managed destination are aligned for a controlled rollout.',
         ctaLabel: 'Review legal record',
         ctaRoute: '/app/compliance',
       };
@@ -167,7 +167,7 @@ export class ManagedStoragePageComponent implements OnInit {
         title: `${managed.subscription_status_label ?? 'Subscription'} blocks new managed backups.`,
         detail:
           managed.degradation.summary ??
-          'Existing artifacts stay visible for retention, purge and restore workflows, but new platform-managed backups stay blocked until the subscription becomes active again.',
+          'Existing platform-managed artifacts stay visible for retention, purge and restore workflows, but new platform-managed backups stay blocked until the subscription becomes active again.',
         ctaLabel: 'Open compliance history',
         ctaRoute: '/app/compliance',
       };
@@ -189,9 +189,9 @@ export class ManagedStoragePageComponent implements OnInit {
       return {
         tone: 'warning',
         badge: 'Environment issue',
-        title: 'The managed storage runtime is not configured in this environment.',
+        title: 'The platform-managed storage runtime is not configured in this environment.',
         detail:
-          'The legal flow can still be reviewed, but the platform destination cannot be enabled until the runtime credentials and bucket are configured.',
+          'The legal flow can still be reviewed, but the platform-managed destination cannot be enabled until the runtime credentials and bucket are configured.',
         ctaLabel: 'Review legal package',
         ctaRoute: '/app/compliance',
       };
@@ -203,7 +203,7 @@ export class ManagedStoragePageComponent implements OnInit {
         badge: 'Consent required',
         title: 'Legal acceptance is the remaining step before activation.',
         detail:
-          'An operator must review and confirm each current managed storage document version before any new policy can default to platform-managed storage.',
+          'An operator must review and confirm each current platform-managed storage document version before any new policy can default to platform-managed storage.',
         ctaLabel: 'Review legal package',
         ctaRoute: '/app/compliance',
       };
@@ -212,7 +212,7 @@ export class ManagedStoragePageComponent implements OnInit {
     return {
       tone: 'neutral',
       badge: 'Pending',
-      title: 'Managed storage is still preparing workspace state.',
+      title: 'Platform-managed storage is still preparing workspace state.',
       detail:
         'The workspace already has an entitled plan, but one or more setup prerequisites still need attention before activation.',
       ctaLabel: 'Review legal package',
@@ -291,7 +291,7 @@ export class ManagedStoragePageComponent implements OnInit {
         value: `${legal?.accepted_document_count ?? 0}/${legal?.required_document_count ?? 0}`,
         detail: legal?.all_required_accepted
           ? 'Every current required document version is accepted for this workspace.'
-          : 'The workspace still needs explicit acceptance before managed storage can be activated.',
+          : 'The workspace still needs explicit acceptance before platform-managed storage can be activated.',
         tone: legal?.all_required_accepted ? 'success' : 'warning',
         progress: legal?.required_document_count
           ? Math.round((legal.accepted_document_count / legal.required_document_count) * 100)
@@ -309,7 +309,7 @@ export class ManagedStoragePageComponent implements OnInit {
         value: onboarding?.storage_notice.title ?? 'Platform-managed infrastructure',
         detail:
           onboarding?.storage_notice.summary ??
-          'Artifacts are stored in platform infrastructure instead of a customer-owned bucket.',
+          'Artifacts are stored on platform infrastructure instead of a customer-owned bucket.',
       },
       {
         label: 'Deletion policy',
@@ -323,7 +323,7 @@ export class ManagedStoragePageComponent implements OnInit {
         value: this.defaultStorageMode().replaceAll('_', ' '),
         detail:
           this.defaultStorageMode() === 'platform_managed'
-            ? 'New backup policies default to the platform-managed target where the workspace stays fully entitled.'
+            ? 'New backup policies default to the platform-managed destination while the workspace stays fully entitled.'
             : 'New backup policies still default to customer-managed storage unless an operator switches them.',
       },
       {
@@ -354,7 +354,7 @@ export class ManagedStoragePageComponent implements OnInit {
         label: 'Legal acceptance',
         detail: onboarding?.legal_accepted
           ? 'All required legal documents are accepted on the current published versions.'
-          : 'Managed storage remains gated until the workspace confirms each required document.',
+          : 'Platform-managed storage remains gated until the workspace confirms each required document.',
       },
       {
         label: 'Quota visibility',
@@ -369,7 +369,7 @@ export class ManagedStoragePageComponent implements OnInit {
         label: 'Retention boundary',
         detail:
           managed?.retention_limit_days != null
-            ? `Retention stays capped at ${managed.retention_limit_days} days for managed artifacts on this plan.`
+            ? `Retention stays capped at ${managed.retention_limit_days} days for platform-managed artifacts on this plan.`
             : 'Retention remains governed by workspace plan limits.',
       },
     ];

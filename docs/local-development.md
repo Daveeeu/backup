@@ -79,3 +79,26 @@ go build ./cmd/agent
 - The local agent exposes its health server on `${AGENT_HEALTH_PORT}`.
 - The local API uses direct Laravel serve mode, while production uses the dedicated app Dockerfiles.
 - The web console still reads runtime config from `public/runtime-config.js` in local development.
+
+## Local managed storage setup
+
+The platform-managed storage domain can be exercised locally by pointing it to the same local MinIO instance while keeping a separate bucket or prefix.
+
+Suggested API env values:
+
+```bash
+MANAGED_STORAGE_PROVIDER=minio
+MANAGED_STORAGE_BUCKET=backup-platform-managed
+MANAGED_STORAGE_REGION=eu-central-1
+MANAGED_STORAGE_ENDPOINT=http://localhost:9000
+MANAGED_STORAGE_ACCESS_KEY_ID=minio
+MANAGED_STORAGE_SECRET_ACCESS_KEY=minioadmin
+MANAGED_STORAGE_USE_PATH_STYLE_ENDPOINT=true
+MANAGED_STORAGE_PREFIX=managed-backups
+```
+
+Keep in mind:
+
+- this still represents platform-managed storage only at the domain and credential boundary, not a physically separate local storage cluster
+- the Laravel scheduler and queue worker must be running if you want to test retention expiry and purge end to end
+- `/api/v1/health/ready` exposes a managed storage dependency summary that is useful when validating the local runtime

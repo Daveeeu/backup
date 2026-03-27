@@ -80,19 +80,19 @@ export class CompliancePageComponent implements OnInit {
     const managed = this.managedStorage();
 
     if (!managed?.plan_feature_enabled) {
-      return 'Managed storage is locked to eligible plans.';
+      return 'Platform-managed storage is locked to eligible plans.';
     }
 
     if (managed.degradation?.active) {
-      return 'Managed storage consent is recorded, but subscription state blocks new managed backups.';
+      return 'Platform-managed storage consent is recorded, but subscription state blocks new managed backups.';
     }
 
     if (!managed.configured) {
-      return 'Managed storage is unavailable in this environment.';
+      return 'Platform-managed storage is unavailable in this environment.';
     }
 
     if (managed.ready) {
-      return 'Managed storage consent is complete for this workspace.';
+      return 'Platform-managed storage consent is complete for this workspace.';
     }
 
     return 'Current legal documents must be accepted before activation.';
@@ -179,8 +179,8 @@ export class CompliancePageComponent implements OnInit {
       );
 
       this.notifications.success(
-        'Managed storage enabled',
-        'The workspace legal package is recorded and the platform-managed target is now available.',
+        'Platform-managed storage enabled',
+        'The workspace legal package is recorded and the platform-managed destination is now available.',
       );
 
       this.checkedMissingVersionIds.set([]);
