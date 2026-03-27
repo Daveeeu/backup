@@ -2,6 +2,14 @@ package controlplane
 
 import "fmt"
 
+var credentialFailureCodes = map[string]struct{}{
+	"agent_credential_invalid":    {},
+	"agent_credential_revoked":    {},
+	"agent_credential_superseded": {},
+	"agent_credential_expired":    {},
+	"agent_credentials_missing":   {},
+}
+
 type RequestError struct {
 	Path      string
 	Status    int
@@ -42,4 +50,10 @@ func ErrorCode(err error) string {
 	}
 
 	return requestError.Code
+}
+
+func IsCredentialFailure(err error) bool {
+	_, ok := credentialFailureCodes[ErrorCode(err)]
+
+	return ok
 }

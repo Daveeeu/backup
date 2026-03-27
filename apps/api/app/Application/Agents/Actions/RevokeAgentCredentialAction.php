@@ -32,7 +32,7 @@ class RevokeAgentCredentialAction
         if ($agent !== null) {
             $this->auditLogService->record(
                 event: 'agent.credential.revoked',
-                actor: null,
+                actor: $request?->user(),
                 workspace: $agent->workspace,
                 auditable: $agent,
                 metadata: [
@@ -40,6 +40,7 @@ class RevokeAgentCredentialAction
                     'credential_id' => $identity->public_id,
                     'reason' => $reason,
                     'replacement_credential_id' => $replacement?->public_id,
+                    'trigger' => $request?->user() !== null ? 'operator' : 'agent',
                 ],
                 request: $request,
             );

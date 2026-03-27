@@ -14,6 +14,7 @@
 - [Restore flow](/Users/jandl.david/Developer/backup/docs/restore-flow.md): approval-gated restore lifecycle
 - [Agent install guide](/Users/jandl.david/Developer/backup/docs/agent-install-guide.md): outbound agent install and runtime prerequisites
 - [Agent runtime dependencies](/Users/jandl.david/Developer/backup/docs/agent-runtime-dependencies.md): `pg_dump`, `mysqldump`, `psql`, and `mysql`
+- [Agent credential incident response](/Users/jandl.david/Developer/backup/docs/agent-credential-incident-response.md): rotate, revoke, cutover, and reconnect recovery guidance
 
 ## Subscription and managed storage
 

@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\Restores\WorkspaceRestoreJobController;
 use App\Http\Controllers\Api\V1\StorageTargets\StorageTargetController;
 use App\Http\Controllers\Api\V1\StorageTargets\WorkspaceStorageModeController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentController;
+use App\Http\Controllers\Api\V1\WorkspaceAgentCredentialController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentRegistrationController;
 use App\Http\Controllers\Api\V1\WorkspaceApiTokenController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
@@ -64,8 +65,12 @@ Route::prefix('v1')->group(function () {
         Route::put('/workspaces/current', [CurrentWorkspaceController::class, 'update']);
         Route::get('/workspaces/current/api-tokens', [WorkspaceApiTokenController::class, 'index'])
             ->middleware('throttle:workspace-read');
+        Route::get('/workspaces/current/agents/{agentPublicId}/credentials', [WorkspaceAgentCredentialController::class, 'index'])
+            ->middleware('throttle:workspace-read');
         Route::post('/workspaces/current/api-tokens', [WorkspaceApiTokenController::class, 'store']);
         Route::delete('/workspaces/current/api-tokens/{tokenPublicId}', [WorkspaceApiTokenController::class, 'destroy']);
+        Route::post('/workspaces/current/agents/{agentPublicId}/credentials/rotate', [WorkspaceAgentCredentialController::class, 'rotate']);
+        Route::post('/workspaces/current/agents/{agentPublicId}/credentials/{credentialPublicId}/revoke', [WorkspaceAgentCredentialController::class, 'revoke']);
         Route::post('/workspaces/current/legal-acceptances', [WorkspaceLegalAcceptanceController::class, 'store']);
         Route::put('/workspaces/current/storage-mode-preference', [WorkspaceStorageModeController::class, 'updatePreference']);
     });

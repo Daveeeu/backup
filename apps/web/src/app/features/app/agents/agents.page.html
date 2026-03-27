@@ -1,0 +1,360 @@
+<div class="agents-page">
+  <section class="hero-grid">
+    <app-ui-panel variant="strong" padding="lg" class="hero-panel">
+      <p class="eyebrow">Agents · credential posture</p>
+      <h2>Manage agent reconnect secrets without weakening the browser session model.</h2>
+      <p class="hero-copy">
+        Operators stay on secure cookie sessions. Agent credentials are rotated, revealed once,
+        audited and cut over explicitly with visible risk states.
+      </p>
+
+      <div class="hero-chip-row">
+        <span class="hero-chip">Outbound-only agents</span>
+        <span class="hero-chip">One-time reveal</span>
+        <span class="hero-chip">Superseded credential tracking</span>
+      </div>
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg" class="policy-panel">
+      <p class="eyebrow">Workspace role</p>
+      <h3>{{ currentRole() }}</h3>
+      <p class="policy-copy">
+        Credential inventory and dangerous actions are limited to operator-level roles and above.
+      </p>
+
+      @if (!canManageCredentials()) {
+        <div class="warning-note">
+          Viewer access can inspect heartbeat posture, but credential inventory remains hidden.
+        </div>
+      }
+    </app-ui-panel>
+  </section>
+
+  @if (loading()) {
+    <div class="page-skeleton">
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="skeleton-stack">
+          <app-ui-skeleton width="12rem" />
+          <app-ui-skeleton width="100%" height="5rem" />
+          <app-ui-skeleton width="100%" height="5rem" />
+        </div>
+      </app-ui-panel>
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="skeleton-stack">
+          <app-ui-skeleton width="14rem" />
+          <app-ui-skeleton width="100%" height="16rem" />
+        </div>
+      </app-ui-panel>
+    </div>
+  } @else if (pageError()) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-card error">
+        <h3>Agent inventory unavailable</h3>
+        <p>{{ pageError() }}</p>
+        <app-ui-button variant="secondary" (click)="reload()">Retry</app-ui-button>
+      </div>
+    </app-ui-panel>
+  } @else if (agents().length === 0) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-card">
+        <h3>No agents registered yet</h3>
+        <p>
+          Issue an agent registration token first, then come back here to monitor heartbeat and
+          credential posture.
+        </p>
+        <a class="inline-link" routerLink="/app/backup-policies">Open backup policies</a>
+      </div>
+    </app-ui-panel>
+  } @else {
+    <section class="content-grid">
+      <div class="agent-list-column">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Registered agents</p>
+            <h3>Heartbeat and access posture</h3>
+          </div>
+          <app-ui-button variant="secondary" (click)="reload()">Refresh</app-ui-button>
+        </div>
+
+        <div class="agent-list">
+          @for (agent of agents(); track agent.id) {
+            <button
+              type="button"
+              class="agent-card"
+              [class.selected]="selectedAgentId() === agent.id"
+              (click)="selectAgent(agent.id)"
+            >
+              <div class="agent-card-head">
+                <div>
+                  <p class="agent-name">{{ agent.name }}</p>
+                  <p class="agent-meta">{{ agent.hostname || 'No hostname recorded' }}</p>
+                </div>
+                <app-ui-status-badge [label]="agent.status" [tone]="agentTone(agent.status)" />
+              </div>
+
+              <dl class="agent-card-grid">
+                <div>
+                  <dt>Platform</dt>
+                  <dd>{{ agent.platform || 'Unknown' }}</dd>
+                </div>
+                <div>
+                  <dt>Last seen</dt>
+                  <dd>{{ formatDate(agent.last_seen_at) }}</dd>
+                </div>
+              </dl>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="detail-column">
+        @if (detailLoading()) {
+          <app-ui-panel variant="soft" padding="lg">
+            <div class="skeleton-stack">
+              <app-ui-skeleton width="16rem" />
+              <app-ui-skeleton width="100%" height="16rem" />
+            </div>
+          </app-ui-panel>
+        } @else if (detailError()) {
+          <app-ui-panel variant="soft" padding="lg">
+            <div class="state-card error">
+              <h3>Agent details unavailable</h3>
+              <p>{{ detailError() }}</p>
+            </div>
+          </app-ui-panel>
+        } @else if (selectedAgent(); as agent) {
+          <div class="detail-stack">
+            <app-ui-panel variant="strong" padding="lg" class="detail-panel">
+              <div class="section-head">
+                <div>
+                  <p class="eyebrow">Agent details</p>
+                  <h3>{{ agent.name }}</h3>
+                </div>
+                <app-ui-status-badge [label]="agent.status" [tone]="agentTone(agent.status)" />
+              </div>
+
+              <div class="detail-grid">
+                <div>
+                  <span class="meta-label">Fingerprint</span>
+                  <p>{{ agent.fingerprint || 'Unknown' }}</p>
+                </div>
+                <div>
+                  <span class="meta-label">Version</span>
+                  <p>{{ agent.version || 'Unknown' }}</p>
+                </div>
+                <div>
+                  <span class="meta-label">Registered</span>
+                  <p>{{ formatDate(agent.registered_at) }}</p>
+                </div>
+                <div>
+                  <span class="meta-label">Identity last used</span>
+                  <p>{{ formatDate(agent.identity?.last_used_at) }}</p>
+                </div>
+              </div>
+
+              @if (agent.labels && (agent.labels | keyvalue).length > 0) {
+                <div class="tag-row">
+                  @for (label of agent.labels | keyvalue; track label.key) {
+                    <span class="tag-pill">{{ label.key }}: {{ label.value }}</span>
+                  }
+                </div>
+              }
+            </app-ui-panel>
+
+            @if (revealedCredential(); as revealed) {
+              <app-ui-panel variant="strong" padding="lg" class="reveal-panel">
+                <div class="section-head">
+                  <div>
+                    <p class="eyebrow">One-time reveal</p>
+                    <h3>{{ revealed.credential.id }}</h3>
+                  </div>
+                  <app-ui-status-badge label="Copy now" tone="danger" />
+                </div>
+
+                <p class="support-copy">
+                  This replacement credential is shown once. Update the agent state and store the
+                  secret in a real secret manager before dismissing it.
+                </p>
+
+                <pre class="secret-shell">{{ revealed.plainTextSecret }}</pre>
+
+                <div class="cta-row">
+                  <app-ui-button variant="primary" (click)="copyRevealedSecret()">
+                    Copy credential
+                  </app-ui-button>
+                  <app-ui-button variant="ghost" (click)="dismissReveal()">Dismiss</app-ui-button>
+                </div>
+              </app-ui-panel>
+            }
+
+            <app-ui-panel variant="soft" padding="lg" class="credential-panel">
+              <div class="section-head">
+                <div>
+                  <p class="eyebrow">Credential management</p>
+                  <h3>Lifecycle and incident controls</h3>
+                </div>
+                @if (canManageCredentials()) {
+                  <app-ui-button
+                    variant="primary"
+                    [disabled]="!canRotate()"
+                    (click)="openRotateDialog()"
+                  >
+                    {{
+                      selectedCredentialHealth() === 0
+                        ? 'Issue recovery credential'
+                        : 'Rotate credential'
+                    }}
+                  </app-ui-button>
+                }
+              </div>
+
+              @if (!canManageCredentials()) {
+                <div class="state-card">
+                  <h4>Credential inventory hidden</h4>
+                  <p>
+                    Only operator, admin and owner roles can inspect or rotate agent credentials.
+                  </p>
+                </div>
+              } @else {
+                <div class="policy-strip">
+                  <span class="policy-pill">{{ activeCountLabel() }}</span>
+                  @if (pendingCutover()) {
+                    <span class="policy-pill warning">Pending cutover</span>
+                  }
+                  @if (!credentialPolicy()?.can_issue_replacement) {
+                    <span class="policy-pill danger">Rotation paused by active limit</span>
+                  }
+                </div>
+
+                <p class="support-copy">
+                  Rotating issues a new secret immediately. The previous credential remains usable
+                  until the replacement checks in or until an operator revokes it explicitly.
+                </p>
+
+                <div class="credential-list">
+                  @for (credential of credentials(); track credential.id) {
+                    <div class="credential-card">
+                      <div class="credential-head">
+                        <div>
+                          <p class="credential-id">{{ credential.id }}</p>
+                          <p class="credential-meta">
+                            {{ issuedViaLabel(credential.issued_via) }} · Issued
+                            {{ formatDate(credential.issued_at) }}
+                          </p>
+                        </div>
+                        <app-ui-status-badge
+                          [label]="credentialStatusLabel(credential.status)"
+                          [tone]="credentialTone(credential.status)"
+                        />
+                      </div>
+
+                      <div class="policy-strip compact">
+                        @if (latestCredentialId() === credential.id) {
+                          <span class="policy-pill">Latest issued</span>
+                        }
+                        @if (credential.replacement_credential_id) {
+                          <span class="policy-pill warning">
+                            Replacement {{ credential.replacement_credential_id }}
+                          </span>
+                        }
+                        @if (credential.rotated_from_credential_id) {
+                          <span class="policy-pill">
+                            From {{ credential.rotated_from_credential_id }}
+                          </span>
+                        }
+                      </div>
+
+                      <dl class="detail-grid tight">
+                        <div>
+                          <span class="meta-label">Last used</span>
+                          <p>{{ formatDate(credential.last_used_at) }}</p>
+                        </div>
+                        <div>
+                          <span class="meta-label">Usable</span>
+                          <p>{{ credential.is_currently_usable ? 'Yes' : 'No' }}</p>
+                        </div>
+                        <div>
+                          <span class="meta-label">Fingerprint</span>
+                          <p>{{ credential.fingerprint }}</p>
+                        </div>
+                        <div>
+                          <span class="meta-label">Revoked</span>
+                          <p>{{ formatDate(credential.revoked_at) }}</p>
+                        </div>
+                      </dl>
+
+                      <p class="support-copy">{{ revocationSummary(credential) }}</p>
+
+                      <div class="cta-row">
+                        <app-ui-button
+                          variant="ghost"
+                          [disabled]="!credential.is_currently_usable || actionLoading()"
+                          (click)="openRevokeDialog(credential)"
+                        >
+                          Revoke credential
+                        </app-ui-button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </app-ui-panel>
+          </div>
+        }
+      </div>
+    </section>
+  }
+
+  @if (dialog(); as dialogState) {
+    <div class="modal-backdrop" (click)="closeDialog()"></div>
+    <div class="modal-shell" role="dialog" aria-modal="true">
+      <app-ui-panel variant="strong" padding="lg" class="modal-panel">
+        @if (dialogState.kind === 'rotate') {
+          <p class="eyebrow">Rotate credential</p>
+          <h3>Issue a new agent secret intentionally</h3>
+          <p class="support-copy">
+            The new credential will be shown once. If you do not update the agent state, the old
+            credential remains in use until you revoke it.
+          </p>
+        } @else {
+          <p class="eyebrow">Revoke credential</p>
+          <h3>{{ dialogState.credential.id }}</h3>
+          <p class="support-copy">{{ revokeWarning(dialogState.credential) }}</p>
+
+          <label class="field-shell">
+            <span class="meta-label">Reason</span>
+            <select
+              class="glass-select"
+              [ngModel]="revocationReason()"
+              (ngModelChange)="revocationReason.set($event)"
+            >
+              <option value="compromised">Compromised</option>
+              <option value="rotation_cleanup">Rotation cleanup</option>
+              <option value="incident_response">Incident response</option>
+              <option value="decommissioned">Decommissioned</option>
+            </select>
+          </label>
+        }
+
+        @if (validationErrors()['credential']; as errors) {
+          <div class="warning-note">{{ errors[0] }}</div>
+        }
+
+        <div class="cta-row">
+          <app-ui-button variant="primary" [disabled]="actionLoading()" (click)="confirmDialog()">
+            {{
+              actionLoading()
+                ? 'Working...'
+                : dialogState.kind === 'rotate'
+                  ? 'Issue replacement'
+                  : 'Confirm revoke'
+            }}
+          </app-ui-button>
+          <app-ui-button variant="ghost" [disabled]="actionLoading()" (click)="closeDialog()">
+            Cancel
+          </app-ui-button>
+        </div>
+      </app-ui-panel>
+    </div>
+  }
+</div>

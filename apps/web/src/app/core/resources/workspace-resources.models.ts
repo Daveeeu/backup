@@ -3,6 +3,7 @@ export type StorageTargetSource = 'user_provided' | 'platform_managed';
 export type StorageMode = 'customer_managed' | 'platform_managed';
 export type DatabaseConnectionDriver = 'postgres' | 'mysql';
 export type AgentStatus = 'pending' | 'active' | 'revoked' | 'offline';
+export type AgentCredentialStatus = 'active' | 'superseded' | 'revoked' | 'expired';
 export type WorkspaceSubscriptionStatus =
   | 'active'
   | 'trialing'
@@ -119,10 +120,53 @@ export interface AgentItem {
   internal_id: number;
   name: string;
   status: AgentStatus;
+  fingerprint?: string | null;
   hostname: string | null;
   platform: string | null;
   version: string | null;
+  labels?: Record<string, string>;
+  workspace?: {
+    id: number;
+    name: string;
+    slug: string;
+  } | null;
+  identity?: {
+    id: string;
+    key_algorithm: string;
+    fingerprint: string;
+    last_used_at: string | null;
+  } | null;
+  registered_at?: string | null;
   last_seen_at: string | null;
+  revoked_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AgentCredentialItem {
+  id: string;
+  status: AgentCredentialStatus;
+  is_currently_usable: boolean;
+  key_algorithm: string;
+  fingerprint: string;
+  issued_via: string;
+  rotated_from_credential_id: string | null;
+  replacement_credential_id: string | null;
+  issued_at: string | null;
+  last_used_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  revocation_reason: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface AgentCredentialPolicySummary {
+  max_active_credentials: number;
+  active_credential_count: number;
+  can_issue_replacement: boolean;
+  pending_cutover: boolean;
+  latest_issued_credential_id: string | null;
 }
 
 export interface BackupPolicy {

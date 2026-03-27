@@ -8,4 +8,5 @@ return [
     'auth_failure_decay_seconds' => (int) env('AGENT_AUTH_FAILURE_DECAY_SECONDS', 300),
     'rotate_credentials_on_rehash' => filter_var(env('AGENT_ROTATE_CREDENTIALS_ON_REHASH', true), FILTER_VALIDATE_BOOL),
     'credential_rotate_rate_limit_per_minute' => (int) env('AGENT_CREDENTIAL_ROTATE_RATE_LIMIT_PER_MINUTE', 12),
+    'max_active_credentials' => (int) env('AGENT_MAX_ACTIVE_CREDENTIALS', 2),
 ];

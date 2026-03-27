@@ -2,6 +2,7 @@
 
 namespace App\Application\Agents\Actions;
 
+use App\Application\Agents\Services\AgentCredentialManagementService;
 use App\Application\Agents\Support\AgentSecretHasher;
 use App\Models\Agent;
 use App\Models\AgentIdentity;
@@ -11,6 +12,7 @@ class IssueAgentCredentialAction
 {
     public function __construct(
         private readonly AgentSecretHasher $secretHasher,
+        private readonly AgentCredentialManagementService $credentialManagement,
     ) {}
 
     /**
@@ -24,6 +26,8 @@ class IssueAgentCredentialAction
         array $metadata = [],
         ?AgentIdentity $rotatedFrom = null,
     ): array {
+        $this->credentialManagement->ensureActiveCredentialSlotAvailable($agent);
+
         $credentialSecret = Str::random(80);
 
         $identity = AgentIdentity::query()->create([

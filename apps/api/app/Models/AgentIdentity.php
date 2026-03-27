@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Agents\Enums\AgentCredentialStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -57,5 +58,48 @@ class AgentIdentity extends Model
     {
         return $this->revoked_at === null
             && ($this->expires_at === null || $this->expires_at->isFuture());
+    }
+
+    public function isExpired(): bool
+    {
+        return $this->expires_at !== null && $this->expires_at->isPast();
+    }
+
+    public function isSuperseded(): bool
+    {
+        if ($this->revoked_at !== null) {
+            return $this->revocation_reason === 'rotated';
+        }
+
+        if ($this->revocation_reason === 'rotated') {
+            return true;
+        }
+
+        $replacement = $this->relationLoaded('rotatedTo')
+            ? $this->rotatedTo
+            : $this->rotatedTo()->first();
+
+        return $replacement !== null && $replacement->isActive();
+    }
+
+    public function status(): AgentCredentialStatus
+    {
+        if ($this->isExpired()) {
+            return AgentCredentialStatus::Expired;
+        }
+
+        if ($this->revoked_at !== null && $this->revocation_reason !== 'rotated') {
+            return AgentCredentialStatus::Revoked;
+        }
+
+        if ($this->isSuperseded()) {
+            return AgentCredentialStatus::Superseded;
+        }
+
+        if ($this->revoked_at !== null) {
+            return AgentCredentialStatus::Revoked;
+        }
+
+        return AgentCredentialStatus::Active;
     }
 }

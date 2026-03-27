@@ -66,6 +66,12 @@ export class AppShellComponent {
       summary: 'Workspace-bound machine credentials for CLI, CI and external integrations',
     },
     {
+      label: 'Agents',
+      route: '/app/agents',
+      badge: 'Secure',
+      summary: 'Heartbeat posture, credential lifecycle and incident-ready agent access controls',
+    },
+    {
       label: 'Storage targets',
       route: '/app/storage-targets',
       badge: 'Ready',
@@ -97,10 +103,6 @@ export class AppShellComponent {
     },
   ];
   protected readonly upcoming: ComingSoonItem[] = [
-    {
-      label: 'Agents',
-      summary: 'Outbound relay sessions, heartbeat, assignment queues',
-    },
     {
       label: 'Audit trail',
       summary: 'Operator actions, restore approvals, and tenant-wide investigation views',

@@ -90,3 +90,10 @@ docker run --rm \
 - Credentials are stored and staged with restrictive filesystem permissions.
 - Backup artifacts are uploaded directly to user-owned storage.
 - Restore execution is designed for approved fresh-database targets first.
+
+## Credential rotation and incident response
+
+- Operators can manage agent credentials from `/app/agents`.
+- Replacement credentials are revealed once and should be copied into the agent state securely.
+- The agent can reload an updated on-disk credential after a revoke or supersede event without a full process restart.
+- For the full containment and recovery flow, see [Agent credential incident response](/Users/jandl.david/Developer/backup/docs/agent-credential-incident-response.md).

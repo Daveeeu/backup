@@ -33,6 +33,18 @@ export const APP_ROUTES: Routes = [
       import('./api-tokens/api-tokens.page').then((module) => module.ApiTokensPageComponent),
   },
   {
+    path: 'agents',
+    title: 'Agents | Backup Platform Console',
+    loadComponent: () =>
+      import('./agents/agents.page').then((module) => module.AgentsPageComponent),
+  },
+  {
+    path: 'agents/:agentPublicId',
+    title: 'Agent Details | Backup Platform Console',
+    loadComponent: () =>
+      import('./agents/agents.page').then((module) => module.AgentsPageComponent),
+  },
+  {
     path: 'storage-targets',
     title: 'Storage Targets | Backup Platform Console',
     loadComponent: () =>

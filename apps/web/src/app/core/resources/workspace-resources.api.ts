@@ -5,6 +5,8 @@ import { runtimeConfig } from '../config/runtime-config';
 import { ApiResponse } from '../http/api.models';
 import {
   AgentItem,
+  AgentCredentialItem,
+  AgentCredentialPolicySummary,
   BackupArtifactItem,
   BackupJobItem,
   BackupPolicy,
@@ -36,6 +38,71 @@ export class WorkspaceResourcesApiService {
   listAgents(): Observable<ApiResponse<{ agents: AgentItem[] }>> {
     return this.http.get<ApiResponse<{ agents: AgentItem[] }>>(
       `${this.apiBaseUrl}/workspaces/current/agents`,
+    );
+  }
+
+  getAgent(agentPublicId: string): Observable<ApiResponse<{ agent: AgentItem }>> {
+    return this.http.get<ApiResponse<{ agent: AgentItem }>>(
+      `${this.apiBaseUrl}/workspaces/current/agents/${agentPublicId}`,
+    );
+  }
+
+  listAgentCredentials(agentPublicId: string): Observable<
+    ApiResponse<{
+      agent: AgentItem;
+      credentials: AgentCredentialItem[];
+      policy: AgentCredentialPolicySummary;
+    }>
+  > {
+    return this.http.get<
+      ApiResponse<{
+        agent: AgentItem;
+        credentials: AgentCredentialItem[];
+        policy: AgentCredentialPolicySummary;
+      }>
+    >(`${this.apiBaseUrl}/workspaces/current/agents/${agentPublicId}/credentials`);
+  }
+
+  rotateAgentCredential(agentPublicId: string): Observable<
+    ApiResponse<{
+      agent: AgentItem;
+      credential: AgentCredentialItem;
+      plain_text_secret: string;
+      policy: AgentCredentialPolicySummary;
+    }>
+  > {
+    return this.http.post<
+      ApiResponse<{
+        agent: AgentItem;
+        credential: AgentCredentialItem;
+        plain_text_secret: string;
+        policy: AgentCredentialPolicySummary;
+      }>
+    >(`${this.apiBaseUrl}/workspaces/current/agents/${agentPublicId}/credentials/rotate`, {});
+  }
+
+  revokeAgentCredential(
+    agentPublicId: string,
+    credentialPublicId: string,
+    reason: string,
+  ): Observable<
+    ApiResponse<{
+      agent: AgentItem;
+      credential: AgentCredentialItem;
+      policy: AgentCredentialPolicySummary;
+    }>
+  > {
+    return this.http.post<
+      ApiResponse<{
+        agent: AgentItem;
+        credential: AgentCredentialItem;
+        policy: AgentCredentialPolicySummary;
+      }>
+    >(
+      `${this.apiBaseUrl}/workspaces/current/agents/${agentPublicId}/credentials/${credentialPublicId}/revoke`,
+      {
+        reason,
+      },
     );
   }
 

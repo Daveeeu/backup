@@ -38,6 +38,7 @@ class RotateAgentCredentialAction
                 publicKey: $currentIdentity->public_key,
                 fingerprint: $currentIdentity->fingerprint,
                 metadata: array_merge($currentIdentity->metadata ?? [], [
+                    'issued_via' => 'agent_rotation',
                     'rotated_from_credential_id' => $currentIdentity->public_id,
                 ]),
                 rotatedFrom: $currentIdentity,
@@ -47,13 +48,14 @@ class RotateAgentCredentialAction
 
             $this->auditLogService->record(
                 event: 'agent.credential.rotated',
-                actor: null,
+                actor: $request->user(),
                 workspace: $agent->workspace,
                 auditable: $agent,
                 metadata: [
                     'agent_public_id' => $agent->public_id,
                     'previous_credential_id' => $currentIdentity->public_id,
                     'credential_id' => $newIdentity->public_id,
+                    'trigger' => $request->user() !== null ? 'operator' : 'agent',
                 ],
                 request: $request,
             );

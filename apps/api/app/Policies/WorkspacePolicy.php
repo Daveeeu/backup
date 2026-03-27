@@ -36,6 +36,16 @@ class WorkspacePolicy
         return $this->view($user, $workspace);
     }
 
+    public function viewAgentCredentials(User $user, Workspace $workspace): bool
+    {
+        return $this->canManageWorkspace($user, $workspace, WorkspaceRole::Operator);
+    }
+
+    public function manageAgentCredentials(User $user, Workspace $workspace): bool
+    {
+        return $this->canManageWorkspace($user, $workspace, WorkspaceRole::Operator);
+    }
+
     public function manageAgents(User $user, Workspace $workspace): bool
     {
         return $this->canManageWorkspace($user, $workspace, WorkspaceRole::Admin);

@@ -72,6 +72,7 @@ class RegisterAgentAction
                 publicKey: $attributes['public_key'],
                 fingerprint: $attributes['fingerprint'],
                 metadata: [
+                    'issued_via' => 'registration',
                     'registration_public_id' => $registration->public_id,
                 ],
             );

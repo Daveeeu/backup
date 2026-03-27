@@ -114,23 +114,26 @@ func (app *App) runControlLoop(
 	state identity.State,
 	descriptor controlplane.Descriptor,
 ) error {
-	if checkInResult, err := app.controlPlane.CheckIn(ctx, state, descriptor); err != nil {
+	if updatedState, checkInResult, err := app.checkInWithRecovery(ctx, state, descriptor, "initial heartbeat"); err != nil {
 		app.healthState.MarkError(err)
 
 		if !app.handleRetryable("initial heartbeat", err) {
 			return err
 		}
 	} else {
+		state = updatedState
 		state = app.maybeRotateCredential(ctx, state, checkInResult.Rotation)
 		app.healthState.MarkHeartbeat()
 	}
 
-	if err := app.pollAndProcessJobs(ctx, state); err != nil {
+	if updatedState, err := app.pollAndProcessJobsWithRecovery(ctx, state, "initial job poll"); err != nil {
 		app.healthState.MarkError(err)
 
 		if !app.handleRetryable("initial job poll", err) {
 			return err
 		}
+	} else {
+		state = updatedState
 	}
 
 	app.logger.Info(
@@ -152,7 +155,7 @@ func (app *App) runControlLoop(
 		case <-ctx.Done():
 			return nil
 		case <-heartbeatTicker.C:
-			checkInResult, err := app.controlPlane.CheckIn(ctx, state, descriptor)
+			updatedState, checkInResult, err := app.checkInWithRecovery(ctx, state, descriptor, "heartbeat")
 			if err != nil {
 				app.healthState.MarkError(err)
 
@@ -160,16 +163,20 @@ func (app *App) runControlLoop(
 					return err
 				}
 			} else {
+				state = updatedState
 				state = app.maybeRotateCredential(ctx, state, checkInResult.Rotation)
 				app.healthState.MarkHeartbeat()
 			}
 		case <-jobPollTicker.C:
-			if err := app.pollAndProcessJobs(ctx, state); err != nil {
+			updatedState, err := app.pollAndProcessJobsWithRecovery(ctx, state, "job poll")
+			if err != nil {
 				app.healthState.MarkError(err)
 
 				if !app.handleRetryable("job poll", err) {
 					return err
 				}
+			} else {
+				state = updatedState
 			}
 		}
 	}
@@ -560,6 +567,111 @@ func cloneResult(input map[string]any) map[string]any {
 	}
 
 	return output
+}
+
+func (app *App) checkInWithRecovery(
+	ctx context.Context,
+	state identity.State,
+	descriptor controlplane.Descriptor,
+	operation string,
+) (identity.State, controlplane.CheckInResult, error) {
+	result, err := app.controlPlane.CheckIn(ctx, state, descriptor)
+	if err == nil {
+		return state, result, nil
+	}
+
+	recoveredState, recovered, recoveryErr := app.recoverCredentialStateFromDisk(operation, state, err)
+	if recoveryErr != nil {
+		return state, controlplane.CheckInResult{}, recoveryErr
+	}
+
+	if !recovered {
+		return state, controlplane.CheckInResult{}, err
+	}
+
+	result, err = app.controlPlane.CheckIn(ctx, recoveredState, descriptor)
+	if err != nil {
+		return recoveredState, controlplane.CheckInResult{}, err
+	}
+
+	return recoveredState, result, nil
+}
+
+func (app *App) pollAndProcessJobsWithRecovery(
+	ctx context.Context,
+	state identity.State,
+	operation string,
+) (identity.State, error) {
+	if err := app.pollAndProcessJobs(ctx, state); err != nil {
+		recoveredState, recovered, recoveryErr := app.recoverCredentialStateFromDisk(operation, state, err)
+		if recoveryErr != nil {
+			return state, recoveryErr
+		}
+
+		if !recovered {
+			return state, err
+		}
+
+		if err := app.pollAndProcessJobs(ctx, recoveredState); err != nil {
+			return recoveredState, err
+		}
+
+		return recoveredState, nil
+	}
+
+	return state, nil
+}
+
+func (app *App) recoverCredentialStateFromDisk(
+	operation string,
+	state identity.State,
+	err error,
+) (identity.State, bool, error) {
+	if !controlplane.IsCredentialFailure(err) {
+		return state, false, nil
+	}
+
+	loadedState, loadErr := app.stateStore.Load()
+	if loadErr != nil {
+		app.logger.Error(
+			"agent credential was rejected and replacement state could not be loaded",
+			slog.String("operation", operation),
+			slog.String("agent_id", state.AgentID),
+			slog.String("credential_id", state.Credential.ID),
+			slog.String("error_code", controlplane.ErrorCode(err)),
+			slog.Any("error", loadErr),
+		)
+
+		return state, false, loadErr
+	}
+
+	if loadedState.AgentID != state.AgentID ||
+		loadedState.Credential.ID == "" ||
+		loadedState.Credential.Secret == "" ||
+		(loadedState.Credential.ID == state.Credential.ID &&
+			loadedState.Credential.Secret == state.Credential.Secret) {
+		app.logger.Error(
+			"agent credential was rejected and no replacement credential was available on disk",
+			slog.String("operation", operation),
+			slog.String("agent_id", state.AgentID),
+			slog.String("credential_id", state.Credential.ID),
+			slog.String("error_code", controlplane.ErrorCode(err)),
+			slog.String("message", err.Error()),
+		)
+
+		return state, false, nil
+	}
+
+	app.logger.Warn(
+		"reloaded updated agent credential from local state after control plane rejection",
+		slog.String("operation", operation),
+		slog.String("agent_id", state.AgentID),
+		slog.String("previous_credential_id", state.Credential.ID),
+		slog.String("credential_id", loadedState.Credential.ID),
+		slog.String("error_code", controlplane.ErrorCode(err)),
+	)
+
+	return loadedState, true, nil
 }
 
 func (app *App) ensureRegistration(
