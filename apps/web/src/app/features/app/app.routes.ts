@@ -19,6 +19,14 @@ export const APP_ROUTES: Routes = [
       import('./compliance/compliance.page').then((module) => module.CompliancePageComponent),
   },
   {
+    path: 'managed-storage',
+    title: 'Managed Storage | Backup Platform Console',
+    loadComponent: () =>
+      import('./managed-storage/managed-storage.page').then(
+        (module) => module.ManagedStoragePageComponent,
+      ),
+  },
+  {
     path: 'storage-targets',
     title: 'Storage Targets | Backup Platform Console',
     loadComponent: () =>

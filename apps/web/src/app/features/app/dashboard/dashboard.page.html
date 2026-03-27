@@ -18,6 +18,10 @@
           <strong>{{ plan()?.name ?? 'Free' }}</strong>
         </div>
         <div class="hero-kpi">
+          <span class="hero-kpi-label">Subscription</span>
+          <strong>{{ subscriptionStatusLabel() }}</strong>
+        </div>
+        <div class="hero-kpi">
           <span class="hero-kpi-label">Workspace role</span>
           <strong>{{ currentWorkspace()?.role ?? 'Not selected' }}</strong>
         </div>
@@ -46,16 +50,21 @@
       <div class="plan-meta">
         <span class="plan-chip">Outbound-only agents</span>
         <span class="plan-chip">
-          {{ managedStorage()?.available ? 'Platform-managed storage' : 'User-owned storage' }}
+          {{
+            managedStorage()?.plan_feature_enabled
+              ? 'Platform-managed capable'
+              : 'Customer-managed storage'
+          }}
         </span>
+        <span class="plan-chip">{{ subscriptionStatusLabel() }}</span>
         <span class="plan-chip">Approval-first restores</span>
       </div>
 
       @if (managedStorage(); as managed) {
         <div
           class="managed-storage-card"
-          [class.locked]="!managed.available"
-          [class.attention]="managed.available && !managed.ready"
+          [class.locked]="!managed.plan_feature_enabled"
+          [class.attention]="managed.plan_feature_enabled && !managed.ready"
         >
           <div class="section-head">
             <div>
@@ -64,9 +73,11 @@
                 {{
                   managed.ready
                     ? 'Platform-managed storage is live'
-                    : managed.available
-                      ? 'One last approval before activation'
-                      : 'Paid plan feature'
+                    : managed.degradation?.active
+                      ? 'Subscription action required'
+                      : managed.plan_feature_enabled
+                        ? 'One last approval before activation'
+                        : 'Paid plan feature'
                 }}
               </h3>
             </div>
@@ -74,9 +85,11 @@
               {{
                 managed.ready
                   ? 'Enabled'
-                  : managed.available
-                    ? 'Consent required'
-                    : 'Locked'
+                  : managed.degradation?.active
+                    ? 'Restricted'
+                    : managed.plan_feature_enabled
+                      ? 'Consent required'
+                      : 'Locked'
               }}
             </span>
           </div>
@@ -92,19 +105,35 @@
             {{
               managed.ready
                 ? 'Backups can land in the platform-managed object tier with quota and retention enforcement.'
-                : managed.available
-                  ? 'The workspace plan includes managed storage, but the current legal package must be accepted before any policy can target it.'
-                  : 'Upgrade placeholders are still billing-free, but managed storage entitlement is already gated to paid-capable plan definitions.'
+                : managed.degradation?.active
+                  ? managed.degradation?.summary ||
+                    'The workspace still retains existing managed artifacts, but new platform-managed backups are blocked until the subscription is restored.'
+                  : managed.plan_feature_enabled
+                    ? 'The workspace plan includes managed storage, but the current legal package must be accepted before any policy can target it.'
+                    : 'Upgrade placeholders are still billing-free, but managed storage entitlement is already gated to paid-capable plan definitions.'
             }}
           </p>
 
-          @if (managed.available) {
-            <a class="inline-link" routerLink="/app/compliance">
+          @if (managed.plan_feature_enabled) {
+            <a class="inline-link" routerLink="/app/managed-storage">
               {{
                 managed.ready ? 'View compliance record' : 'Review legal package and enable storage'
               }}
             </a>
+          } @else {
+            <a class="inline-link" routerLink="/app/managed-storage"> Compare plan capabilities </a>
           }
+        </div>
+      }
+
+      @if (managedStorageLifecycleWarning(); as warning) {
+        <div class="alert-card" [class.warning]="warning.tone === 'warning'">
+          <span class="upgrade-label">
+            {{ warning.tone === 'danger' ? 'Subscription block' : 'Plan posture' }}
+          </span>
+          <h3>{{ warning.title }}</h3>
+          <p>{{ warning.detail }}</p>
+          <a class="inline-link" routerLink="/app/managed-storage"> Open managed storage center </a>
         </div>
       }
 
@@ -115,9 +144,7 @@
           </span>
           <h3>{{ warning.title }}</h3>
           <p>{{ warning.detail }}</p>
-          <a class="inline-link" routerLink="/app/backup-policies">
-            Review backup policies
-          </a>
+          <a class="inline-link" routerLink="/app/backup-policies"> Review backup policies </a>
         </div>
       }
 
@@ -239,7 +266,9 @@
         } @else if (storageModeError()) {
           <div class="state-block error">
             <p>{{ storageModeError() }}</p>
-            <app-ui-button variant="secondary" (click)="reloadStorageModes()"> Retry </app-ui-button>
+            <app-ui-button variant="secondary" (click)="reloadStorageModes()">
+              Retry
+            </app-ui-button>
           </div>
         } @else {
           <div class="mode-grid">
@@ -275,7 +304,9 @@
                   >
                     {{ isModeDefault('customer_managed') ? 'Current default' : 'Set as default' }}
                   </app-ui-button>
-                  <a class="inline-link" routerLink="/app/storage-targets"> Manage storage targets </a>
+                  <a class="inline-link" routerLink="/app/storage-targets">
+                    Manage storage targets
+                  </a>
                 </div>
               </article>
             }
@@ -330,7 +361,10 @@
                     >
                       {{ platformModeActionLabel() }}
                     </app-ui-button>
-                  } @else if (storageModeOnboarding()?.feature_enabled && !storageModeOnboarding()?.legal_accepted) {
+                  } @else if (
+                    storageModeOnboarding()?.feature_enabled &&
+                    !storageModeOnboarding()?.legal_accepted
+                  ) {
                     <a class="inline-link strong" routerLink="/app/compliance">
                       Review legal package
                     </a>

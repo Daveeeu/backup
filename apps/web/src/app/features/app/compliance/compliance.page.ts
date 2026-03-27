@@ -32,12 +32,13 @@ export class CompliancePageComponent implements OnInit {
   protected readonly status = signal<WorkspaceLegalAcceptanceStatus | null>(null);
   protected readonly activeDocumentCode = signal<LegalDocumentCode | null>(null);
   protected readonly activeDocumentLoading = signal(false);
-  protected readonly documentCache = signal<Partial<Record<LegalDocumentCode, LegalDocumentStatusItem>>>(
-    {},
-  );
+  protected readonly documentCache = signal<
+    Partial<Record<LegalDocumentCode, LegalDocumentStatusItem>>
+  >({});
   protected readonly checkedMissingVersionIds = signal<number[]>([]);
 
   protected readonly managedStorage = this.subscriptionSummary.managedStorage;
+  protected readonly subscription = this.subscriptionSummary.subscription;
   protected readonly plan = this.subscriptionSummary.plan;
   protected readonly documents = computed(() => this.status()?.documents ?? []);
   protected readonly acceptedDocuments = computed(() =>
@@ -78,8 +79,12 @@ export class CompliancePageComponent implements OnInit {
   protected readonly readinessHeadline = computed(() => {
     const managed = this.managedStorage();
 
-    if (!managed?.available) {
+    if (!managed?.plan_feature_enabled) {
       return 'Managed storage is locked to eligible plans.';
+    }
+
+    if (managed.degradation?.active) {
+      return 'Managed storage consent is recorded, but subscription state blocks new managed backups.';
     }
 
     if (!managed.configured) {
@@ -92,6 +97,11 @@ export class CompliancePageComponent implements OnInit {
 
     return 'Current legal documents must be accepted before activation.';
   });
+  protected readonly subscriptionStatusLabel = computed(
+    () =>
+      this.subscription()?.status_label ??
+      (this.subscription()?.status ?? 'active').replaceAll('_', ' '),
+  );
 
   async ngOnInit(): Promise<void> {
     await Promise.all([this.loadStatus(), this.subscriptionSummary.refresh()]);
@@ -197,6 +207,23 @@ export class CompliancePageComponent implements OnInit {
     }).format(new Date(value));
   }
 
+  protected formatBytes(value: number | null | undefined): string {
+    if (!value || value <= 0) {
+      return '0 B';
+    }
+
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let size = value;
+    let unitIndex = 0;
+
+    while (size >= 1024 && unitIndex < units.length - 1) {
+      size /= 1024;
+      unitIndex += 1;
+    }
+
+    return `${size.toFixed(size >= 10 || unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
+  }
+
   protected documentStatusLabel(document: LegalDocumentStatusItem): string {
     return document.acceptance.accepted ? 'Accepted' : 'Pending';
   }
@@ -216,7 +243,9 @@ export class CompliancePageComponent implements OnInit {
     this.pageError.set(null);
 
     try {
-      const response = await firstValueFrom(this.api.getLegalAcceptanceStatus('managed_storage_enabled'));
+      const response = await firstValueFrom(
+        this.api.getLegalAcceptanceStatus('managed_storage_enabled'),
+      );
       this.status.set(response.data.status);
       this.checkedMissingVersionIds.set([]);
     } catch (error) {

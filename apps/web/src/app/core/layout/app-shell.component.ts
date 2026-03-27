@@ -48,6 +48,12 @@ export class AppShellComponent {
       summary: 'Platform posture, active workspace, onboarding next steps',
     },
     {
+      label: 'Managed storage',
+      route: '/app/managed-storage',
+      badge: 'Featured',
+      summary: 'Plan comparison, legal posture, quota usage and default mode controls',
+    },
+    {
       label: 'Compliance',
       route: '/app/compliance',
       badge: 'Review',

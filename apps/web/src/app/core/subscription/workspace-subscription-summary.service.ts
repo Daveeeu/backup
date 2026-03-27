@@ -35,8 +35,10 @@ export class WorkspaceSubscriptionSummaryService {
   readonly error = computed(() => this.state().error);
   readonly usage = computed(() => this.state().summary?.usage ?? []);
   readonly plan = computed(() => this.state().summary?.plan ?? null);
+  readonly subscription = computed(() => this.state().summary?.subscription ?? null);
   readonly limitState = computed(() => this.state().summary?.limit_state ?? null);
   readonly enabledFeatures = computed(() => this.state().summary?.enabled_features ?? []);
+  readonly availableFeatures = computed(() => this.state().summary?.available_features ?? []);
   readonly managedStorage = computed(() => this.state().summary?.managed_storage ?? null);
 
   metric(key: WorkspaceUsageMetricKey): WorkspaceUsageMetric | null {

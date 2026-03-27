@@ -16,12 +16,16 @@
           <strong>{{ artifactCount() }}</strong>
         </div>
         <div class="metric-card">
-          <span class="metric-label">Encrypted artifacts</span>
-          <strong>{{ encryptedArtifactCount() }}</strong>
+          <span class="metric-label">Platform-managed</span>
+          <strong>{{ managedArtifactCount() }}</strong>
         </div>
         <div class="metric-card">
-          <span class="metric-label">Pending approvals</span>
-          <strong>{{ pendingApprovalCount() }}</strong>
+          <span class="metric-label">Expiring soon</span>
+          <strong>{{ expiringArtifactCount() }}</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Scheduled deletion</span>
+          <strong>{{ scheduledDeletionCount() }}</strong>
         </div>
       </div>
     </app-ui-panel>
@@ -43,6 +47,22 @@
             The control plane stores metadata only. Agents pull artifacts directly from storage.
           </p>
         </div>
+        <div class="capability-item">
+          <span class="capability-dot"></span>
+          <p>
+            Ownership and lifecycle badges separate platform-managed vs customer-managed artifacts,
+            and highlight retention expiry before purge.
+          </p>
+        </div>
+        @if (managedStorage()?.retention_limit_days; as retentionLimit) {
+          <div class="capability-item">
+            <span class="capability-dot"></span>
+            <p>
+              The current managed storage retention ceiling is {{ retentionLimit }} days for this
+              workspace plan.
+            </p>
+          </div>
+        }
       </div>
     </app-ui-panel>
   </section>
@@ -98,6 +118,12 @@
                 The first successful backup will show up here, then operators can start
                 approval-gated restore requests from it.
               </p>
+              <div class="empty-actions">
+                <a class="inline-link" routerLink="/app/backup-policies">Create backup policy</a>
+                <a class="inline-link" routerLink="/app/managed-storage">
+                  Managed storage settings
+                </a>
+              </div>
             </div>
           } @else {
             <div class="artifact-stack">
@@ -116,10 +142,25 @@
                           size="sm"
                         />
                         <app-ui-status-badge
+                          [label]="storageOwnershipLabel(artifact)"
+                          [tone]="storageOwnershipTone(artifact)"
+                          size="sm"
+                        />
+                        <app-ui-status-badge
                           [label]="artifact.encryption_version ? 'Encrypted' : 'Plain'"
                           [tone]="artifactTone(artifact)"
                           size="sm"
                         />
+                        @if (expiresSoon(artifact)) {
+                          <app-ui-status-badge label="Expires soon" tone="warning" size="sm" />
+                        }
+                        @if (artifact.purge_scheduled_at) {
+                          <app-ui-status-badge
+                            label="Scheduled for deletion"
+                            tone="danger"
+                            size="sm"
+                          />
+                        }
                       </div>
 
                       <p class="card-subtitle">{{ artifact.storage_path }}</p>
@@ -144,6 +185,14 @@
                     <div>
                       <span class="meta-label">Checksum</span>
                       <span class="meta-value">{{ shortChecksum(artifact.checksum_sha256) }}</span>
+                    </div>
+                    <div>
+                      <span class="meta-label">Retention</span>
+                      <span class="meta-value">{{ retentionLabel(artifact) }}</span>
+                    </div>
+                    <div>
+                      <span class="meta-label">Lifecycle</span>
+                      <span class="meta-value">{{ retentionSummary(artifact) }}</span>
                     </div>
                   </div>
 

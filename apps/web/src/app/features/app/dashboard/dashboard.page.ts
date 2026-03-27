@@ -58,6 +58,7 @@ export class DashboardPageComponent implements OnInit {
   protected readonly loading = this.subscriptionSummary.loading;
   protected readonly summaryError = this.subscriptionSummary.error;
   protected readonly plan = this.subscriptionSummary.plan;
+  protected readonly subscription = this.subscriptionSummary.subscription;
   protected readonly limitState = this.subscriptionSummary.limitState;
   protected readonly managedStorage = this.subscriptionSummary.managedStorage;
   protected readonly storageModeAvailability = this.workspaceStorageModes.availability;
@@ -69,6 +70,20 @@ export class DashboardPageComponent implements OnInit {
   protected readonly platformManagedOption = this.workspaceStorageModes.platformManaged;
   protected readonly defaultStorageMode = this.workspaceStorageModes.defaultStorageMode;
   protected readonly planPriceLabel = computed(() => this.formatPrice());
+  protected readonly hasTrackedSubscription = computed(() => {
+    const subscription = this.subscription();
+
+    return Boolean(
+      subscription?.current_period_start ||
+      subscription?.current_period_end ||
+      subscription?.trial_ends_at,
+    );
+  });
+  protected readonly subscriptionStatusLabel = computed(
+    () =>
+      this.subscription()?.status_label ??
+      this.formatLabel(this.subscription()?.status ?? 'active'),
+  );
   protected readonly managedStorageUsageLabel = computed(() => {
     const managed = this.managedStorage();
 
@@ -101,7 +116,10 @@ export class DashboardPageComponent implements OnInit {
       };
     }
 
-    if (managed.ready && ((managed.reserved_bytes ?? 0) > 0 || (managed.usage_percentage ?? 0) >= 80)) {
+    if (
+      managed.ready &&
+      ((managed.reserved_bytes ?? 0) > 0 || (managed.usage_percentage ?? 0) >= 80)
+    ) {
       return {
         tone: 'warning',
         title: 'Platform-managed capacity is getting tight',
@@ -114,6 +132,32 @@ export class DashboardPageComponent implements OnInit {
 
     return null;
   });
+  protected readonly managedStorageLifecycleWarning = computed<ManagedStorageWarningState | null>(
+    () => {
+      const managed = this.managedStorage();
+
+      if (managed?.degradation?.active) {
+        return {
+          tone: managed.degradation.reason === 'subscription_past_due' ? 'danger' : 'warning',
+          title: `${managed.subscription_status_label ?? 'Subscription'} blocks new managed backups`,
+          detail:
+            managed.degradation.summary ??
+            'Existing platform-managed artifacts remain visible, but new managed backup jobs stay blocked until the subscription becomes write-eligible again.',
+        };
+      }
+
+      if (!this.hasTrackedSubscription()) {
+        return {
+          tone: 'warning',
+          title: 'No commercial subscription lifecycle is tracked yet',
+          detail:
+            'This workspace currently relies on seeded plan defaults. Keep the storage mode explicit and use customer-managed storage until a qualifying subscription state is attached.',
+        };
+      }
+
+      return null;
+    },
+  );
   protected readonly usageCards = computed<UsageCard[]>(() =>
     this.subscriptionSummary.usage().map((metric) => ({
       ...metric,
@@ -189,7 +233,8 @@ export class DashboardPageComponent implements OnInit {
       },
       {
         label: 'Destination provisioned',
-        detail: 'A platform-managed storage target is provisioned for policy selection after consent.',
+        detail:
+          'A platform-managed storage target is provisioned for policy selection after consent.',
         ready: onboarding?.target !== null,
       },
     ];
@@ -200,7 +245,8 @@ export class DashboardPageComponent implements OnInit {
   protected readonly managedStorageInfoCards = computed<ManagedStorageInfoCard[]>(() => {
     const onboarding = this.storageModeOnboarding();
     const platform = this.platformManagedOption();
-    const retentionDays = onboarding?.retention_limit_days ?? this.managedStorage()?.retention_limit_days;
+    const retentionDays =
+      onboarding?.retention_limit_days ?? this.managedStorage()?.retention_limit_days;
 
     return [
       {
@@ -397,5 +443,9 @@ export class DashboardPageComponent implements OnInit {
       currency,
       maximumFractionDigits: 0,
     }).format(amount / 100);
+  }
+
+  private formatLabel(value: string): string {
+    return value.replaceAll('_', ' ');
   }
 }

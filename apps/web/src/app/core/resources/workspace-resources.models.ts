@@ -3,6 +3,12 @@ export type StorageTargetSource = 'user_provided' | 'platform_managed';
 export type StorageMode = 'customer_managed' | 'platform_managed';
 export type DatabaseConnectionDriver = 'postgres' | 'mysql';
 export type AgentStatus = 'pending' | 'active' | 'revoked' | 'offline';
+export type WorkspaceSubscriptionStatus =
+  | 'active'
+  | 'trialing'
+  | 'past_due'
+  | 'canceled'
+  | 'expired';
 export type BackupScheduleType = 'manual' | 'cron';
 export type BackupJobStatus =
   | 'pending'
@@ -29,11 +35,12 @@ export type WorkspaceUsageMetricKey =
   | 'storage_targets'
   | 'active_backup_policies'
   | 'artifact_retention_days';
-export type WorkspaceFeatureKey = 'managed_storage_enabled';
+export type WorkspaceFeatureKey = 'managed_storage_enabled' | 'priority_support_placeholder';
 export type LegalDocumentCode =
   | 'managed_storage_terms'
   | 'data_processing_notice'
   | 'retention_and_deletion_notice';
+export type ManagedStorageDegradationMode = 'none' | 'read_only_existing_artifacts';
 
 export interface LegalDocumentVersion {
   id: number;
@@ -327,11 +334,17 @@ export interface WorkspaceSubscriptionSummary {
     currency: string | null;
     price_monthly_amount: number;
     is_free: boolean;
-    features: Record<WorkspaceFeatureKey, boolean>;
+    features: Partial<Record<WorkspaceFeatureKey, boolean>>;
     limits: Record<string, number | string | null>;
+    capabilities?: {
+      features: Partial<Record<WorkspaceFeatureKey, boolean>>;
+      limits: Record<string, number | string | null>;
+    };
   };
   subscription: {
-    status: string;
+    status: WorkspaceSubscriptionStatus | string;
+    status_label?: string;
+    managed_storage_write_access?: boolean;
     current_period_start: string | null;
     current_period_end: string | null;
     trial_ends_at: string | null;
@@ -342,7 +355,12 @@ export interface WorkspaceSubscriptionSummary {
     reached_metrics: WorkspaceUsageMetricKey[];
   };
   enabled_features: WorkspaceFeatureKey[];
+  available_features?: WorkspaceFeatureKey[];
   managed_storage: {
+    plan_feature_enabled?: boolean;
+    subscription_status?: WorkspaceSubscriptionStatus | string;
+    subscription_status_label?: string;
+    subscription_allows_writes?: boolean;
     available: boolean;
     configured: boolean;
     ready: boolean;
@@ -361,6 +379,15 @@ export interface WorkspaceSubscriptionSummary {
     usage_percentage: number | null;
     retention_limit_days: number | null;
     requires_terms_acceptance: boolean;
+    degradation?: {
+      active: boolean;
+      mode: ManagedStorageDegradationMode;
+      reason: string | null;
+      allows_existing_artifacts: boolean;
+      allows_new_backups: boolean;
+      status_label: string;
+      summary: string | null;
+    };
     legal: WorkspaceLegalAcceptanceStatus;
     terms: {
       version: string | null;
@@ -398,12 +425,16 @@ export interface StorageModeAvailabilityItem {
   mode: StorageMode;
   label: string;
   description: string;
+  plan_feature_enabled?: boolean;
   available: boolean;
   eligible: boolean;
   ready: boolean;
   blocked_reason: string | null;
   configured?: boolean;
+  subscription_status?: WorkspaceSubscriptionStatus | string;
+  subscription_allows_writes?: boolean;
   requires_legal_acceptance?: boolean;
+  degradation?: WorkspaceSubscriptionSummary['managed_storage']['degradation'];
   target_count: number;
   default_target_id: number | null;
   quota_bytes?: number | null;
@@ -421,8 +452,12 @@ export interface StorageModeAvailability {
 export interface ManagedStorageOnboardingState {
   default_storage_mode: StorageMode;
   feature_enabled: boolean;
+  plan_feature_enabled?: boolean;
   available: boolean;
   configured: boolean;
+  subscription_status?: WorkspaceSubscriptionStatus | string;
+  subscription_status_label?: string;
+  subscription_allows_writes?: boolean;
   legal_accepted: boolean;
   ready: boolean;
   quota_gb: number | null;
@@ -433,6 +468,7 @@ export interface ManagedStorageOnboardingState {
   retention_limit_days: number | null;
   requires_terms_acceptance: boolean;
   blocked_reason: string | null;
+  degradation?: WorkspaceSubscriptionSummary['managed_storage']['degradation'];
   legal: WorkspaceLegalAcceptanceStatus;
   terms: WorkspaceSubscriptionSummary['managed_storage']['terms'];
   target: WorkspaceSubscriptionSummary['managed_storage']['target'];

@@ -1,0 +1,328 @@
+<div class="managed-storage-page">
+  <section class="hero-grid">
+    <app-ui-panel variant="strong" padding="lg" class="hero-main">
+      <p class="eyebrow">Managed storage center</p>
+      <h2>Store backup artifacts on platform infrastructure without hiding the tradeoffs.</h2>
+      <p class="hero-copy">
+        Platform-managed storage is a subscription-aware artifact tier. The workspace sees quota,
+        retention, legal acceptance and deletion rules before any operator can switch new backup
+        policies onto it.
+      </p>
+
+      <div class="hero-actions">
+        <a class="inline-link" routerLink="/app/compliance">Review legal package</a>
+        <a class="inline-link" routerLink="/app/backup-artifacts">Open artifact inventory</a>
+      </div>
+
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <span class="stat-label">Workspace</span>
+          <strong>{{ currentWorkspace()?.workspace?.name ?? 'Current workspace' }}</strong>
+        </div>
+        <div class="hero-stat">
+          <span class="stat-label">Current plan</span>
+          <strong>{{ plan()?.name ?? 'Free' }}</strong>
+        </div>
+        <div class="hero-stat">
+          <span class="stat-label">Default mode</span>
+          <strong>{{ defaultStorageMode().replaceAll('_', ' ') }}</strong>
+        </div>
+      </div>
+    </app-ui-panel>
+
+    <app-ui-panel variant="soft" padding="lg" class="workspace-state">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Workspace access</p>
+          <h3>{{ accessState().title }}</h3>
+        </div>
+        <app-ui-status-badge [label]="accessState().badge" [tone]="accessState().tone" />
+      </div>
+
+      <p class="hero-copy">{{ accessState().detail }}</p>
+
+      <div class="subscription-row">
+        <div>
+          <span class="stat-label">Subscription status</span>
+          <strong>
+            {{
+              subscription()?.status_label ??
+                (subscription()?.status ?? 'active').replaceAll('_', ' ')
+            }}
+          </strong>
+        </div>
+        <div>
+          <span class="stat-label">Managed write access</span>
+          <strong>
+            {{ (managedStorage()?.subscription_allows_writes ?? false) ? 'Allowed' : 'Blocked' }}
+          </strong>
+        </div>
+      </div>
+
+      @if (!hasTrackedSubscription()) {
+        <div class="empty-callout">
+          <strong>No commercial subscription lifecycle is tracked yet.</strong>
+          <p>
+            This workspace currently relies on seeded plan defaults. Review the comparison below,
+            then keep using customer-managed storage until a qualifying subscription state is in
+            place.
+          </p>
+        </div>
+      }
+
+      <div class="action-stack">
+        @if (canSetPlatformManagedDefault() && defaultStorageMode() !== 'platform_managed') {
+          <app-ui-button
+            [loading]="modeSaving()"
+            (click)="setDefaultStorageMode('platform_managed')"
+          >
+            Set platform-managed as default
+          </app-ui-button>
+        } @else if (defaultStorageMode() === 'platform_managed') {
+          <app-ui-button
+            variant="secondary"
+            [disabled]="!canSetCustomerManagedDefault()"
+            [loading]="modeSaving()"
+            (click)="setDefaultStorageMode('customer_managed')"
+          >
+            Switch back to customer-managed
+          </app-ui-button>
+        } @else {
+          <a class="inline-link strong" [routerLink]="accessState().ctaRoute">
+            {{ accessState().ctaLabel }}
+          </a>
+        }
+
+        <a class="inline-link" routerLink="/app/storage-targets">Manage storage targets</a>
+      </div>
+    </app-ui-panel>
+  </section>
+
+  @if (loading() && !summary()) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="page-skeleton">
+        @for (card of [1, 2, 3, 4]; track card) {
+          <div class="skeleton-card">
+            <app-ui-skeleton width="8rem" />
+            <app-ui-skeleton width="14rem" height="2rem" />
+            <app-ui-skeleton width="100%" />
+            <app-ui-skeleton width="84%" />
+          </div>
+        }
+      </div>
+    </app-ui-panel>
+  } @else if (pageError() && !summary()) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="state-block error">
+        <p>{{ pageError() }}</p>
+        <app-ui-button variant="secondary" (click)="reload()">Retry</app-ui-button>
+      </div>
+    </app-ui-panel>
+  } @else {
+    <section class="highlight-grid">
+      @for (card of usageHighlights(); track card.label) {
+        <app-ui-panel
+          padding="lg"
+          class="highlight-card"
+          [class.warning]="card.tone === 'warning'"
+          [class.danger]="card.tone === 'danger'"
+          [class.success]="card.tone === 'success'"
+        >
+          <div class="section-head compact">
+            <div>
+              <p class="eyebrow">{{ card.label }}</p>
+              <h3>{{ card.value }}</h3>
+            </div>
+            <app-ui-status-badge
+              [label]="card.tone === 'neutral' ? 'Info' : card.tone"
+              [tone]="card.tone"
+              size="sm"
+            />
+          </div>
+
+          @if (card.progress !== null) {
+            <div class="progress-track">
+              <span class="progress-fill" [style.width.%]="card.progress"></span>
+            </div>
+          }
+
+          <p class="card-copy">{{ card.detail }}</p>
+        </app-ui-panel>
+      }
+    </section>
+
+    <section class="comparison-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Plan comparison</p>
+          <h3>Managed storage stays visible as a subscription feature, not a hidden toggle.</h3>
+        </div>
+      </div>
+
+      <div class="comparison-grid">
+        @for (planCard of planCards(); track planCard.code) {
+          <app-ui-panel padding="lg" class="comparison-card" [class.current]="planCard.isCurrent">
+            <div class="section-head compact">
+              <div>
+                <p class="eyebrow">{{ planCard.code }}</p>
+                <h4>{{ planCard.name }}</h4>
+              </div>
+              <app-ui-status-badge
+                [label]="planCard.isCurrent ? 'Current plan' : planCard.cta"
+                [tone]="comparisonTone(planCard.code)"
+                size="sm"
+              />
+            </div>
+
+            <div class="price-row">
+              <strong>{{ planCard.priceLabel }}</strong>
+              <span>monthly placeholder</span>
+            </div>
+
+            <p class="card-copy">{{ planCard.summary }}</p>
+
+            <div class="comparison-meta">
+              <div>
+                <span class="stat-label">Managed storage</span>
+                <span class="stat-value">{{ planCard.managedStorage }}</span>
+              </div>
+              <div>
+                <span class="stat-label">Quota</span>
+                <span class="stat-value">{{ planCard.quota }}</span>
+              </div>
+              <div>
+                <span class="stat-label">Retention</span>
+                <span class="stat-value">{{ planCard.retention }}</span>
+              </div>
+              <div>
+                <span class="stat-label">Support model</span>
+                <span class="stat-value">{{ planCard.support }}</span>
+              </div>
+            </div>
+          </app-ui-panel>
+        }
+      </div>
+    </section>
+
+    <section class="content-grid">
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Workspace entitlement</p>
+            <h3>Feature flags, quota and retention stay in one place.</h3>
+          </div>
+        </div>
+
+        <div class="bullet-list">
+          @for (item of entitlementBullets(); track item.label) {
+            <div class="bullet-item">
+              <span class="bullet-dot"></span>
+              <div>
+                <strong>{{ item.label }}</strong>
+                <p>{{ item.detail }}</p>
+              </div>
+            </div>
+          }
+        </div>
+      </app-ui-panel>
+
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Legal and audit posture</p>
+            <h3>Versioned acceptance is visible before activation.</h3>
+          </div>
+          <app-ui-status-badge
+            [label]="managedStorage()?.legal?.all_required_accepted ? 'Accepted' : 'Pending'"
+            [tone]="managedStorage()?.legal?.all_required_accepted ? 'success' : 'warning'"
+            size="sm"
+          />
+        </div>
+
+        <div class="lifecycle-grid">
+          <div class="mini-card">
+            <span class="stat-label">Accepted documents</span>
+            <strong>
+              {{ managedStorage()?.legal?.accepted_document_count ?? 0 }}/{{
+                managedStorage()?.legal?.required_document_count ?? 0
+              }}
+            </strong>
+          </div>
+          <div class="mini-card">
+            <span class="stat-label">Last acceptance</span>
+            <strong>{{ formatDate(managedStorage()?.legal?.last_accepted_at) }}</strong>
+          </div>
+        </div>
+
+        <p class="card-copy">
+          Legal acceptance is workspace-scoped, versioned and auditable. Operators can review the
+          published texts, acceptance history and remaining missing documents before enabling the
+          platform destination.
+        </p>
+
+        <a class="inline-link strong" routerLink="/app/compliance">Open compliance center</a>
+      </app-ui-panel>
+
+      <app-ui-panel variant="soft" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Lifecycle rules</p>
+            <h3>Retention and deletion are explicit product behavior.</h3>
+          </div>
+        </div>
+
+        <div class="lifecycle-stack">
+          @for (card of lifecycleCards(); track card.label) {
+            <div class="mini-card">
+              <span class="stat-label">{{ card.label }}</span>
+              <strong>{{ card.value }}</strong>
+              <p>{{ card.detail }}</p>
+            </div>
+          }
+        </div>
+      </app-ui-panel>
+
+      <app-ui-panel variant="strong" padding="lg">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">What users should expect</p>
+            <h3>Managed storage means platform custody, visible limits and softer defaults.</h3>
+          </div>
+        </div>
+
+        <div class="bullet-list">
+          <div class="bullet-item">
+            <span class="bullet-dot"></span>
+            <div>
+              <strong>Artifacts live on platform infrastructure</strong>
+              <p>
+                Operators should assume the platform owns the object storage location and enforces
+                quota plus retention at the workspace boundary.
+              </p>
+            </div>
+          </div>
+          <div class="bullet-item">
+            <span class="bullet-dot"></span>
+            <div>
+              <strong>Laravel stores metadata, not files</strong>
+              <p>
+                Agents still upload directly to object storage while the control plane tracks
+                entitlement, audit and lifecycle metadata.
+              </p>
+            </div>
+          </div>
+          <div class="bullet-item">
+            <span class="bullet-dot"></span>
+            <div>
+              <strong>Deletion is policy-driven</strong>
+              <p>
+                Expired artifacts move toward purge according to the managed retention window, and
+                reclaimed quota becomes visible after deletion completes.
+              </p>
+            </div>
+          </div>
+        </div>
+      </app-ui-panel>
+    </section>
+  }
+</div>

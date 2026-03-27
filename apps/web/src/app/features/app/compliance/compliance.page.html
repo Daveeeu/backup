@@ -9,6 +9,7 @@
         compliance expansion.
       </p>
       <div class="hero-actions">
+        <a class="inline-link" routerLink="/app/managed-storage">Managed storage center</a>
         <a class="inline-link" routerLink="/app/storage-targets">Back to storage targets</a>
         <a class="inline-link" routerLink="/app/dashboard">Return to dashboard</a>
       </div>
@@ -21,9 +22,12 @@
         {{
           managedStorage()?.ready
             ? 'The current workspace already accepted every current managed storage document version.'
-            : managedStorage()?.available
-              ? 'An admin must review and confirm every required document before the platform-managed target can be used.'
-              : 'Document review is visible, but activation remains locked until the plan exposes managed storage.'
+            : managedStorage()?.degradation?.active
+              ? managedStorage()?.degradation?.summary ||
+                'Existing managed artifacts remain visible, but new managed backups stay blocked until the subscription becomes write-eligible again.'
+              : managedStorage()?.plan_feature_enabled
+                ? 'An admin must review and confirm every required document before the platform-managed target can be used.'
+                : 'Document review is visible, but activation remains locked until the plan exposes managed storage.'
         }}
       </p>
 
@@ -33,12 +37,28 @@
           <strong>{{ plan()?.name ?? 'Free' }}</strong>
         </div>
         <div class="status-kpi">
+          <span class="detail-label">Subscription</span>
+          <strong>{{ subscriptionStatusLabel() }}</strong>
+        </div>
+        <div class="status-kpi">
           <span class="detail-label">Accepted</span>
-          <strong>{{ status()?.accepted_document_count ?? 0 }}/{{ status()?.required_document_count ?? 0 }}</strong>
+          <strong
+            >{{ status()?.accepted_document_count ?? 0 }}/{{
+              status()?.required_document_count ?? 0
+            }}</strong
+          >
         </div>
         <div class="status-kpi">
           <span class="detail-label">Last acceptance</span>
           <strong>{{ formatDate(status()?.last_accepted_at ?? null) }}</strong>
+        </div>
+        <div class="status-kpi">
+          <span class="detail-label">Quota</span>
+          <strong>{{ formatBytes(managedStorage()?.quota_bytes) }}</strong>
+        </div>
+        <div class="status-kpi">
+          <span class="detail-label">Retention</span>
+          <strong>{{ managedStorage()?.retention_limit_days ?? 0 }} days</strong>
         </div>
       </div>
     </app-ui-panel>
@@ -74,7 +94,10 @@
               <h3>Current managed storage legal package</h3>
             </div>
             <span class="summary-pill">
-              {{ status()?.accepted_document_count ?? 0 }}/{{ status()?.required_document_count ?? 0 }} accepted
+              {{ status()?.accepted_document_count ?? 0 }}/{{
+                status()?.required_document_count ?? 0
+              }}
+              accepted
             </span>
           </div>
 
@@ -93,15 +116,21 @@
                 <div class="meta-grid">
                   <div>
                     <span class="detail-label">Version</span>
-                    <span class="detail-value">{{ document.current_version?.version ?? 'Unpublished' }}</span>
+                    <span class="detail-value">{{
+                      document.current_version?.version ?? 'Unpublished'
+                    }}</span>
                   </div>
                   <div>
                     <span class="detail-label">Published</span>
-                    <span class="detail-value">{{ formatDate(document.current_version?.published_at ?? null) }}</span>
+                    <span class="detail-value">{{
+                      formatDate(document.current_version?.published_at ?? null)
+                    }}</span>
                   </div>
                   <div>
                     <span class="detail-label">Accepted by</span>
-                    <span class="detail-value">{{ document.acceptance.accepted_by?.name ?? 'Pending' }}</span>
+                    <span class="detail-value">{{
+                      document.acceptance.accepted_by?.name ?? 'Pending'
+                    }}</span>
                   </div>
                 </div>
 
@@ -142,7 +171,17 @@
             </div>
           </div>
 
-          @if (!(managedStorage()?.available ?? false)) {
+          @if (managedStorage()?.degradation?.active) {
+            <div class="state-card warning">
+              <strong>Subscription state blocks activation</strong>
+              <p>
+                {{
+                  managedStorage()?.degradation?.summary ||
+                    'Existing managed artifacts remain visible, but new platform-managed backups stay blocked until the subscription becomes write-eligible again.'
+                }}
+              </p>
+            </div>
+          } @else if (!(managedStorage()?.plan_feature_enabled ?? false)) {
             <div class="state-card muted">
               <strong>Feature unavailable</strong>
               <p>
@@ -181,7 +220,12 @@
                   <input
                     type="checkbox"
                     [checked]="isChecked(document.current_version?.id ?? -1)"
-                    (change)="toggleAcceptance(document.current_version?.id ?? -1, $any($event.target).checked)"
+                    (change)="
+                      toggleAcceptance(
+                        document.current_version?.id ?? -1,
+                        $any($event.target).checked
+                      )
+                    "
                   />
                   <span>
                     <strong>{{ document.current_version?.title }}</strong>
@@ -210,8 +254,18 @@
               <span class="detail-value">
                 {{
                   managedStorage()?.quota_bytes != null
-                    ? managedStorage()?.usage_bytes + ' / ' + managedStorage()?.quota_bytes + ' bytes'
+                    ? formatBytes(managedStorage()?.usage_bytes) +
+                      ' / ' +
+                      formatBytes(managedStorage()?.quota_bytes)
                     : 'No managed quota'
+                }}
+              </span>
+            </div>
+            <div>
+              <span class="detail-label">Write access</span>
+              <span class="detail-value">
+                {{
+                  (managedStorage()?.subscription_allows_writes ?? false) ? 'Allowed' : 'Blocked'
                 }}
               </span>
             </div>

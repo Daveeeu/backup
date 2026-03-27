@@ -13,6 +13,7 @@ import {
   RestoreJobItem,
   RestoreJobPayload,
 } from '../../../core/resources/workspace-resources.models';
+import { WorkspaceSubscriptionSummaryService } from '../../../core/subscription/workspace-subscription-summary.service';
 import { UiButtonComponent } from '../../../shared/ui/button/ui-button.component';
 import { UiPanelComponent } from '../../../shared/ui/panel/ui-panel.component';
 import { UiSkeletonComponent } from '../../../shared/ui/skeleton/ui-skeleton.component';
@@ -37,6 +38,7 @@ export class BackupArtifactsPageComponent implements OnInit {
   private readonly api = inject(WorkspaceResourcesApiService);
   private readonly notifications = inject(NotificationService);
   private readonly auth = inject(AuthSessionService);
+  private readonly subscriptionSummary = inject(WorkspaceSubscriptionSummaryService);
 
   protected readonly loading = signal(true);
   protected readonly submitting = signal(false);
@@ -50,6 +52,7 @@ export class BackupArtifactsPageComponent implements OnInit {
   protected readonly formOpen = signal(false);
 
   protected readonly currentWorkspace = this.auth.currentWorkspace;
+  protected readonly managedStorage = this.subscriptionSummary.managedStorage;
   protected readonly currentRole = computed<WorkspaceRole | null>(
     () => this.currentWorkspace()?.role ?? null,
   );
@@ -60,8 +63,17 @@ export class BackupArtifactsPageComponent implements OnInit {
     () => this.artifacts().find((artifact) => artifact.id === this.selectedArtifactId()) ?? null,
   );
   protected readonly artifactCount = computed(() => this.artifacts().length);
+  protected readonly managedArtifactCount = computed(
+    () => this.artifacts().filter((artifact) => this.isPlatformManagedArtifact(artifact)).length,
+  );
   protected readonly encryptedArtifactCount = computed(
     () => this.artifacts().filter((artifact) => !!artifact.encryption_version).length,
+  );
+  protected readonly expiringArtifactCount = computed(
+    () => this.artifacts().filter((artifact) => this.expiresSoon(artifact)).length,
+  );
+  protected readonly scheduledDeletionCount = computed(
+    () => this.artifacts().filter((artifact) => this.isScheduledForDeletion(artifact)).length,
   );
   protected readonly pendingApprovalCount = computed(
     () => this.pendingRestores().filter((job) => job.status === 'requested').length,
@@ -86,11 +98,11 @@ export class BackupArtifactsPageComponent implements OnInit {
   });
 
   async ngOnInit(): Promise<void> {
-    await this.loadPage();
+    await Promise.all([this.loadPage(), this.subscriptionSummary.refresh()]);
   }
 
   protected async reload(): Promise<void> {
-    await this.loadPage();
+    await Promise.all([this.loadPage(), this.subscriptionSummary.refresh()]);
   }
 
   protected openRequest(artifact: BackupArtifactItem): void {
@@ -271,6 +283,67 @@ export class BackupArtifactsPageComponent implements OnInit {
     }
 
     return 'warning';
+  }
+
+  protected isPlatformManagedArtifact(artifact: BackupArtifactItem): boolean {
+    return (
+      artifact.storage_mode === 'platform_managed' || artifact.storage_source === 'platform_managed'
+    );
+  }
+
+  protected storageOwnershipLabel(artifact: BackupArtifactItem): string {
+    return this.isPlatformManagedArtifact(artifact) ? 'Platform-managed' : 'Customer-managed';
+  }
+
+  protected storageOwnershipTone(artifact: BackupArtifactItem): 'neutral' | 'accent' | 'warning' {
+    return this.isPlatformManagedArtifact(artifact) ? 'accent' : 'warning';
+  }
+
+  protected expiresSoon(artifact: BackupArtifactItem): boolean {
+    if (!artifact.retention_expires_at || this.isScheduledForDeletion(artifact)) {
+      return false;
+    }
+
+    const expiry = new Date(artifact.retention_expires_at).getTime();
+    const remaining = expiry - Date.now();
+
+    return remaining > 0 && remaining <= 7 * 24 * 60 * 60 * 1000;
+  }
+
+  protected isScheduledForDeletion(artifact: BackupArtifactItem): boolean {
+    return Boolean(artifact.purge_scheduled_at || artifact.deleted_at);
+  }
+
+  protected retentionLabel(artifact: BackupArtifactItem): string {
+    if (artifact.deleted_at) {
+      return 'Deleted';
+    }
+
+    if (artifact.purge_scheduled_at) {
+      return 'Scheduled for deletion';
+    }
+
+    if (this.expiresSoon(artifact)) {
+      return 'Expires soon';
+    }
+
+    return 'Retained';
+  }
+
+  protected retentionSummary(artifact: BackupArtifactItem): string {
+    if (artifact.deleted_at) {
+      return `Deleted ${this.formatTimestamp(artifact.deleted_at)}.`;
+    }
+
+    if (artifact.purge_scheduled_at) {
+      return `Purge scheduled ${this.formatTimestamp(artifact.purge_scheduled_at)}.`;
+    }
+
+    if (artifact.retention_expires_at) {
+      return `Retention expires ${this.formatTimestamp(artifact.retention_expires_at)}.`;
+    }
+
+    return 'Retention schedule unavailable.';
   }
 
   private async loadPage(): Promise<void> {
