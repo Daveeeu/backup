@@ -184,6 +184,8 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
       TENANCY_HEADER: ${TENANCY_HEADER:-X-Tenant-Id}
     command: php artisan queue:work --tries=1 --sleep=3 --timeout=120
+    healthcheck:
+      disable: true
 
   scheduler:
     build:
@@ -234,6 +236,8 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
       TENANCY_HEADER: ${TENANCY_HEADER:-X-Tenant-Id}
     command: php artisan schedule:work
+    healthcheck:
+      disable: true
 
   web:
     build:
