@@ -2,12 +2,13 @@
 
 namespace App\Application\Backups\Services;
 
+use App\Application\Subscriptions\Services\WorkspaceEntitlementService;
+use App\Application\Workspaces\Support\WorkspaceQueryGuard;
 use App\Domain\Backups\Enums\BackupArtifactPurgeStatus;
 use App\Domain\Subscriptions\Enums\PlanLimitKey;
 use App\Models\BackupArtifact;
 use App\Models\BackupJob;
 use App\Models\Workspace;
-use App\Application\Subscriptions\Services\WorkspaceEntitlementService;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,6 +18,7 @@ class BackupArtifactRetentionService
 {
     public function __construct(
         private readonly WorkspaceEntitlementService $entitlements,
+        private readonly WorkspaceQueryGuard $workspaceQueryGuard,
     ) {}
 
     /**
@@ -45,6 +47,7 @@ class BackupArtifactRetentionService
      */
     public function retentionSummary(Workspace $workspace, int $windowDays = 7): array
     {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'backup retention summary query');
         $windowDays = max($windowDays, 1);
         $windowEnd = now()->addDays($windowDays);
         $baseQuery = $workspace->backupArtifacts()->withTrashed();
@@ -83,6 +86,7 @@ class BackupArtifactRetentionService
      */
     public function expiringArtifacts(Workspace $workspace, int $windowDays = 7, int $limit = 20, bool $includeExpired = true): Collection
     {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'expiring backup artifact query');
         $windowDays = max($windowDays, 1);
         $limit = min(max($limit, 1), 100);
         $query = $workspace->backupArtifacts()
@@ -106,11 +110,12 @@ class BackupArtifactRetentionService
      */
     public function purgeHistory(Workspace $workspace, int $limit = 30, ?BackupArtifactPurgeStatus $status = null): Collection
     {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'backup purge history query');
         $limit = min(max($limit, 1), 100);
 
         $query = BackupArtifact::withTrashed()
+            ->forWorkspace($workspace->getKey())
             ->with(['job', 'policy', 'agent'])
-            ->where('workspace_id', $workspace->getKey())
             ->where(function (Builder $builder): void {
                 $builder
                     ->whereNotNull('purge_requested_at')

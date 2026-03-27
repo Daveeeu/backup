@@ -3,6 +3,7 @@
 namespace App\Application\Subscriptions\Services;
 
 use App\Application\StorageAccounting\Services\StorageAccountingService;
+use App\Application\Workspaces\Support\WorkspaceQueryGuard;
 use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Domain\StorageTargets\Enums\StorageTargetSource;
 use App\Domain\Subscriptions\Enums\PlanLimitKey;
@@ -13,6 +14,7 @@ class WorkspaceUsageService
 {
     public function __construct(
         private readonly StorageAccountingService $storageAccounting,
+        private readonly WorkspaceQueryGuard $workspaceQueryGuard,
     ) {}
 
     /**
@@ -20,6 +22,8 @@ class WorkspaceUsageService
      */
     public function snapshot(Workspace $workspace): array
     {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'workspace usage snapshot');
+
         return [
             PlanLimitKey::Agents->value => $this->usageForMetric($workspace, PlanLimitKey::Agents),
             PlanLimitKey::DatabaseConnections->value => $this->usageForMetric($workspace, PlanLimitKey::DatabaseConnections),
@@ -34,6 +38,8 @@ class WorkspaceUsageService
      */
     public function usageForMetric(Workspace $workspace, PlanLimitKey $metric, array $options = []): int
     {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'workspace usage metric query');
+
         return match ($metric) {
             PlanLimitKey::Agents => $workspace->agents()->count(),
             PlanLimitKey::DatabaseConnections => $workspace->databaseConnections()->count(),
@@ -64,6 +70,8 @@ class WorkspaceUsageService
      */
     public function managedStorageUsageBytes(Workspace $workspace, array $options = []): int
     {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'managed storage usage lookup');
+
         $exceptBackupArtifactId = (int) ($options['except_backup_artifact_id'] ?? 0);
 
         if ($exceptBackupArtifactId <= 0) {
@@ -71,7 +79,7 @@ class WorkspaceUsageService
         }
 
         return (int) BackupArtifact::query()
-            ->where('workspace_id', $workspace->getKey())
+            ->forWorkspace($workspace->getKey())
             ->where('storage_mode', StorageMode::PlatformManaged->value)
             ->whereNull('deleted_at')
             ->when(

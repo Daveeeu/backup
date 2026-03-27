@@ -13,8 +13,11 @@ class AuthenticatedUserResource extends JsonResource
     public function toArray(Request $request): array
     {
         $currentWorkspace = $this->currentWorkspace;
+        $memberships = $this->relationLoaded('accessibleMemberships')
+            ? $this->accessibleMemberships
+            : $this->memberships;
         $currentWorkspaceRole = $currentWorkspace !== null
-            ? $this->memberships->firstWhere('workspace_id', $currentWorkspace->getKey())?->role?->value
+            ? $memberships->firstWhere('workspace_id', $currentWorkspace->getKey())?->role?->value
             : null;
 
         return [
@@ -25,7 +28,7 @@ class AuthenticatedUserResource extends JsonResource
                     'role' => $currentWorkspaceRole,
                 ])
                 : null,
-            'memberships' => WorkspaceMemberResource::collection($this->memberships),
+            'memberships' => WorkspaceMemberResource::collection($memberships),
         ];
     }
 }

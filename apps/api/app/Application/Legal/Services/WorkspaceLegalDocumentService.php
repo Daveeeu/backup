@@ -2,6 +2,7 @@
 
 namespace App\Application\Legal\Services;
 
+use App\Application\Workspaces\Support\WorkspaceQueryGuard;
 use App\Domain\Legal\Enums\LegalDocumentCode;
 use App\Domain\Subscriptions\Enums\PlanFeatureKey;
 use App\Models\LegalDocument;
@@ -13,6 +14,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class WorkspaceLegalDocumentService
 {
+    public function __construct(
+        private readonly WorkspaceQueryGuard $workspaceQueryGuard,
+    ) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -21,6 +26,7 @@ class WorkspaceLegalDocumentService
         PlanFeatureKey $feature,
         bool $includeBodies = false,
     ): array {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'workspace legal acceptance status query');
         $documents = $this->requiredDocumentsForFeature($feature);
         $versionIds = $documents
             ->map(fn (LegalDocument $document): ?int => $document->currentPublishedVersion?->getKey())
@@ -29,8 +35,8 @@ class WorkspaceLegalDocumentService
             ->all();
 
         $acceptances = WorkspaceLegalAcceptance::query()
+            ->forWorkspace($workspace->getKey())
             ->with('user')
-            ->where('workspace_id', $workspace->getKey())
             ->whereIn('legal_document_version_id', $versionIds)
             ->orderByDesc('accepted_at')
             ->orderByDesc('id')
@@ -107,6 +113,7 @@ class WorkspaceLegalDocumentService
         string $documentCode,
         ?string $version = null,
     ): array {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'workspace legal document lookup');
         $document = LegalDocument::query()
             ->where('code', $documentCode)
             ->first();
@@ -124,8 +131,8 @@ class WorkspaceLegalDocumentService
         }
 
         $acceptance = WorkspaceLegalAcceptance::query()
+            ->forWorkspace($workspace->getKey())
             ->with('user')
-            ->where('workspace_id', $workspace->getKey())
             ->where('legal_document_version_id', $selectedVersion->getKey())
             ->latest('accepted_at')
             ->latest('id')
@@ -175,6 +182,7 @@ class WorkspaceLegalDocumentService
         PlanFeatureKey $feature,
         LegalDocumentCode $documentCode = LegalDocumentCode::ManagedStorageTerms,
     ): ?array {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'workspace legal primary document lookup');
         $status = $this->acceptanceStatus($workspace, $feature, includeBodies: false);
 
         foreach ($status['documents'] as $document) {

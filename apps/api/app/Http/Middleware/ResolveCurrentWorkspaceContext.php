@@ -16,7 +16,7 @@ class ResolveCurrentWorkspaceContext
     /**
      * @param  Closure(Request): Response  $next
      */
-    public function handle(Request $request, Closure $next, string $mode = 'scoped'): Response
+    public function handle(Request $request, Closure $next, string $mode = 'scoped', ?string $reason = null): Response
     {
         $user = $request->user();
         $workspace = null;
@@ -28,7 +28,7 @@ class ResolveCurrentWorkspaceContext
         $this->workspaceContext->activate($workspace);
 
         if ($mode === 'bypass') {
-            $this->workspaceContext->bypassScope();
+            $this->workspaceContext->bypassScope($reason ?? 'route_middleware_bypass');
         }
 
         $request->attributes->set(CurrentWorkspaceContext::REQUEST_ATTRIBUTE, $this->workspaceContext);

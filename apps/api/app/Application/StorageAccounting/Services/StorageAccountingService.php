@@ -3,6 +3,7 @@
 namespace App\Application\StorageAccounting\Services;
 
 use App\Application\Audit\AuditLogService;
+use App\Application\Workspaces\Support\WorkspaceQueryGuard;
 use App\Domain\StorageAccounting\Enums\StorageMode;
 use App\Domain\StorageAccounting\Enums\StorageUsageEventType;
 use App\Models\BackupArtifact;
@@ -15,6 +16,7 @@ class StorageAccountingService
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
+        private readonly WorkspaceQueryGuard $workspaceQueryGuard,
     ) {}
 
     /**
@@ -142,6 +144,8 @@ class StorageAccountingService
         int $artifactCount = 1,
         array $metadata = [],
     ): WorkspaceStorageUsage {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'storage reservation query');
+
         return $this->adjustReservation(
             workspace: $workspace,
             storageMode: $storageMode,
@@ -162,6 +166,8 @@ class StorageAccountingService
         int $artifactCount = 1,
         array $metadata = [],
     ): WorkspaceStorageUsage {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'storage reservation release query');
+
         return $this->adjustReservation(
             workspace: $workspace,
             storageMode: $storageMode,
@@ -174,6 +180,8 @@ class StorageAccountingService
 
     public function recalculateWorkspaceUsage(Workspace $workspace, StorageMode $storageMode): WorkspaceStorageUsage
     {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'workspace usage recalculation');
+
         return DB::transaction(function () use ($workspace, $storageMode): WorkspaceStorageUsage {
             $usage = $this->lockUsage($workspace->getKey(), $storageMode);
             $aggregate = $this->aggregateUsage($workspace, $storageMode);
@@ -232,6 +240,8 @@ class StorageAccountingService
      */
     public function usageSummary(Workspace $workspace, StorageMode $storageMode): array
     {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'workspace usage summary query');
+
         $usage = $workspace->storageUsages()
             ->where('storage_mode', $storageMode->value)
             ->first();
@@ -270,6 +280,8 @@ class StorageAccountingService
      */
     public function workspaceSummary(Workspace $workspace, ?int $platformQuotaBytes = null): array
     {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'workspace storage summary query');
+
         $customerManaged = $this->usageSummary($workspace, StorageMode::CustomerManaged);
         $platformManaged = $this->usageSummary($workspace, StorageMode::PlatformManaged);
         $remainingBytes = $platformQuotaBytes !== null
@@ -297,6 +309,8 @@ class StorageAccountingService
 
     public function lockUsageRecord(Workspace $workspace, StorageMode $storageMode): WorkspaceStorageUsage
     {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'workspace usage lock query');
+
         return $this->lockUsage($workspace->getKey(), $storageMode);
     }
 
@@ -362,7 +376,7 @@ class StorageAccountingService
     private function lockUsage(int $workspaceId, StorageMode $storageMode): WorkspaceStorageUsage
     {
         $usage = WorkspaceStorageUsage::query()
-            ->where('workspace_id', $workspaceId)
+            ->forWorkspace($workspaceId)
             ->where('storage_mode', $storageMode->value)
             ->lockForUpdate()
             ->first();
@@ -377,7 +391,7 @@ class StorageAccountingService
         ]);
 
         return WorkspaceStorageUsage::query()
-            ->where('workspace_id', $workspaceId)
+            ->forWorkspace($workspaceId)
             ->where('storage_mode', $storageMode->value)
             ->lockForUpdate()
             ->firstOrFail();
@@ -455,7 +469,7 @@ class StorageAccountingService
     private function aggregateUsage(Workspace $workspace, StorageMode $storageMode): array
     {
         $baseQuery = BackupArtifact::withTrashed()
-            ->where('workspace_id', $workspace->getKey())
+            ->forWorkspace($workspace->getKey())
             ->where('storage_mode', $storageMode->value);
 
         return [

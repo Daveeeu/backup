@@ -25,7 +25,7 @@ class AuthenticateUserAction
 
         /** @var User|null $user */
         $user = User::query()
-            ->with(['memberships.workspace.currentSubscription.plan', 'currentWorkspace.currentSubscription.plan'])
+            ->with(['accessibleMemberships.workspace.currentSubscription.plan', 'currentWorkspace.currentSubscription.plan'])
             ->where('email', $email)
             ->first();
 
@@ -34,7 +34,7 @@ class AuthenticateUserAction
         }
 
         if ($user->current_workspace_id === null) {
-            $user->current_workspace_id = $user->memberships->first()?->workspace_id;
+            $user->current_workspace_id = $user->accessibleMemberships->first()?->workspace_id;
         }
 
         $user->forceFill([
@@ -57,6 +57,6 @@ class AuthenticateUserAction
             request: $request,
         );
 
-        return $user->fresh(['memberships.workspace.currentSubscription.plan', 'currentWorkspace.currentSubscription.plan']);
+        return $user->fresh(['accessibleMemberships.workspace.currentSubscription.plan', 'currentWorkspace.currentSubscription.plan']);
     }
 }

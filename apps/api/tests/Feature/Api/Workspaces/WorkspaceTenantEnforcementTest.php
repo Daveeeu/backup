@@ -5,10 +5,12 @@ namespace Tests\Feature\Api\Workspaces;
 use App\Application\Workspaces\Support\CurrentWorkspaceContext;
 use App\Domain\Workspaces\Enums\WorkspaceRole;
 use App\Models\DatabaseConnection;
+use App\Models\Plan;
 use App\Models\StorageTarget;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
+use App\Models\WorkspaceSubscription;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -47,7 +49,8 @@ class WorkspaceTenantEnforcementTest extends TestCase
         app(CurrentWorkspaceContext::class)->activate($primaryWorkspace);
 
         $visibleIds = DatabaseConnection::query()->orderBy('id')->pluck('id')->all();
-        $allIds = DatabaseConnection::runWithoutWorkspaceScope(
+        $allIds = DatabaseConnection::runWithoutWorkspaceScopeFor(
+            'internal database inventory audit',
             fn (): array => DatabaseConnection::query()->orderBy('id')->pluck('id')->all()
         );
 
@@ -55,6 +58,69 @@ class WorkspaceTenantEnforcementTest extends TestCase
         $this->assertSame(
             [$primaryConnection->getKey(), $secondaryConnection->getKey()],
             $allIds,
+        );
+    }
+
+    public function test_workspace_member_and_subscription_models_are_scoped_but_support_explicit_bypass(): void
+    {
+        [$primaryWorkspace, $secondaryWorkspace] = $this->createWorkspacePair();
+        $user = User::factory()->create();
+
+        $primaryMembership = WorkspaceMember::query()->create([
+            'workspace_id' => $primaryWorkspace->getKey(),
+            'user_id' => $user->getKey(),
+            'role' => WorkspaceRole::Admin,
+        ]);
+        $secondaryMembership = WorkspaceMember::query()->create([
+            'workspace_id' => $secondaryWorkspace->getKey(),
+            'user_id' => $user->getKey(),
+            'role' => WorkspaceRole::Viewer,
+        ]);
+
+        $planId = Plan::query()->where('code', Plan::CODE_FREE)->value('id');
+
+        $primarySubscription = WorkspaceSubscription::query()->create([
+            'workspace_id' => $primaryWorkspace->getKey(),
+            'plan_id' => $planId,
+            'status' => 'active',
+            'seats' => 1,
+            'current_period_start' => now(),
+            'current_period_end' => now()->addMonth(),
+            'cancel_at_period_end' => false,
+        ]);
+        $secondarySubscription = WorkspaceSubscription::query()->create([
+            'workspace_id' => $secondaryWorkspace->getKey(),
+            'plan_id' => $planId,
+            'status' => 'active',
+            'seats' => 2,
+            'current_period_start' => now(),
+            'current_period_end' => now()->addMonth(),
+            'cancel_at_period_end' => false,
+        ]);
+
+        app(CurrentWorkspaceContext::class)->activate($primaryWorkspace);
+
+        $this->assertSame([$primaryMembership->getKey()], WorkspaceMember::query()->pluck('id')->all());
+        $this->assertSame([$primarySubscription->getKey()], WorkspaceSubscription::query()->pluck('id')->all());
+        $this->assertNull(WorkspaceMember::query()->find($secondaryMembership->getKey()));
+        $this->assertNull(WorkspaceSubscription::query()->find($secondarySubscription->getKey()));
+
+        $allMembershipWorkspaceIds = WorkspaceMember::runWithoutWorkspaceScopeFor(
+            'internal workspace membership audit',
+            fn (): array => WorkspaceMember::query()->orderBy('workspace_id')->pluck('workspace_id')->all(),
+        );
+        $allSubscriptionWorkspaceIds = WorkspaceSubscription::runWithoutWorkspaceScopeFor(
+            'internal workspace subscription audit',
+            fn (): array => WorkspaceSubscription::query()->orderBy('workspace_id')->pluck('workspace_id')->all(),
+        );
+
+        $this->assertSame(
+            [$primaryWorkspace->getKey(), $secondaryWorkspace->getKey()],
+            $allMembershipWorkspaceIds,
+        );
+        $this->assertSame(
+            [$primaryWorkspace->getKey(), $secondaryWorkspace->getKey()],
+            $allSubscriptionWorkspaceIds,
         );
     }
 
@@ -91,6 +157,67 @@ class WorkspaceTenantEnforcementTest extends TestCase
 
         $this->getJson(sprintf('/api/v1/workspaces/current/database-connections/%d', $secondaryConnection->getKey()))
             ->assertNotFound();
+    }
+
+    public function test_auth_me_keeps_accessible_memberships_across_workspaces_after_member_scoping(): void
+    {
+        $user = User::factory()->create();
+        $primaryWorkspace = $this->createWorkspace('Primary Workspace', $user);
+        $secondaryWorkspace = $this->createWorkspace('Secondary Workspace', $user);
+        $planId = Plan::query()->where('code', Plan::CODE_FREE)->value('id');
+
+        WorkspaceMember::query()->create([
+            'workspace_id' => $primaryWorkspace->getKey(),
+            'user_id' => $user->getKey(),
+            'role' => WorkspaceRole::Admin,
+        ]);
+        WorkspaceMember::query()->create([
+            'workspace_id' => $secondaryWorkspace->getKey(),
+            'user_id' => $user->getKey(),
+            'role' => WorkspaceRole::Viewer,
+        ]);
+
+        WorkspaceSubscription::query()->create([
+            'workspace_id' => $primaryWorkspace->getKey(),
+            'plan_id' => $planId,
+            'status' => 'active',
+            'seats' => 1,
+            'current_period_start' => now(),
+            'current_period_end' => now()->addMonth(),
+            'cancel_at_period_end' => false,
+        ]);
+        WorkspaceSubscription::query()->create([
+            'workspace_id' => $secondaryWorkspace->getKey(),
+            'plan_id' => $planId,
+            'status' => 'active',
+            'seats' => 1,
+            'current_period_start' => now(),
+            'current_period_end' => now()->addMonth(),
+            'cancel_at_period_end' => false,
+        ]);
+
+        $user->forceFill([
+            'current_workspace_id' => $primaryWorkspace->getKey(),
+        ])->save();
+
+        Sanctum::actingAs($user);
+
+        $response = $this->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonCount(2, 'data.account.memberships')
+            ->assertJsonPath('data.account.current_workspace.workspace.id', $primaryWorkspace->getKey())
+            ->assertJsonPath('data.account.current_workspace.role', WorkspaceRole::Admin->value);
+
+        $membershipWorkspaceIds = collect($response->json('data.account.memberships'))
+            ->pluck('workspace.id')
+            ->sort()
+            ->values()
+            ->all();
+
+        $this->assertSame(
+            [$primaryWorkspace->getKey(), $secondaryWorkspace->getKey()],
+            $membershipWorkspaceIds,
+        );
     }
 
     /**

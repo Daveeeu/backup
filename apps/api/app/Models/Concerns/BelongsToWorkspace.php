@@ -29,12 +29,23 @@ trait BelongsToWorkspace
      * @param  callable(): TReturn  $callback
      * @return TReturn
      */
-    public static function runWithoutWorkspaceScope(callable $callback): mixed
+    public static function runWithoutWorkspaceScope(callable $callback, ?string $reason = null): mixed
     {
         if (! app()->bound(CurrentWorkspaceContext::class)) {
             return $callback();
         }
 
-        return app(CurrentWorkspaceContext::class)->runWithoutScope($callback);
+        return app(CurrentWorkspaceContext::class)->runWithoutScope($callback, $reason);
+    }
+
+    /**
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    public static function runWithoutWorkspaceScopeFor(string $reason, callable $callback): mixed
+    {
+        return static::runWithoutWorkspaceScope($callback, $reason);
     }
 }

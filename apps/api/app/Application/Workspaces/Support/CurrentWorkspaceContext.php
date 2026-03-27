@@ -16,6 +16,8 @@ class CurrentWorkspaceContext
 
     private bool $scopeBypassed = false;
 
+    private ?string $scopeBypassReason = null;
+
     public function activate(?Workspace $workspace): void
     {
         $this->workspace = $workspace;
@@ -42,19 +44,26 @@ class CurrentWorkspaceContext
         return $this->workspaceId !== null;
     }
 
-    public function bypassScope(): void
+    public function bypassScope(?string $reason = null): void
     {
         $this->scopeBypassed = true;
+        $this->scopeBypassReason = $reason;
     }
 
     public function restoreScope(): void
     {
         $this->scopeBypassed = false;
+        $this->scopeBypassReason = null;
     }
 
     public function scopeBypassed(): bool
     {
         return $this->scopeBypassed;
+    }
+
+    public function scopeBypassReason(): ?string
+    {
+        return $this->scopeBypassReason;
     }
 
     public function shouldApplyScope(): bool
@@ -68,15 +77,18 @@ class CurrentWorkspaceContext
      * @param  callable(): TReturn  $callback
      * @return TReturn
      */
-    public function runWithoutScope(callable $callback): mixed
+    public function runWithoutScope(callable $callback, ?string $reason = null): mixed
     {
         $previousState = $this->scopeBypassed;
+        $previousReason = $this->scopeBypassReason;
         $this->scopeBypassed = true;
+        $this->scopeBypassReason = $reason;
 
         try {
             return $callback();
         } finally {
             $this->scopeBypassed = $previousState;
+            $this->scopeBypassReason = $previousReason;
         }
     }
 }

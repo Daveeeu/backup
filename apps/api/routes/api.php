@@ -110,7 +110,7 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::prefix('internal')
-        ->middleware(['auth:sanctum', 'workspace.context:bypass', 'platform.scope:managed_storage.read', 'throttle:workspace-read'])
+        ->middleware(['auth:sanctum', 'workspace.context:bypass,platform_internal_monitoring', 'platform.scope:managed_storage.read', 'throttle:workspace-read'])
         ->group(function () {
             Route::get('/managed-storage/overview', [ManagedStorageMonitoringController::class, 'overview']);
             Route::get('/managed-storage/workspaces', [ManagedStorageMonitoringController::class, 'workspaces']);

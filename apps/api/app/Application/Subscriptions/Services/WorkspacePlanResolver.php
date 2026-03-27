@@ -2,6 +2,7 @@
 
 namespace App\Application\Subscriptions\Services;
 
+use App\Application\Workspaces\Support\WorkspaceQueryGuard;
 use App\Domain\Subscriptions\Enums\PlanFeatureKey;
 use App\Domain\Subscriptions\Enums\PlanLimitKey;
 use App\Domain\Subscriptions\Enums\WorkspaceSubscriptionStatus;
@@ -12,8 +13,13 @@ use RuntimeException;
 
 class WorkspacePlanResolver
 {
+    public function __construct(
+        private readonly WorkspaceQueryGuard $workspaceQueryGuard,
+    ) {}
+
     public function resolveSubscription(Workspace $workspace): ?WorkspaceSubscription
     {
+        $this->workspaceQueryGuard->ensureWorkspace($workspace, 'workspace subscription resolution');
         $workspace->loadMissing('currentSubscription.plan');
 
         return $workspace->currentSubscription;

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Domain\Platform\Enums\PlatformAccessScope;
 use App\Domain\Platform\Enums\PlatformRole;
 use App\Domain\Workspaces\Enums\WorkspaceRole;
+use App\Models\Scopes\CurrentWorkspaceScope;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -69,6 +70,13 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(WorkspaceMember::class);
     }
 
+    public function accessibleMemberships(): HasMany
+    {
+        // User-centric access checks intentionally span all memberships.
+        return $this->hasMany(WorkspaceMember::class)
+            ->withoutGlobalScope(CurrentWorkspaceScope::class);
+    }
+
     public function workspaces(): BelongsToMany
     {
         return $this->belongsToMany(Workspace::class, 'workspace_members')
@@ -100,6 +108,14 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         $workspaceId = $workspace instanceof Workspace ? $workspace->getKey() : $workspace;
 
+        if ($this->relationLoaded('accessibleMemberships')) {
+            $membership = $this->accessibleMemberships->firstWhere('workspace_id', $workspaceId);
+
+            if ($membership !== null) {
+                return $membership->role;
+            }
+        }
+
         if ($this->relationLoaded('memberships')) {
             $membership = $this->memberships->firstWhere('workspace_id', $workspaceId);
 
@@ -108,7 +124,7 @@ class User extends Authenticatable implements MustVerifyEmail
             }
         }
 
-        $role = $this->memberships()
+        $role = $this->accessibleMemberships()
             ->where('workspace_id', $workspaceId)
             ->value('role');
 

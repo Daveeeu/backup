@@ -47,6 +47,6 @@ class RegisterUserAction
         $request->session()->regenerate();
         $request->session()->regenerateToken();
 
-        return $user->fresh(['memberships.workspace.currentSubscription.plan', 'currentWorkspace.currentSubscription.plan']);
+        return $user->fresh(['accessibleMemberships.workspace.currentSubscription.plan', 'currentWorkspace.currentSubscription.plan']);
     }
 }

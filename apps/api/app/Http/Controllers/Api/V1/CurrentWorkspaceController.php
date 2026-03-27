@@ -18,7 +18,7 @@ class CurrentWorkspaceController extends Controller
 {
     public function show(Request $request): JsonResponse
     {
-        $user = $request->user()->load('memberships');
+        $user = $request->user()->load('accessibleMemberships');
         $workspace = $this->currentWorkspaceOrNull($request)?->loadMissing('currentSubscription.plan');
         $role = $workspace !== null ? $user->roleForWorkspace($workspace)?->value : null;
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\CurrentWorkspaceScope;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,7 +35,9 @@ class Workspace extends Model
 
     public function memberships(): HasMany
     {
-        return $this->hasMany(WorkspaceMember::class);
+        // The parent workspace already defines the tenant boundary for this relation.
+        return $this->hasMany(WorkspaceMember::class)
+            ->withoutGlobalScope(CurrentWorkspaceScope::class);
     }
 
     public function members(): BelongsToMany
@@ -46,12 +49,17 @@ class Workspace extends Model
 
     public function subscriptions(): HasMany
     {
-        return $this->hasMany(WorkspaceSubscription::class);
+        // The parent workspace already defines the tenant boundary for this relation.
+        return $this->hasMany(WorkspaceSubscription::class)
+            ->withoutGlobalScope(CurrentWorkspaceScope::class);
     }
 
     public function currentSubscription(): HasOne
     {
-        return $this->hasOne(WorkspaceSubscription::class)->latestOfMany();
+        // The parent workspace already defines the tenant boundary for this relation.
+        return $this->hasOne(WorkspaceSubscription::class)
+            ->withoutGlobalScope(CurrentWorkspaceScope::class)
+            ->latestOfMany();
     }
 
     public function agents(): HasMany
