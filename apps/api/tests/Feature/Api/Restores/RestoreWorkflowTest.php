@@ -77,7 +77,7 @@ class RestoreWorkflowTest extends TestCase
         $executionJobPublicId = $approveResponse->json('data.restore_job.execution_job.id');
         $headers = $this->agentHeaders($agent, $credentialId, $credentialSecret);
 
-        $this->withHeaders($headers)
+        $pollResponse = $this->withHeaders($headers)
             ->postJson('/api/v1/agents/jobs/poll', [
                 'limit' => 3,
             ])
@@ -91,6 +91,8 @@ class RestoreWorkflowTest extends TestCase
             ->assertJsonMissingPath('data.jobs.0.payload.storage_target.access_key')
             ->assertJsonMissingPath('data.jobs.0.payload.storage_target.secret_key')
             ->assertJsonPath('data.jobs.0.payload.secret_reference.schema_version', 1);
+
+        $this->assertNotNull($pollResponse->json('data.jobs.0.payload.secret_reference.expires_at'));
 
         $this->withHeaders($headers)
             ->postJson("/api/v1/agents/jobs/{$executionJobPublicId}/start")

@@ -97,6 +97,19 @@ class SafeNetworkTargetValidator
             );
         }
 
+        if (
+            isset($parsed['scheme'])
+            && is_string($parsed['scheme'])
+            && ! in_array(strtolower($parsed['scheme']), ['http', 'https'], true)
+        ) {
+            $this->block(
+                reason: 'invalid_url_scheme',
+                message: 'Connection tests only allow HTTP or HTTPS endpoint schemes.',
+                targetType: $targetType,
+                host: $normalizedUrl,
+            );
+        }
+
         $this->validateHost($parsed['host'], $targetType);
     }
 

@@ -66,6 +66,20 @@ class SafeNetworkTargetValidatorTest extends TestCase
         $this->assertTrue(true);
     }
 
+    public function test_it_blocks_non_http_storage_endpoint_schemes(): void
+    {
+        $validator = new SafeNetworkTargetValidator(new FakeNetworkAddressResolver([
+            'storage.example.com' => ['93.184.216.34'],
+        ]));
+
+        try {
+            $validator->validateUrl('ftp://storage.example.com', 'storage_target_connection_test');
+            $this->fail('Expected non-HTTP storage endpoint schemes to be blocked.');
+        } catch (UnsafeNetworkTargetException $exception) {
+            $this->assertSame('invalid_url_scheme', $exception->reason());
+        }
+    }
+
     public function test_allowlist_can_override_private_resolution(): void
     {
         config([

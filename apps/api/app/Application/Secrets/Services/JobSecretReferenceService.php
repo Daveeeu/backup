@@ -37,7 +37,7 @@ class JobSecretReferenceService
             'purpose' => $purpose,
             'schema_version' => 1,
             'secret_payload' => $secretPayload,
-            'expires_at' => null,
+            'expires_at' => now()->addMinutes($this->ttlMinutes()),
             'last_accessed_at' => null,
             'access_count' => 0,
             'released_at' => null,
