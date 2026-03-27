@@ -44,3 +44,17 @@ For the Angular console, keep these backend settings aligned:
 - `SESSION_DOMAIN`
 - `SESSION_SECURE_COOKIE`
 - `SESSION_SAME_SITE`
+
+## Machine API tokens
+
+Non-browser clients use explicit workspace API tokens instead of browser session cookies.
+
+- issue, list, and revoke them from `GET|POST|DELETE /api/v1/workspaces/current/api-tokens`
+- token secrets are returned only once at creation time
+- tokens are workspace-bound, scoped, revokable, and audited
+- keep browser sign-in on Sanctum session cookies; do not reuse machine tokens in the Angular app
+
+Relevant settings:
+
+- `API_TOKEN_DEFAULT_EXPIRATION_DAYS`
+- `API_TOKEN_MAX_EXPIRATION_DAYS`

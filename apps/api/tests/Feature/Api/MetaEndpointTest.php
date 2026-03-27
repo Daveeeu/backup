@@ -14,6 +14,7 @@ class MetaEndpointTest extends TestCase
             ->assertOk()
             ->assertJsonPath('platform.tenant_header', config('platform.tenancy.header'))
             ->assertJsonPath('capabilities.outbound_agent', true)
-            ->assertJsonPath('capabilities.s3_compatible_storage', true);
+            ->assertJsonPath('capabilities.s3_compatible_storage', true)
+            ->assertJsonPath('capabilities.machine_api_tokens', true);
     }
 }

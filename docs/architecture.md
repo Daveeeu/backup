@@ -39,7 +39,8 @@ Protected workload host / Docker runtime
 
 ### Identity and tenancy
 
-- Users authenticate through Laravel Sanctum bearer tokens.
+- Browser operators authenticate through Laravel Sanctum stateful sessions.
+- Non-browser clients authenticate through explicit workspace-bound API tokens.
 - Workspace membership selects tenant context.
 - Roles differentiate viewer, operator, admin, and owner capabilities.
 

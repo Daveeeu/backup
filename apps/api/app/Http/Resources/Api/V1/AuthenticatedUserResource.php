@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Application\Workspaces\Support\CurrentWorkspaceContext;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -12,7 +13,8 @@ class AuthenticatedUserResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $currentWorkspace = $this->currentWorkspace;
+        $workspaceFromContext = $request->attributes->get(CurrentWorkspaceContext::WORKSPACE_ATTRIBUTE);
+        $currentWorkspace = $workspaceFromContext ?? $this->currentWorkspace;
         $memberships = $this->relationLoaded('accessibleMemberships')
             ? $this->accessibleMemberships
             : $this->memberships;

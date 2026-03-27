@@ -7,9 +7,12 @@ import { resolveBackendUrl } from '../http/backend-url.utils';
 import {
   AuthPayload,
   AuthenticatedAccount,
+  CreateWorkspaceApiTokenPayload,
   LoginPayload,
+  MachineTokenScopeDefinition,
   RegisterPayload,
   SwitchWorkspacePayload,
+  WorkspaceApiToken,
   WorkspaceContext,
 } from './auth.models';
 
@@ -68,6 +71,42 @@ export class AuthApiService {
     return this.http.put<ApiResponse<{ current_workspace: WorkspaceContext }>>(
       `${this.apiBaseUrl}/workspaces/current`,
       payload,
+    );
+  }
+
+  listWorkspaceApiTokens(): Observable<
+    ApiResponse<{
+      tokens: WorkspaceApiToken[];
+      available_scopes: MachineTokenScopeDefinition[];
+    }>
+  > {
+    return this.http.get<
+      ApiResponse<{
+        tokens: WorkspaceApiToken[];
+        available_scopes: MachineTokenScopeDefinition[];
+      }>
+    >(`${this.apiBaseUrl}/workspaces/current/api-tokens`);
+  }
+
+  createWorkspaceApiToken(payload: CreateWorkspaceApiTokenPayload): Observable<
+    ApiResponse<{
+      token: WorkspaceApiToken;
+      plain_text_token: string;
+      available_scopes: MachineTokenScopeDefinition[];
+    }>
+  > {
+    return this.http.post<
+      ApiResponse<{
+        token: WorkspaceApiToken;
+        plain_text_token: string;
+        available_scopes: MachineTokenScopeDefinition[];
+      }>
+    >(`${this.apiBaseUrl}/workspaces/current/api-tokens`, payload);
+  }
+
+  revokeWorkspaceApiToken(tokenId: string): Observable<ApiResponse<null>> {
+    return this.http.delete<ApiResponse<null>>(
+      `${this.apiBaseUrl}/workspaces/current/api-tokens/${tokenId}`,
     );
   }
 }

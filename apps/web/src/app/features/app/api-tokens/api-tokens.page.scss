@@ -1,0 +1,298 @@
+:host {
+  display: block;
+}
+
+.api-tokens-page {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.hero-grid {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.hero-panel,
+.access-card,
+.token-form-panel,
+.reveal-panel,
+.token-card {
+  backdrop-filter: blur(24px);
+}
+
+.hero-panel h2,
+.access-card h3,
+.token-form-panel h3,
+.inventory-head h3 {
+  margin: 0;
+  font-size: clamp(1.55rem, 2.2vw, 2.45rem);
+  line-height: 1.08;
+}
+
+.hero-copy,
+.section-copy,
+.scope-copy p,
+.guidance-list p,
+.token-warning,
+.empty-state p {
+  margin: 0;
+  color: rgba(223, 229, 242, 0.76);
+  line-height: 1.65;
+}
+
+.hero-points,
+.point-list,
+.token-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.hero-chip,
+.point-pill,
+.scope-pill,
+.recommended-pill {
+  border: 1px solid rgba(156, 163, 175, 0.18);
+  border-radius: 999px;
+  background: rgba(12, 19, 33, 0.52);
+  padding: 0.5rem 0.85rem;
+  color: rgba(235, 241, 255, 0.9);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.recommended-pill {
+  background: rgba(57, 127, 255, 0.14);
+  color: rgba(182, 210, 255, 0.94);
+}
+
+.access-grid,
+.token-layout,
+.token-card-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.token-layout {
+  grid-template-columns: minmax(0, 1.45fr) minmax(18rem, 0.95fr);
+  align-items: start;
+}
+
+.token-side-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.section-head,
+.token-card-head,
+.inventory-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.field-shell,
+.scope-section,
+.guidance-list,
+.empty-state,
+.token-skeleton {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.field-shell.compact {
+  max-width: 12rem;
+}
+
+.field-label,
+.token-detail-grid dt,
+.token-meta {
+  color: rgba(188, 198, 216, 0.76);
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.glass-input {
+  width: 100%;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 1rem;
+  background: linear-gradient(180deg, rgba(20, 28, 46, 0.88), rgba(9, 14, 26, 0.82));
+  color: rgba(244, 247, 255, 0.96);
+  padding: 0.9rem 1rem;
+  font: inherit;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 18px 44px rgba(3, 8, 18, 0.28);
+  transition:
+    border-color 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.glass-input:focus {
+  outline: none;
+  border-color: rgba(96, 165, 250, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 0 1px rgba(96, 165, 250, 0.25),
+    0 22px 48px rgba(12, 20, 36, 0.36);
+  transform: translateY(-1px);
+}
+
+.scope-grid {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.scope-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: start;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 1.15rem;
+  background: rgba(11, 17, 30, 0.56);
+  padding: 1rem;
+  cursor: pointer;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background 180ms ease;
+}
+
+.scope-card:hover,
+.token-card:hover,
+.access-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(125, 211, 252, 0.18);
+  box-shadow: 0 16px 32px rgba(5, 10, 18, 0.24);
+}
+
+.scope-card.selected {
+  background: linear-gradient(180deg, rgba(15, 28, 52, 0.84), rgba(9, 18, 33, 0.82));
+  border-color: rgba(96, 165, 250, 0.35);
+}
+
+.scope-card input {
+  margin-top: 0.25rem;
+}
+
+.scope-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  align-items: center;
+}
+
+.scope-card p,
+.guidance-list h4,
+.empty-state h4,
+.token-name {
+  margin: 0;
+}
+
+.scope-card p,
+.guidance-list p,
+.token-meta,
+.token-warning,
+.empty-state p {
+  color: rgba(214, 221, 235, 0.74);
+}
+
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  align-items: center;
+}
+
+.inline-link {
+  color: rgba(153, 206, 255, 0.92);
+  text-decoration: none;
+}
+
+.inline-link:hover {
+  color: rgba(209, 236, 255, 0.96);
+}
+
+.secret-shell {
+  margin: 0;
+  overflow-x: auto;
+  border: 1px solid rgba(248, 113, 113, 0.18);
+  border-radius: 1rem;
+  background: rgba(10, 12, 20, 0.84);
+  padding: 1rem;
+  color: rgba(248, 250, 252, 0.95);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.guidance-list h4 {
+  font-size: 1rem;
+  color: rgba(245, 247, 255, 0.95);
+}
+
+.inventory-section {
+  display: grid;
+  gap: 1rem;
+}
+
+.token-card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+}
+
+.token-card-head {
+  align-items: center;
+}
+
+.token-name {
+  color: rgba(244, 247, 255, 0.96);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.token-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin: 0;
+}
+
+.token-detail-grid dd {
+  margin: 0.3rem 0 0;
+  color: rgba(245, 247, 255, 0.94);
+}
+
+.token-footer {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.state-card.error {
+  border: 1px solid rgba(248, 113, 113, 0.2);
+  border-radius: 1rem;
+  background: rgba(71, 18, 26, 0.25);
+  padding: 1rem;
+}
+
+@media (max-width: 960px) {
+  .token-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .section-head,
+  .token-card-head,
+  .inventory-head,
+  .scope-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .token-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}

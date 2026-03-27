@@ -22,6 +22,7 @@ class MetaController extends Controller
                 'outbound_agent' => true,
                 's3_compatible_storage' => true,
                 'queue_backed_orchestration' => true,
+                'machine_api_tokens' => true,
             ],
         ]);
     }

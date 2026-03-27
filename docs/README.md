@@ -6,6 +6,7 @@
 - [Local development](/Users/jandl.david/Developer/backup/docs/local-development.md): bootstrap, local stack, and managed storage dev setup
 - [Deployment notes](/Users/jandl.david/Developer/backup/docs/deployment-notes.md): production packaging, managed storage runtime requirements, and health checks
 - [Security model](/Users/jandl.david/Developer/backup/docs/security-model.md): trust boundaries, secret handling, restore safety, and managed storage privacy controls
+- [Browser vs machine auth](/Users/jandl.david/Developer/backup/docs/browser-machine-auth.md): Sanctum browser sessions, workspace API tokens, and recommended client usage
 
 ## Workflow guides
 

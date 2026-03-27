@@ -10,8 +10,9 @@
 
 ## Identity and access
 
-- User auth uses Laravel Sanctum bearer tokens.
-- Workspace context is resolved explicitly.
+- Browser operator auth uses Laravel Sanctum stateful sessions with `httpOnly` cookies and CSRF protection.
+- Non-browser auth uses explicit workspace-bound API tokens with bearer-token transport.
+- Workspace context is resolved explicitly and machine tokens are pinned to one workspace.
 - Authorization differentiates viewer, operator, admin, and owner roles.
 - Viewers cannot create restore requests or approve dangerous operations.
 - Restore approvals are limited to admin and owner roles.
@@ -77,3 +78,4 @@
 - add CSP nonces if inline web scripts are introduced later
 - add dedicated WAF / ingress rules in front of the production edge
 - add dedicated metrics export and alert routing for managed storage capacity and purge backlog
+- add a first-party machine-to-machine OAuth flow if external integrator scale outgrows workspace API tokens

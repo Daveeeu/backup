@@ -41,4 +41,7 @@ The console uses cookie-based Sanctum sessions:
 - backend session cookie stays `httpOnly`
 - mutating requests rely on the `XSRF-TOKEN` cookie + `X-XSRF-TOKEN` header
 
+Machine clients should not reuse the browser session. Use the in-app API token management screen at
+`/app/api-tokens` to create explicit workspace-bound bearer tokens for CLI or integration use cases.
+
 If `apiBaseUrl` points to a different site, the API must be configured with matching `SANCTUM_STATEFUL_DOMAINS`, `CORS_ALLOWED_ORIGINS`, and secure cookie settings.

@@ -1,0 +1,260 @@
+<div class="api-tokens-page">
+  <section class="hero-grid">
+    <app-ui-panel variant="strong" padding="lg" class="hero-panel">
+      <p class="eyebrow">Settings · machine access</p>
+      <h2>
+        Workspace-bound API tokens for
+        {{ currentWorkspace()?.workspace?.name ?? 'the active workspace' }}.
+      </h2>
+      <p class="hero-copy">
+        Keep browser operators on secure cookie sessions, and issue separate bearer tokens only when
+        a CLI, CI runner or external integration truly needs machine access.
+      </p>
+
+      <div class="hero-points">
+        <span class="hero-chip">httpOnly browser session</span>
+        <span class="hero-chip">Explicit bearer token issuance</span>
+        <span class="hero-chip">Workspace-bound scope control</span>
+      </div>
+    </app-ui-panel>
+
+    <div class="access-grid">
+      @for (card of accessModelCards; track card.title) {
+        <app-ui-panel
+          padding="lg"
+          [variant]="card.tone === 'accent' ? 'strong' : 'soft'"
+          class="access-card"
+        >
+          <p class="eyebrow">{{ card.eyebrow }}</p>
+          <h3>{{ card.title }}</h3>
+          <p>{{ card.detail }}</p>
+
+          <div class="point-list">
+            @for (point of card.points; track point) {
+              <span class="point-pill">{{ point }}</span>
+            }
+          </div>
+        </app-ui-panel>
+      }
+    </div>
+  </section>
+
+  @if (loading() && tokens().length === 0) {
+    <app-ui-panel variant="soft" padding="lg">
+      <div class="token-skeleton">
+        <app-ui-skeleton width="10rem" />
+        <app-ui-skeleton width="24rem" height="2.8rem" />
+        <app-ui-skeleton width="100%" />
+        <app-ui-skeleton width="78%" />
+      </div>
+    </app-ui-panel>
+  } @else {
+    <section class="token-layout">
+      <app-ui-panel variant="soft" padding="lg" class="token-form-panel">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Issue token</p>
+            <h3>Create a machine token intentionally</h3>
+          </div>
+          <app-ui-status-badge
+            [label]="availableScopes().length > 1 ? 'Scoped access' : 'Read only'"
+            [tone]="availableScopes().length > 1 ? 'accent' : 'warning'"
+          />
+        </div>
+
+        <p class="section-copy">
+          Browser sign-in never returns a bearer token. Machine tokens are only minted here, one
+          workspace at a time, and the secret is visible exactly once.
+        </p>
+
+        @if (pageError() && tokens().length === 0) {
+          <div class="state-card error">
+            <p>{{ pageError() }}</p>
+            <app-ui-button variant="secondary" (click)="reload()">Retry</app-ui-button>
+          </div>
+        } @else {
+          <label class="field-shell">
+            <span class="field-label">Token label</span>
+            <input
+              class="glass-input"
+              type="text"
+              maxlength="120"
+              [ngModel]="tokenName()"
+              (ngModelChange)="tokenName.set($event)"
+              placeholder="Deployment runner · staging sync"
+            />
+          </label>
+
+          <label class="field-shell compact">
+            <span class="field-label">Expiry (days)</span>
+            <input
+              class="glass-input"
+              type="number"
+              min="1"
+              max="90"
+              [ngModel]="expiresInDays()"
+              (ngModelChange)="expiresInDays.set(+$event || 30)"
+            />
+          </label>
+
+          <div class="scope-section">
+            <div class="scope-copy">
+              <p class="field-label">Available scopes</p>
+              <p>{{ scopeHint() }}</p>
+            </div>
+
+            <div class="scope-grid">
+              @for (scope of availableScopes(); track scope.value) {
+                <label class="scope-card" [class.selected]="scopeSelected(scope)">
+                  <input
+                    type="checkbox"
+                    [checked]="scopeSelected(scope)"
+                    (change)="toggleScope(scope, $any($event.target).checked)"
+                  />
+                  <div>
+                    <div class="scope-head">
+                      <strong>{{ scope.label }}</strong>
+                      @if (scope.recommended) {
+                        <span class="recommended-pill">Recommended</span>
+                      }
+                    </div>
+                    <p>{{ scope.description }}</p>
+                  </div>
+                </label>
+              }
+            </div>
+          </div>
+
+          <div class="cta-row">
+            <app-ui-button variant="primary" [disabled]="!canSubmit()" (click)="issueToken()">
+              {{ saving() ? 'Issuing token...' : 'Issue workspace API token' }}
+            </app-ui-button>
+
+            <a class="inline-link" routerLink="/app/dashboard">Return to dashboard</a>
+          </div>
+        }
+      </app-ui-panel>
+
+      <div class="token-side-stack">
+        @if (createdToken(); as created) {
+          <app-ui-panel variant="strong" padding="lg" class="reveal-panel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">One-time reveal</p>
+                <h3>{{ created.token.name }}</h3>
+              </div>
+              <app-ui-status-badge label="Copy now" tone="danger" />
+            </div>
+
+            <p class="section-copy">
+              This secret will not be returned again. Move it into a secure secret manager before
+              you leave this page.
+            </p>
+
+            <pre class="secret-shell">{{ created.plainTextToken }}</pre>
+
+            <div class="cta-row">
+              <app-ui-button variant="primary" (click)="copyCreatedToken()"
+                >Copy secret</app-ui-button
+              >
+              <app-ui-button variant="ghost" (click)="dismissCreatedToken()">
+                Dismiss reveal
+              </app-ui-button>
+            </div>
+          </app-ui-panel>
+        }
+
+        <app-ui-panel variant="soft" padding="lg">
+          <p class="eyebrow">Recommended usage</p>
+          <div class="guidance-list">
+            <div>
+              <h4>Use browser sessions for operators</h4>
+              <p>Angular operators should stay on cookie sessions with CSRF protection.</p>
+            </div>
+            <div>
+              <h4>Use machine tokens for automation</h4>
+              <p>
+                CLI tools, CI jobs and external integrations should authenticate with bearer tokens.
+              </p>
+            </div>
+            <div>
+              <h4>Keep scope and lifetime tight</h4>
+              <p>
+                Prefer read-only tokens unless the integration must create or mutate workspace data.
+              </p>
+            </div>
+          </div>
+        </app-ui-panel>
+      </div>
+    </section>
+
+    <section class="inventory-section">
+      <div class="section-head inventory-head">
+        <div>
+          <p class="eyebrow">Issued tokens</p>
+          <h3>Current workspace machine credentials</h3>
+        </div>
+        <app-ui-button variant="secondary" (click)="reload()">Refresh</app-ui-button>
+      </div>
+
+      @if (tokens().length === 0) {
+        <app-ui-panel variant="soft" padding="lg">
+          <div class="empty-state">
+            <h4>No machine tokens issued yet</h4>
+            <p>
+              Keep using the browser session for the Angular console, or issue the first workspace
+              token when a machine client genuinely needs access.
+            </p>
+          </div>
+        </app-ui-panel>
+      } @else {
+        <div class="token-card-grid">
+          @for (token of tokens(); track trackByTokenId($index, token)) {
+            <app-ui-panel variant="soft" padding="lg" class="token-card">
+              <div class="token-card-head">
+                <div>
+                  <p class="token-name">{{ token.name }}</p>
+                  <p class="token-meta">Issued {{ formatDate(token.created_at) }}</p>
+                </div>
+                @if (tokenState(token); as state) {
+                  <app-ui-status-badge [label]="state.label" [tone]="state.tone" />
+                }
+              </div>
+
+              <div class="token-badge-row">
+                @for (scope of token.scope_labels; track scope) {
+                  <span class="scope-pill">{{ scope }}</span>
+                }
+              </div>
+
+              <dl class="token-detail-grid">
+                <div>
+                  <dt>Last used</dt>
+                  <dd>{{ formatDate(token.last_used_at) }}</dd>
+                </div>
+                <div>
+                  <dt>Expires</dt>
+                  <dd>{{ token.expires_at ? formatDate(token.expires_at) : 'No expiry' }}</dd>
+                </div>
+              </dl>
+
+              <div class="token-footer">
+                <p class="token-warning">
+                  Revoking this token immediately cuts off CLI and integration access for the
+                  current workspace.
+                </p>
+                <app-ui-button
+                  variant="ghost"
+                  [disabled]="isRevoking(token.id)"
+                  (click)="revokeToken(token)"
+                >
+                  {{ isRevoking(token.id) ? 'Revoking...' : 'Revoke token' }}
+                </app-ui-button>
+              </div>
+            </app-ui-panel>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>

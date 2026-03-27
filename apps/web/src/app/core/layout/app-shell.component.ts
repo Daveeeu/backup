@@ -60,6 +60,12 @@ export class AppShellComponent {
       summary: 'Versioned legal documents, workspace consent status and acceptance audit trail',
     },
     {
+      label: 'API tokens',
+      route: '/app/api-tokens',
+      badge: 'Scoped',
+      summary: 'Workspace-bound machine credentials for CLI, CI and external integrations',
+    },
+    {
       label: 'Storage targets',
       route: '/app/storage-targets',
       badge: 'Ready',

@@ -67,6 +67,7 @@ make prod-config
 
 - outbound-only agent model
 - SPA auth hardened to cookie-based Sanctum sessions with CSRF protection
+- explicit workspace API tokens for CLI, automation, and external integrations
 - approval-gated restore workflow
 - customer-managed and platform-managed artifact storage modes
 - platform-managed storage with legal gating, quota accounting, retention, and purge
@@ -81,6 +82,7 @@ make prod-config
 - [Deployment notes](/Users/jandl.david/Developer/backup/docs/deployment-notes.md)
 - [Agent install guide](/Users/jandl.david/Developer/backup/docs/agent-install-guide.md)
 - [Security model](/Users/jandl.david/Developer/backup/docs/security-model.md)
+- [Browser vs machine auth](/Users/jandl.david/Developer/backup/docs/browser-machine-auth.md)
 - [Backup flow](/Users/jandl.david/Developer/backup/docs/backup-flow.md)
 - [Restore flow](/Users/jandl.david/Developer/backup/docs/restore-flow.md)
 - [Platform-managed storage](/Users/jandl.david/Developer/backup/docs/platform-managed-storage.md)

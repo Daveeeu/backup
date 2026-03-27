@@ -57,8 +57,15 @@ docker compose --env-file infra/compose/.env.production -f infra/compose/docker-
   - `SESSION_SECURE_COOKIE=true`
   - `SESSION_SAME_SITE=lax` for same-site subdomains, or `none` only when the frontend and API are on different sites behind HTTPS
   - `SESSION_DOMAIN=.example.com` when sharing cookies across subdomains
+- Configure machine-token policy explicitly:
+  - `API_TOKEN_DEFAULT_EXPIRATION_DAYS`
+  - `API_TOKEN_MAX_EXPIRATION_DAYS`
+  - prefer short default expirations for production
 - Keep the agent profile disabled until a valid registration token is provisioned.
 - Rotate storage and agent credentials regularly.
+- Treat browser sessions and machine tokens as separate auth surfaces:
+  - browser auth stays cookie-based
+  - automation auth uses workspace API tokens created intentionally from settings
 - Run database backups for PostgreSQL separately from platform-level customer backups.
 - Treat platform-managed storage as its own runtime:
   - keep backend runtime credentials separate from customer credentials

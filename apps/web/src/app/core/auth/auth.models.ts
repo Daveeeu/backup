@@ -5,6 +5,7 @@ export type PlatformScope =
   | 'managed_storage.read'
   | 'managed_storage.ops'
   | 'managed_storage.compliance';
+export type MachineTokenAbility = 'workspace.read' | 'workspace.write';
 
 export interface PlatformAccess {
   internal: boolean;
@@ -92,4 +93,30 @@ export interface AuthSessionState {
   restoring: boolean;
   workspaceSwitching: boolean;
   account: AuthenticatedAccount | null;
+}
+
+export interface MachineTokenScopeDefinition {
+  value: MachineTokenAbility;
+  label: string;
+  description: string;
+  recommended: boolean;
+}
+
+export interface WorkspaceApiToken {
+  id: string;
+  name: string;
+  abilities: MachineTokenAbility[];
+  scope_labels: string[];
+  scope_descriptions: string[];
+  last_used_at: string | null;
+  expires_at: string | null;
+  is_expired: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateWorkspaceApiTokenPayload {
+  name: string;
+  abilities: MachineTokenAbility[];
+  expires_in_days?: number | null;
 }

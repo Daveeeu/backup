@@ -6,7 +6,9 @@ use App\Application\Subscriptions\Exceptions\WorkspaceFeatureConsentRequiredExce
 use App\Application\Subscriptions\Exceptions\WorkspaceFeatureUnavailableException;
 use App\Application\Subscriptions\Exceptions\WorkspaceLimitExceededException;
 use App\Http\Middleware\AddSecurityHeaders;
+use App\Http\Middleware\EnsureMachineTokenAbilities;
 use App\Http\Middleware\EnsurePlatformScope;
+use App\Http\Middleware\EnsureSessionAuthenticated;
 use App\Http\Middleware\EnsureStatefulFrontendRequests;
 use App\Http\Middleware\ResolveCurrentWorkspaceContext;
 use App\Support\Http\ApiResponse;
@@ -35,7 +37,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->append(AddSecurityHeaders::class);
         $middleware->alias([
+            'machine.scope' => EnsureMachineTokenAbilities::class,
             'platform.scope' => EnsurePlatformScope::class,
+            'session.auth' => EnsureSessionAuthenticated::class,
             'workspace.context' => ResolveCurrentWorkspaceContext::class,
         ]);
     })

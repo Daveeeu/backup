@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\StorageTargets\StorageTargetController;
 use App\Http\Controllers\Api\V1\StorageTargets\WorkspaceStorageModeController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentController;
 use App\Http\Controllers\Api\V1\WorkspaceAgentRegistrationController;
+use App\Http\Controllers\Api\V1\WorkspaceApiTokenController;
 use App\Http\Controllers\Api\V1\WorkspaceController;
 use App\Http\Controllers\Api\V1\WorkspaceMemberController;
 use Illuminate\Support\Facades\Route;
@@ -48,19 +49,28 @@ Route::prefix('v1')->group(function () {
             ->middleware(['signed', 'throttle:6,1'])
             ->name('verification.verify');
 
-        Route::middleware(['auth:sanctum', 'workspace.context', 'throttle:workspace-read'])->group(function () {
+        Route::middleware(['auth:sanctum', 'workspace.context', 'machine.scope:workspace.read,workspace.write', 'throttle:workspace-read'])->group(function () {
             Route::get('/me', [AuthController::class, 'me']);
         });
 
-        Route::middleware(['auth:sanctum', 'workspace.context', 'throttle:workspace-write'])->group(function () {
+        Route::middleware(['auth:sanctum', 'session.auth', 'workspace.context', 'throttle:workspace-write'])->group(function () {
             Route::post('/logout', [AuthController::class, 'logout']);
             Route::post('/session/refresh', [AuthController::class, 'refresh']);
         });
     });
 
-    Route::middleware(['auth:sanctum', 'workspace.context', 'throttle:workspace-write'])->group(function () {
+    Route::middleware(['auth:sanctum', 'session.auth', 'workspace.context', 'throttle:workspace-write'])->group(function () {
         Route::post('/workspaces', [WorkspaceController::class, 'store']);
         Route::put('/workspaces/current', [CurrentWorkspaceController::class, 'update']);
+        Route::get('/workspaces/current/api-tokens', [WorkspaceApiTokenController::class, 'index'])
+            ->middleware('throttle:workspace-read');
+        Route::post('/workspaces/current/api-tokens', [WorkspaceApiTokenController::class, 'store']);
+        Route::delete('/workspaces/current/api-tokens/{tokenPublicId}', [WorkspaceApiTokenController::class, 'destroy']);
+        Route::post('/workspaces/current/legal-acceptances', [WorkspaceLegalAcceptanceController::class, 'store']);
+        Route::put('/workspaces/current/storage-mode-preference', [WorkspaceStorageModeController::class, 'updatePreference']);
+    });
+
+    Route::middleware(['auth:sanctum', 'workspace.context', 'machine.scope:workspace.write', 'throttle:workspace-write'])->group(function () {
         Route::post('/workspaces/current/agent-registrations', [WorkspaceAgentRegistrationController::class, 'store']);
         Route::post('/workspaces/current/backup-policies', [BackupPolicyController::class, 'store']);
         Route::put('/workspaces/current/backup-policies/{backupPolicyId}', [BackupPolicyController::class, 'update']);
@@ -69,8 +79,6 @@ Route::prefix('v1')->group(function () {
         Route::post('/workspaces/current/restore-jobs', [WorkspaceRestoreJobController::class, 'store']);
         Route::post('/workspaces/current/restore-jobs/{restoreJobPublicId}/approve', [WorkspaceRestoreJobController::class, 'approve']);
         Route::post('/workspaces/current/restore-jobs/{restoreJobPublicId}/reject', [WorkspaceRestoreJobController::class, 'reject']);
-        Route::post('/workspaces/current/legal-acceptances', [WorkspaceLegalAcceptanceController::class, 'store']);
-        Route::put('/workspaces/current/storage-mode-preference', [WorkspaceStorageModeController::class, 'updatePreference']);
         Route::post('/workspaces/current/storage-targets', [StorageTargetController::class, 'store']);
         Route::put('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'update']);
         Route::delete('/workspaces/current/storage-targets/{storageTargetId}', [StorageTargetController::class, 'destroy']);
@@ -83,7 +91,7 @@ Route::prefix('v1')->group(function () {
             ->middleware('throttle:resource-connection-test');
     });
 
-    Route::middleware(['auth:sanctum', 'workspace.context', 'throttle:workspace-read'])->group(function () {
+    Route::middleware(['auth:sanctum', 'workspace.context', 'machine.scope:workspace.read,workspace.write', 'throttle:workspace-read'])->group(function () {
         Route::get('/workspaces/current', [CurrentWorkspaceController::class, 'show']);
         Route::get('/workspaces/current/subscription-summary', [CurrentWorkspaceController::class, 'subscriptionSummary']);
         Route::get('/workspaces/current/storage-usage-summary', [CurrentWorkspaceController::class, 'storageUsageSummary']);
@@ -110,7 +118,7 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::prefix('internal')
-        ->middleware(['auth:sanctum', 'workspace.context:bypass,platform_internal_monitoring', 'platform.scope:managed_storage.read', 'throttle:workspace-read'])
+        ->middleware(['auth:sanctum', 'session.auth', 'workspace.context:bypass,platform_internal_monitoring', 'platform.scope:managed_storage.read', 'throttle:workspace-read'])
         ->group(function () {
             Route::get('/managed-storage/overview', [ManagedStorageMonitoringController::class, 'overview']);
             Route::get('/managed-storage/workspaces', [ManagedStorageMonitoringController::class, 'workspaces']);

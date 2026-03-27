@@ -27,6 +27,12 @@ export const APP_ROUTES: Routes = [
       ),
   },
   {
+    path: 'api-tokens',
+    title: 'API Tokens | Backup Platform Console',
+    loadComponent: () =>
+      import('./api-tokens/api-tokens.page').then((module) => module.ApiTokensPageComponent),
+  },
+  {
     path: 'storage-targets',
     title: 'Storage Targets | Backup Platform Console',
     loadComponent: () =>

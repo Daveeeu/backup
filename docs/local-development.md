@@ -100,6 +100,22 @@ If you move the frontend and API onto different sites in development:
 - serve both origins over HTTPS
 - keep `CORS_ALLOWED_ORIGINS` and `SANCTUM_STATEFUL_DOMAINS` aligned with the exact frontend origin
 
+## Machine API token auth
+
+Non-browser clients should use workspace API tokens instead of trying to reuse browser cookies.
+
+Local defaults:
+
+- `API_TOKEN_DEFAULT_EXPIRATION_DAYS=30`
+- `API_TOKEN_MAX_EXPIRATION_DAYS=90`
+
+Recommended local workflow:
+
+1. Sign in through the Angular console.
+2. Open `/app/api-tokens`.
+3. Create a workspace token with the minimum required scope.
+4. Store the revealed token in a local secret store or `.envrc`, not in frontend runtime config.
+
 ## Local managed storage setup
 
 The platform-managed storage domain can be exercised locally by pointing it to the same local MinIO instance while keeping a separate bucket or prefix.

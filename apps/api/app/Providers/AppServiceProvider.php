@@ -9,6 +9,7 @@ use App\Models\BackupArtifact;
 use App\Models\BackupJob;
 use App\Models\BackupPolicy;
 use App\Models\DatabaseConnection;
+use App\Models\PersonalAccessToken;
 use App\Models\RestoreJob;
 use App\Models\StorageTarget;
 use App\Models\Workspace;
@@ -26,6 +27,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -43,6 +45,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
         Gate::policy(Workspace::class, WorkspacePolicy::class);
         Gate::policy(StorageTarget::class, StorageTargetPolicy::class);
         Gate::policy(DatabaseConnection::class, DatabaseConnectionPolicy::class);
@@ -101,11 +105,31 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('workspace-read', function (Request $request) {
-            return Limit::perMinute(240)->by((string) $request->user()?->getKey().'|'.(string) $request->ip());
+            $currentToken = $request->user()?->currentAccessToken();
+            $tokenKey = method_exists($currentToken, 'getKey')
+                ? (string) $currentToken->getKey()
+                : 'session';
+
+            return Limit::perMinute(240)->by(sprintf(
+                '%s|%s|%s',
+                (string) $request->user()?->getKey(),
+                $tokenKey,
+                (string) $request->ip(),
+            ));
         });
 
         RateLimiter::for('workspace-write', function (Request $request) {
-            return Limit::perMinute(90)->by((string) $request->user()?->getKey().'|'.(string) $request->ip());
+            $currentToken = $request->user()?->currentAccessToken();
+            $tokenKey = method_exists($currentToken, 'getKey')
+                ? (string) $currentToken->getKey()
+                : 'session';
+
+            return Limit::perMinute(90)->by(sprintf(
+                '%s|%s|%s',
+                (string) $request->user()?->getKey(),
+                $tokenKey,
+                (string) $request->ip(),
+            ));
         });
     }
 }
